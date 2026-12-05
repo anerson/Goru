@@ -163,3 +163,123 @@ export function createTextures(renderer) {
     terrainDetail: toTexture(paintGroundDetail(rand), { srgb: true, aniso }),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Small tileable detail maps for props, quest objects and creatures. They are near-white
+// (about 0.75-1.0) so the material's own colour still sets the hue: one wood map serves a pale
+// crate and a dark wagon alike. Painted once on first use, shared by every material after.
+const detailCache = new Map();
+function detail(name, paint, size = 256) {
+  if (detailCache.has(name)) return detailCache.get(name);
+  const c = makeCanvas(size, size), g = c.getContext('2d');
+  paint(g, size, mulberry32(name.length * 977 + name.charCodeAt(0)));
+  const t = toTexture(c, { srgb: true, aniso: 4 });
+  detailCache.set(name, t);
+  return t;
+}
+const grey = (v, a = 1) => `rgba(${v | 0},${v | 0},${v | 0},${a})`;
+// wrap-around blot: draws at (x, y) and at the copies across the edges
+function blot(g, S, x, y, draw) { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) draw(x + ox, y + oy); }
+
+const PAINT = {
+  // long grain running along v (staves, posts, planks): fine streaks, a few knots
+  wood(g, S, rand) {
+    g.fillStyle = grey(232); g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 260; i++) {
+      const x0 = rand() * S, w = 0.6 + rand() * 2.4, amp = 2 + rand() * 6, ph = rand() * TAU;
+      g.strokeStyle = grey(rand() < 0.7 ? 150 + rand() * 50 : 250, 0.18 + rand() * 0.25);
+      g.lineWidth = w;
+      for (const ox of [-S, 0, S]) {
+        g.beginPath();
+        for (let y = 0; y <= S; y += 8) g.lineTo(x0 + ox + Math.sin((y / S) * TAU * 2 + ph) * amp, y);
+        g.stroke();
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const x = rand() * S, y = rand() * S;
+      blot(g, S, x, y, (px, py) => {
+        for (let k = 4; k > 0; k--) { g.strokeStyle = grey(120 + k * 18, 0.5); g.lineWidth = 1.2; g.beginPath(); g.ellipse(px, py, k * 2.2, k * 5, 0, 0, TAU); g.stroke(); }
+      });
+    }
+  },
+  // three boards across the face with dark gaps and nail heads (crates, chests, walls)
+  planks(g, S, rand) {
+    PAINT.wood(g, S, rand);
+    const n = 3, w = S / n;
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = grey(200 + rand() * 50, 0.35); g.fillRect(i * w, 0, w, S);
+      g.fillStyle = grey(70, 0.9); g.fillRect(i * w, 0, 3, S);
+      g.fillStyle = grey(255, 0.35); g.fillRect(i * w + 3, 0, 2, S);
+      g.fillStyle = grey(80, 0.9);
+      for (const y of [S * 0.1, S * 0.9]) { g.beginPath(); g.arc(i * w + w / 2, y, 3, 0, TAU); g.fill(); }
+    }
+  },
+  // woven cloth with faint seams between panels (tents, sails, wagon covers)
+  canvas(g, S, rand) {
+    g.fillStyle = grey(238); g.fillRect(0, 0, S, S);
+    for (let y = 0; y < S; y += 2) { g.fillStyle = grey(200 + rand() * 40, 0.35); g.fillRect(0, y, S, 1); }
+    for (let x = 0; x < S; x += 2) { g.fillStyle = grey(205 + rand() * 40, 0.3); g.fillRect(x, 0, 1, S); }
+    for (let i = 0; i < 40; i++) {                         // dirt and weathering
+      const x = rand() * S, y = rand() * S, r = 8 + rand() * 30;
+      blot(g, S, x, y, (px, py) => { const gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, grey(160, 0.18)); gr.addColorStop(1, grey(160, 0)); g.fillStyle = gr; g.fillRect(px - r, py - r, r * 2, r * 2); });
+    }
+    for (const x of [0, S / 2]) { g.fillStyle = grey(150, 0.6); g.fillRect(x, 0, 2, S); g.fillStyle = grey(255, 0.4); g.fillRect(x + 3, 0, 1, S); }
+  },
+  // straw: dense streaks running down the roof, darker toward the tips of each layer
+  thatch(g, S, rand) {
+    g.fillStyle = grey(225); g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 1400; i++) {
+      const x = rand() * S, y = rand() * S, len = 10 + rand() * 30;
+      g.strokeStyle = grey(rand() < 0.5 ? 150 + rand() * 60 : 245, 0.5);
+      g.lineWidth = 0.8 + rand() * 1.4;
+      blot(g, S, x, y, (px, py) => { g.beginPath(); g.moveTo(px, py); g.lineTo(px + (rand() - 0.5) * 3, py + len); g.stroke(); });
+    }
+    for (let k = 0; k < 4; k++) {                          // layer edges
+      const y = (k + 1) * (S / 4) - 6;
+      const gr = g.createLinearGradient(0, y - 18, 0, y + 4);
+      gr.addColorStop(0, grey(120, 0)); gr.addColorStop(1, grey(110, 0.45));
+      g.fillStyle = gr; g.fillRect(0, y - 18, S, 22);
+    }
+  },
+  // mottled stone with small pits and pale flecks (masonry, chimneys, pots)
+  stone(g, S, rand) {
+    g.fillStyle = grey(222); g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 260; i++) {
+      const x = rand() * S, y = rand() * S, r = 6 + rand() * 26, v = 170 + rand() * 85;
+      blot(g, S, x, y, (px, py) => { const gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, grey(v, 0.35)); gr.addColorStop(1, grey(v, 0)); g.fillStyle = gr; g.fillRect(px - r, py - r, r * 2, r * 2); });
+    }
+    for (let i = 0; i < 900; i++) { g.fillStyle = grey(rand() < 0.5 ? 120 : 255, 0.35); g.fillRect(rand() * S, rand() * S, 1 + rand() * 2, 1 + rand() * 2); }
+  },
+  // soft fur or skin: short strokes along v and a gentle blotchy shading
+  fur(g, S, rand) {
+    g.fillStyle = grey(236); g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 60; i++) {
+      const x = rand() * S, y = rand() * S, r = 10 + rand() * 30, v = 195 + rand() * 60;
+      blot(g, S, x, y, (px, py) => { const gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, grey(v, 0.3)); gr.addColorStop(1, grey(v, 0)); g.fillStyle = gr; g.fillRect(px - r, py - r, r * 2, r * 2); });
+    }
+    for (let i = 0; i < 2600; i++) {
+      const x = rand() * S, y = rand() * S, len = 3 + rand() * 6;
+      g.strokeStyle = grey(rand() < 0.6 ? 170 + rand() * 40 : 255, 0.35); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rand() - 0.5) * 2, y + len); g.stroke();
+    }
+  },
+  // scales or chitin: a soft cell pattern
+  scales(g, S, rand) {
+    g.fillStyle = grey(225); g.fillRect(0, 0, S, S);
+    const n = 12, cw = S / n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = (i + (j % 2) * 0.5) * cw, y = j * cw;
+      blot(g, S, x, y, (px, py) => { const gr = g.createRadialGradient(px, py - cw * 0.15, 0, px, py, cw * 0.62); gr.addColorStop(0, grey(255, 0.55)); gr.addColorStop(0.75, grey(215, 0.2)); gr.addColorStop(1, grey(150, 0.55)); g.fillStyle = gr; g.beginPath(); g.arc(px, py, cw * 0.6, 0, TAU); g.fill(); });
+    }
+    void rand;
+  },
+};
+// one of: wood, planks, canvas, thatch, stone, fur, scales; `rx`, `ry` tile it (the copies share
+// the painted image, so a different tiling costs no extra canvas)
+export function detailMap(name, rx = 1, ry = 1) {
+  const base = detail(name, PAINT[name]);
+  if (rx === 1 && ry === 1) return base;
+  const key = `${name}@${rx},${ry}`;
+  if (!detailCache.has(key)) { const t = base.clone(); t.repeat.set(rx, ry); detailCache.set(key, t); }
+  return detailCache.get(key);
+}

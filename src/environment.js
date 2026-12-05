@@ -26,7 +26,9 @@ export function createEnvironment(canvas) {
   renderer.shadowMap.type = THREE.PCFShadowMap; // soft since r182
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2('#d8b98f', 0.00022);
+  // aerial haze: a soft cool blue-grey, so far mountains and the crown fade into the sky
+  // instead of being washed yellow by a warm fog
+  scene.fog = new THREE.FogExp2('#b7c4cc', 0.0002);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 15000);
 
   const sunDir = new THREE.Vector3().setFromSphericalCoords(
@@ -58,8 +60,9 @@ export function createEnvironment(canvas) {
     pmrem.dispose();
   }
 
-  scene.add(new THREE.HemisphereLight('#ffe6c4', '#5a5a36', 0.3));
-  const sun = new THREE.DirectionalLight('#ffd49c', 4.2);
+  // soft fill: cool sky from above, warm grass bounce from below; the sun stays the key light
+  scene.add(new THREE.HemisphereLight('#dbe6f0', '#6a5f3c', 0.5));
+  const sun = new THREE.DirectionalLight('#ffd8a8', 3.9);
   sun.castShadow = true;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.5;

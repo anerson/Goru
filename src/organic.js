@@ -18,7 +18,9 @@ function vnoise(x, y, z) {
 const fbm = (x, y, z) => vnoise(x, y, z) * 0.6 + vnoise(x * 2.1, y * 2.1, z * 2.1) * 0.28 + vnoise(x * 4.3, y * 4.3, z * 4.3) * 0.12;
 
 // a sphere pushed out by noise: amp 0.15 = gentle bush, 0.35 = knobbly rock
-export function lumpy({ detail = 3, amp = 0.22, freq = 1.6, seed = 0, flatten = 1 } = {}) {
+// `tone` > 0 also bakes a soft light/dark mottling into a colour attribute (for materials with
+// vertexColors: weathered stone, bark, moss), so a rock is not one flat colour
+export function lumpy({ detail = 3, amp = 0.22, freq = 1.6, seed = 0, flatten = 1, tone = 0 } = {}) {
   let g = new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute('normal'); g.deleteAttribute('uv');
   g = mergeVertices(g);                                   // shared vertices: smooth, no cracks
@@ -31,6 +33,22 @@ export function lumpy({ detail = 3, amp = 0.22, freq = 1.6, seed = 0, flatten = 
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
+  if (tone) addTone(g, tone, 2.2, seed);
+  return g;
+}
+
+// bake a soft mottling (and slightly darker undersides) into a colour attribute; values sit
+// around 1 so the material colour stays the base hue. Works on any geometry.
+export function addTone(g, amt = 0.15, freq = 2, seed = 0) {
+  const p = g.attributes.position, n = g.attributes.normal, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = fbm(x * freq + seed * 1.3, y * freq - seed, z * freq + 7.1) - 0.5;
+    const under = n ? Math.min(0, n.getY(i)) * amt * 0.6 : 0;
+    const v = 1 + k * 2 * amt + under;
+    col[i * 3] = v; col[i * 3 + 1] = v * (1 + k * amt * 0.3); col[i * 3 + 2] = v * (1 - k * amt * 0.2);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
 
@@ -47,4 +65,4 @@ export function crown(seed = 0) {
 }
 
 // a rounded boulder: lumpy, a little flattened, sits on its base
-export const boulder = (seed = 0) => lumpy({ detail: 2, amp: 0.3, freq: 1.2, seed, flatten: 0.7 });
+export const boulder = (seed = 0, tone = 0) => lumpy({ detail: 2, amp: 0.3, freq: 1.2, seed, flatten: 0.7, tone });
