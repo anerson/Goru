@@ -87,10 +87,15 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
   scene.add(ring, lane);
 
   // ---------- the explorer's slash ----------
-  const slash = new THREE.Mesh(new THREE.RingGeometry(1.2, 2.4, 24, 1, -Math.PI / 3, (Math.PI * 2) / 3).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#fff2c8', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-  scene.add(slash);
-  let slashT = 0, attackCd = 0, chainStep = 2, chainT = 0, chainMult = 1;
+  // three cuts, each a swept weapon-trail ribbon (fx.slash): a vertical cut down the middle, a
+  // diagonal from the upper left, and a wide sweep from the right that hits the ground
+  // (pivot height, roll of the arc's plane around the view, start and end angle, radii, time)
+  const CUTS = [
+    { y: 1.35, face: true, ahead: 1.0, side: -0.35, tilt: 0.4, roll: 0, from: -0.35, to: 2.85, r0: 0.45, r1: 1.7, dur: 0.1 },
+    { y: 1.25, roll: Math.PI - 0.45, from: 1.45, to: -1.7, r0: 0.4, r1: 2.4, dur: 0.11 },
+    { y: 1.0, roll: 0.14, from: 2.3, to: -2.7, r0: 0.5, r1: 2.95, dur: 0.15 },
+  ];
+  let attackCd = 0, chainStep = 2, chainT = 0, chainMult = 1;
   const NEEDS_MANA_HIT = 4;
   // the explorer's weapon is whatever the game says is equipped (crafted at the workbenches);
   // in Modo Mestre it is the Cajado do GM
@@ -102,7 +107,7 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
   let trauma = 0, shakeT = 0, stopUntil = 0;
   const shakeStrength = reduceMotion ? 0.3 : 1;
   function feedback(tier) {
-    const T = { small: [0.15, 0], medium: [0.35, 0.05], large: [0.8, 0.12] }[tier];
+    const T = { small: [0.15, 0], medium: [0.35, 0.05], heavy: [0.55, 0.08], large: [0.8, 0.12] }[tier] ?? [0.35, 0.05];
     trauma = Math.min(1, trauma + T[0]);
     const now = performance.now() / 1000;
     if (T[1] && now > stopUntil) stopUntil = now + T[1];   // skip a new stop during one
@@ -113,8 +118,11 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     el.className = `dmg ${cls}`;
     el.textContent = text;
     el.style.color = color;
+    el.style.webkitTextStroke = '1px rgba(30, 16, 8, 0.55)';
+    el.style.willChange = 'transform, opacity';
     document.getElementById('hud').append(el);
-    numbers.push({ el, pos: pos.clone(), t: 0 });
+    // pops in big, drifts sideways on a little arc
+    numbers.push({ el, pos: pos.clone(), t: 0, dx: (Math.random() - 0.5) * 70, big: cls === 'crit' ? 2.2 : 1.6 });
   }
 
   // ---------- damage ----------
@@ -138,6 +146,7 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     }
     m.hp -= amount;
     m.flash = 0.12;
+    m.hitFlash = 0.09; m.squashT = 0.24;                       // white flash + squash (visual only)
     const huge = amount >= 1e6;
     const top = m.pos.clone().setY(m.pos.y + m.model.height + 0.6);
     if (!opts.quiet) {
@@ -145,7 +154,7 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
       const away = m.pos.clone().sub(from).setY(0).normalize();
       m.knock.copy(away).multiplyScalar(m.boss ? 2 : 7);
       const mid = m.pos.clone().setY(m.pos.y + m.model.height * 0.6);
-      if (crit) { fx?.crit(mid); sfx('crit'); } else if (!weakHit) fx?.hit(mid, !!m.boss);
+      if (crit) { fx?.crit(mid, away); sfx('crit'); } else if (!weakHit) fx?.hit(mid, !!m.boss || !!opts.skill, away);
       feedback(m.boss ? 'large' : 'medium');
     }
     const colour = huge || crit ? '#ffd76a' : weakHit ? '#9a9a9a' : opts.skill ? opts.skill : opts.quiet ? '#b0e0ff' : '#ffe9a8';
@@ -231,6 +240,8 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     beam.lookAt(to);
     beam.scale.set(1, 1, from.distanceTo(to));
     beamT = 0.18;
+    fx?.star(from, '#ffd76a', 1.5, 0.1);
+    fx?.star(to, '#ffffff', 2.5, 0.14);
   }
 
   // a roll between the weapon's min and max (Infinity - Infinity would be NaN, so fixed values skip it)
@@ -273,35 +284,208 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     return V(me.x + dx, me.feet, me.z + dz);
   };
   // ---- what each ability looks like ----
-  const shots = [];                       // projectiles in flight: { mesh, from, to, t, dur, color, splash }
-  const shotGeo = { rock: new THREE.DodecahedronGeometry(0.55, 0), orb: new THREE.SphereGeometry(0.35, 16, 12), arrow: new THREE.CylinderGeometry(0.04, 0.04, 1.4, 6).rotateX(Math.PI / 2) };
-  function launch(kind, from, to, color, splash) {
-    const mesh = new THREE.Mesh(shotGeo[kind], kind === 'rock' ? new THREE.MeshStandardMaterial({ color: '#8a7458', roughness: 0.9, flatShading: true }) : new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2) }));
+  // Everything below `castId` is visual: the ability being cast picks its own look, while the
+  // effect verbs keep their gameplay. Cartoon rules: a bright anticipation beat, one big
+  // readable shape (ring, dome, crack, ribbon), a few sparks, then it clears fast.
+  let castId = null;
+  const clsColor = () => game.cls.color ?? '#ffe9a0';
+  const shots = [];                       // projectiles in flight (visual only; damage is instant)
+  const shotGeo = { rock: new THREE.DodecahedronGeometry(0.55, 0), orb: new THREE.SphereGeometry(0.3, 16, 12), bolt: new THREE.SphereGeometry(0.16, 12, 8), arrow: new THREE.CylinderGeometry(0.035, 0.035, 1.3, 6).rotateX(Math.PI / 2), head: new THREE.ConeGeometry(0.09, 0.3, 6).rotateX(-Math.PI / 2).translate(0, 0, -0.75) };
+  const rockMat = new THREE.MeshStandardMaterial({ color: '#8a7458', roughness: 0.9, flatShading: true });
+  const shaftMat = new THREE.MeshLambertMaterial({ color: '#c8a070' });
+  // launch(kind, from, to, color, splash, { impact, trail, speed, arc })
+  function launch(kind, from, to, color, splash, o = {}) {
+    let mesh;
+    if (kind === 'rock') mesh = new THREE.Mesh(shotGeo.rock, rockMat);
+    else if (kind === 'arrow') { mesh = new THREE.Mesh(shotGeo.arrow, shaftMat); mesh.add(new THREE.Mesh(shotGeo.head, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.5) }))); }
+    else mesh = new THREE.Mesh(shotGeo[kind] ?? shotGeo.orb, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(3) }));
     mesh.position.copy(from);
     mesh.lookAt(to);
     scene.add(mesh);
-    shots.push({ mesh, from: from.clone(), to: to.clone(), t: 0, dur: Math.max(0.12, from.distanceTo(to) / (kind === 'rock' ? 28 : 45)), color, splash, kind });
+    const speed = o.speed ?? (kind === 'rock' ? 26 : kind === 'arrow' ? 60 : 38);
+    shots.push({ mesh, from: from.clone(), to: to.clone(), t: 0, dur: Math.max(0.1, from.distanceTo(to) / speed), color, splash, kind, impact: o.impact, trail: o.trail, arc: o.arc ?? (kind === 'rock' ? 2.5 : 0), last: from.clone() });
   }
-  const bubble = new THREE.Mesh(new THREE.SphereGeometry(1.25, 28, 20), new THREE.MeshBasicMaterial({ color: '#9ad0ff', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-  const aura = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 6, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
-  bubble.visible = aura.visible = false;
-  scene.add(bubble, aura);
-  const trapMeshes = [];
+  const _vel = new THREE.Vector3();
+  function shotTrail(sh, dt) {
+    const p = sh.mesh.position;
+    _vel.subVectors(p, sh.last).divideScalar(Math.max(dt, 1e-3));
+    if (sh.trail) sh.trail(p, _vel);
+    else if (sh.kind === 'rock') {
+      fx?.puffs(p, { n: 1, color: '#c8b090', speed: 0.6, up: 0.2, life: 0.6, size: 1.6, endSize: 2.4, alpha: 0.75 });
+      if (Math.random() < 0.3) fx?.debris(p, { n: 1, color: '#8a7458', speed: 1, up: 0, size: 0.1, life: 0.8 });
+    } else if (sh.kind === 'arrow') {
+      fx?.emit(p, { n: 1, shape: 'spark', color: sh.color, vel: _vel.clone().multiplyScalar(0.25), gravity: 0, drag: 0, life: 0.16, size: 0.6, stretch: 0.12, alpha: 0.8 });
+    } else {
+      fx?.emit(p, { n: 2, color: sh.color, speed: 0.6, up: 0.2, gravity: 0, life: 0.35, size: sh.kind === 'bolt' ? 0.9 : 1.5, jitter: 0.1 });
+      if (sh.kind === 'orb') fx?.emit(p, { n: 1, shape: 'star', color: '#ffffff', speed: 1.5, up: 0.5, gravity: 0, life: 0.3, size: 0.5 });
+    }
+    sh.last.copy(p);
+  }
+  function shotImpact(sh) {
+    if (sh.impact) { sh.impact(sh.to.clone(), sh); return; }
+    const p = sh.to, ground = V(p.x, p.y - 0.95, p.z), dir = _vel.clone().normalize();
+    if (sh.kind === 'arrow') {
+      fx?.star(p, '#ffffff', 1.6, 0.1);
+      fx?.emit(p, { n: 10, shape: 'spark', color: '#ffffff', color2: sh.color, speed: 9, gravity: 10, life: 0.3, size: 0.45, dir: dir.negate(), cone: 1 });
+      if (sh.splash > 1.2) fx?.shock(ground, sh.color, sh.splash, 0.35);
+    } else if (sh.kind === 'bolt') {
+      fx?.star(p, sh.color, 1.8, 0.12);
+      fx?.emit(p, { n: 12, shape: 'spark', color: '#ffffff', color2: sh.color, speed: 8, gravity: 6, life: 0.3, size: 0.5 });
+    } else {
+      explosion(p, sh.color, sh.splash);
+    }
+  }
+  // the mage's blast: flash, star, a ring on the ground and a standing one, sparks, coloured smoke
+  function explosion(p, color, radius = 3) {
+    const ground = V(p.x, p.y - 0.95, p.z);
+    fx?.flash(p, color, radius * 0.9, 0.2);
+    fx?.star(p, '#ffffff', radius * 0.9, 0.16);
+    fx?.ringPop(p, color, radius * 0.7, 0.3);
+    fx?.shock(ground, color, radius * 1.1, 0.5, 0.35);
+    fx?.emit(p, { n: 30, shape: 'spark', color: '#ffffff', color2: color, speed: 13, up: 3, gravity: 9, life: 0.5, size: 0.6, spread: 2 });
+    fx?.emit(p, { n: 16, color, speed: 5, up: 2, gravity: 1, life: 0.7, size: 1.6 });
+    fx?.puffs(p, { n: 8, color: new THREE.Color(color).lerp(new THREE.Color('#3a3050'), 0.55).getStyle(), speed: radius * 0.9, up: 1, life: 1, size: 2.6, endSize: 2, alpha: 0.7 });
+    feedback('medium');
+  }
+  // energy domes: the Muralha's hex wall (follows the barrier on the health bar) and the shield bubble
+  const wall = fx?.dome('#9ad0ff', 1.75, 1), bubble = fx?.dome('#9ad0ff', 1.35, 0.35);
+  let barrierMax = 0, barrierPrev = 0, wallT = 0, wallHitT = 0, bubbleT = 0;
+  const aura = fx?.runeDisc(1.4, '#ffd76a');
+  if (aura) { aura.visible = false; scene.add(aura); }
+  let auraEmit = 0;
   function trapDisc(pos, r, color) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.15, r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    const m = fx ? fx.runeDisc(r, color) : new THREE.Object3D();
     m.position.copy(pos).setY(pos.y + 0.08);
     scene.add(m);
+    fx?.circle(pos, r * 1.15, color, 0.6, 3);
+    fx?.emit(V(pos.x, pos.y + 0.2, pos.z), { n: 24, shape: 'star', color, ring: r, ringIn: 0.8, speed: 0.4, up: 1, rise: 1, gravity: -1, life: 0.9, size: 0.6 });
+    fx?.pillar(pos, color, r * 0.9, 2.5, 0.6);
     return m;
+  }
+  // dizzy stars over each creature an ability stunned
+  function dizzy(m, color = '#fff2a0') {
+    const top = V(m.pos.x, m.pos.y + m.model.height + 0.4, m.pos.z);
+    fx?.emit(top, { n: 6, shape: 'star', color, ring: 0.6, ringIn: 0.9, speed: 0.3, up: 0.1, gravity: 0, life: 1.1, size: 0.5, fadeIn: 0.1 });
+  }
+  // the archers' rain: arrows fall from the sky over the area, each with a small impact
+  function arrowRain(c, radius, color) {
+    const n = Math.round(22 * (reduceMotion ? 0.5 : 1));
+    for (let k = 0; k < n; k++) {
+      fx?.later(k * 0.035, () => {
+        const a = Math.random() * 6.283, r = radius * Math.sqrt(Math.random());
+        const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, top = V(x - 3, c.y + 14, z + 1), hit = V(x, c.y + 0.1, z);
+        launch('arrow', top, hit, color, 0, { speed: 45, impact: (p) => {
+          fx?.emit(V(p.x, p.y + 0.2, p.z), { n: 6, shape: 'spark', color: '#ffffff', color2: color, speed: 6, up: 3, gravity: 12, life: 0.25, size: 0.4 });
+          fx?.puffs(p, { n: 2, color: '#d8c8a8', speed: 1.2, up: 0.4, life: 0.5, size: 1.2 });
+          if (k % 4 === 0) fx?.shock(p, color, 1.4, 0.3);
+        } });
+      });
+    }
+    fx?.circle(c, radius, color, 1.2, 1);
+    fx?.later(0.55, () => { fx?.shock(V(c.x, c.y + 0.1, c.z), color, radius, 0.5); feedback('medium'); });
+  }
+  // a reticle that closes in on a target (marks, diagnosis)
+  function reticle(m, color) {
+    const p = V(m.pos.x, m.pos.y + m.model.height * 0.55, m.pos.z);
+    fx?.emit(p, { n: 1, shape: 'ring', color, size: 3.5 / 0.32, endSize: 0.25, speed: 0, up: 0, gravity: 0, life: 0.45 });
+    fx?.later(0.4, () => { fx?.star(p, color, 2, 0.15); fx?.emit(p, { n: 10, shape: 'star', color, speed: 3, up: 1, gravity: 2, life: 0.5, size: 0.5 }); });
+  }
+  // the 'hit' verb's look, by ability
+  function hitLook(e, center, me, hitList) {
+    const col = clsColor(), R = e.radius ?? 2;
+    const from = V(me.x, me.feet + 1.5, me.z), aimAt = V(center.x, center.y + 1, center.z);
+    const g = V(center.x, center.y + 0.1, center.z);
+    switch (castId) {
+      case 'projetil':
+        launch('orb', from, aimAt, col, R, { speed: 30 });
+        return;
+      case 'raiz':
+        fx?.circle(g, R, '#7fe0a0', 1.4, 0.8);
+        fx?.crack(center, R * 0.8, '#7fe07a', 2.5);
+        fx?.spikes(center, R * 0.9, '#5a4228', Math.min(3, e.stun ?? 1.5), 18);
+        fx?.puffs(V(center.x, center.y + 0.3, center.z), { n: 10, color: '#b8a888', ring: R * 0.8, speed: 1.2, up: 0.6, life: 0.9, size: 2 });
+        fx?.emit(V(center.x, center.y + 0.3, center.z), { n: 20, shape: 'leaf', color: '#7fc060', ring: R, speed: 1.5, up: 3, gravity: 3, life: 1.2, size: 0.6, endSize: 1 });
+        feedback('medium');
+        return;
+      case 'dissipacao':
+        for (let k = 0; k < 3; k++) fx?.later(k * 0.12, () => fx?.shock(g, k ? '#ffffff' : col, R * (1 - k * 0.2), 0.55, 0.4));
+        fx?.circle(g, R * 0.7, col, 0.8, -3);
+        fx?.flash(V(center.x, center.y + 1, center.z), col, 3, 0.2);
+        fx?.emit(V(center.x, center.y + 0.6, center.z), { n: 40, shape: 'spark', color: '#ffffff', color2: col, speed: 16, up: 0.5, flat: true, gravity: 0, drag: 3, life: 0.5, size: 0.6 });
+        feedback('large');
+        return;
+      case 'ressonancia':
+        fx?.pillar(g, col, 2.2, 14, 1.2);
+        fx?.circle(g, 4, col, 1.5, 2);
+        for (let k = 0; k < 3; k++) fx?.later(0.1 + k * 0.18, () => fx?.shock(g, k === 1 ? '#ffffff' : col, R, 0.7, 0.3));
+        fx?.emit(V(center.x, center.y + 1, center.z), { n: 50, shape: 'star', color: col, speed: 10, up: 1, flat: true, gravity: 0, drag: 2, life: 0.9, size: 0.7 });
+        feedback('large');
+        return;
+      case 'diagnostico': case 'marca':
+        for (const m of hitList) reticle(m, castId === 'marca' ? '#ff6a5a' : '#7fe0b0');
+        if (castId === 'marca') launch('arrow', from, aimAt, '#ff6a5a', 0);
+        return;
+      case 'dez_ciclos':
+        fx?.circle(g, R, col, 4.2, 0.6);
+        fx?.circle(g, R * 0.55, '#ffffff', 4.2, -1.2);
+        fx?.pillar(g, col, 2, 10, 1);
+        fx?.shock(g, '#ffffff', R, 0.8);
+        fx?.flash(V(center.x, center.y + 1.2, center.z), col, 4, 0.25);
+        for (const m of hitList) { dizzy(m, col); fx?.later(1, () => dizzy(m, col)); fx?.later(2, () => dizzy(m, col)); }
+        feedback('large');
+        return;
+      case 'execucao': {
+        const t = hitList[0] ?? null, p = t ? V(t.pos.x, t.pos.y + t.model.height * 0.55, t.pos.z) : aimAt;
+        const yaw = Math.atan2(-(p.x - me.x), -(p.z - me.z));
+        fx?.puffs(V(me.x, me.feet + 0.8, me.z), { n: 8, color: '#3a3448', speed: 2, up: 0.5, life: 0.7, size: 2 });
+        const cut = (roll, d) => fx?.later(d, () => fx?.slash({ pos: p.clone().addScaledVector(V(Math.sin(yaw), 0, Math.cos(yaw)), 1.3), yaw, roll, from: 1.5, to: -1.5, r0: 0.2, r1: 1.9, color: '#ff3a5a', core: '#ffffff', dur: 0.08, fade: 0.3 }));
+        cut(Math.PI / 4, 0); cut(Math.PI * 3 / 4, 0.12);
+        fx?.later(0.2, () => {
+          fx?.star(p, '#ff5a6a', 4, 0.2); fx?.flash(p, '#ff2a4a', 3, 0.22);
+          fx?.emit(p, { n: 30, shape: 'spark', color: '#ffffff', color2: '#ff2a4a', speed: 14, up: 2, gravity: 8, life: 0.45, size: 0.6 });
+          fx?.puffs(p, { n: 8, color: '#2a2434', speed: 3, up: 0.6, life: 0.9, size: 2.4, alpha: 0.8 });
+          feedback('large');
+        });
+        return;
+      }
+      case 'disparo':
+        launch('arrow', from, aimAt, col, R);
+        return;
+      case 'contencao':
+        launch('arrow', from, aimAt, '#9dffcf', R, { impact: (p) => {
+          fx?.star(p, '#9dffcf', 2, 0.14);
+          fx?.spikes(V(center.x, center.y, center.z), 1.4, '#4a7a3a', Math.min(3, e.stun ?? 2), 8);
+          fx?.circle(g, 1.8, '#9dffcf', 1.2, 2);
+          fx?.emit(p, { n: 14, shape: 'leaf', color: '#7fc060', speed: 3, up: 2, gravity: 4, life: 0.9, size: 0.6 });
+        } });
+        return;
+      case 'elemental':
+        launch('arrow', from, aimAt, '#ff8a3a', R, {
+          trail: (p, v) => { fx?.emit(p, { n: 1, color: '#ff7a2a', speed: 0.6, up: 0.4, gravity: -1, life: 0.35, size: 1.2 }); fx?.emit(p, { n: 1, color: '#7ad8ff', speed: 0.6, up: -0.2, gravity: 1, life: 0.35, size: 1 }); },
+          impact: (p) => { explosion(p, '#ff7a2a', 2); fx?.emit(p, { n: 16, shape: 'star', color: '#9ae8ff', speed: 6, up: 2, gravity: 6, life: 0.6, size: 0.6 }); },
+        });
+        return;
+      case 'chuva':
+        arrowRain(center, R, col);
+        return;
+      default:
+        if (e.at === 'aim' && game.cls.reach) { launch(game.cls.id === 'arqueiro' ? 'arrow' : 'orb', from, aimAt, col, R); return; }
+        fx?.shock(g, col, R, 0.45);
+        fx?.star(V(center.x, center.y + 1, center.z), col, 2, 0.14);
+        fx?.emit(V(center.x, center.y + 0.6, center.z), { n: 22, shape: 'spark', color: '#ffffff', color2: col, speed: 8, up: 2, life: 0.45, size: 0.5 });
+    }
   }
   function runEffect(e, target) {
     const me = walker.state, self = V(me.x, me.feet, me.z);
     switch (e.v) {
       case 'hit': {
         const center = e.at === 'self' ? self : aimPoint(target);
+        const hitList = [];                                   // for the look only
         if (!e.mult && !e.stun && !e.mark) break;
         for (const m of mobs) {
           if (['dead', 'dormant', 'rise', 'gone', 'retreat', 'yield'].includes(m.state) || m.ally) continue;
           if (m.pos.distanceTo(center) > (e.radius ?? 2)) continue;
+          hitList.push(m);
           if (e.execute && !(m.boss && m.boss !== 'gm') && m.hp / m.def.hp < e.execute) { m.hp = 0; die(m); continue; }
           if (e.mult) hurtMob(m, rollDamage(cur()) * game.power() * e.mult * buff.dmg, center, false, { skill: game.cls.color });
           if (m.state !== 'dead') {
@@ -310,34 +494,73 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
             if (e.knock) { const d = m.pos.clone().sub(center).setY(0).normalize(); m.knock.copy(d).multiplyScalar(e.knock); }
           }
         }
-        const col = game.cls.color ?? '#ffe9a0';
-        if (e.at === 'aim' && game.cls.reach) launch(game.cls.id === 'arqueiro' ? 'arrow' : 'orb', V(me.x, me.feet + 1.5, me.z), V(center.x, center.y + 1, center.z), col, e.radius ?? 2);
-        else {
-          fx?.ring(V(center.x, center.y + 0.2, center.z), col, e.radius ?? 2, 0.45);
-          fx?.burst(V(center.x, center.y + 0.6, center.z), { n: 26, color: col, speed: 6, up: 2, life: 0.5 });
+        if (e.internal) {                                     // the strike at the end of a charge
+          fx?.slash({ pos: V(me.x, me.feet + 1.1, me.z), yaw: me.yaw, roll: 0.1, from: 2.2, to: -2.4, r0: 0.4, r1: 3.1, color: clsColor(), dur: 0.12, fade: 0.2 });
+          fx?.shock(V(me.x, me.feet + 0.12, me.z), clsColor(), e.radius ?? 3, 0.4);
+          fx?.puffs(V(me.x, me.feet + 0.3, me.z), { n: 8, color: '#d8c8a8', speed: 3.5, up: 0.3, flat: true, life: 0.6, size: 1.8 });
+          break;
         }
-        if (e.stun) fx?.burst(V(center.x, center.y + 1.8, center.z), { n: 16, color: '#fff2a0', speed: 1.5, up: 0.5, gravity: 0, life: 0.9 });
-        if (e.mark) fx?.ring(V(center.x, center.y + 2.2, center.z), '#ff6a5a', 1, 0.8);
+        if (castId === 'sismico') { for (const m of hitList) fx?.later(0.25, () => dizzy(m)); break; }   // the boulder's impact is its look
+        hitLook(e, center, me, hitList);
+        if (e.stun && castId !== 'dez_ciclos') for (const m of hitList) dizzy(m);
+        if (e.mark && castId !== 'diagnostico' && castId !== 'marca') for (const m of hitList) reticle(m, '#ff6a5a');
         break;
       }
-      case 'heal': game.healPct(e.pct); fx?.burst(V(me.x, me.feet + 0.3, me.z), { n: 40, color: '#7fe0b0', speed: 1.4, up: 1, rise: 4, gravity: -1, life: 1.3, size: 1.2 }); fx?.ring(V(me.x, me.feet + 0.1, me.z), '#7fe0b0', 3, 0.8); break;
-      case 'shield': shield = { t: e.time, red: e.reduce }; bubble.material.color.set(game.cls.color ?? '#9ad0ff'); break;
-      case 'buff': buff = { t: e.time, dmg: e.dmg ?? 1, plan: !!e.plan }; aura.material.color.set(game.cls.color ?? '#ffd76a'); break;
+      case 'heal': {
+        game.healPct(e.pct);
+        const g = V(me.x, me.feet + 0.1, me.z);
+        fx?.circle(g, 2.4, '#7fe0b0', 1.4, 1.2);
+        fx?.pillar(g, '#7fe0b0', 1.1, 5, 1.2);
+        fx?.emit(V(me.x, me.feet + 0.2, me.z), { n: 26, shape: 'leaf', color: '#6fd08a', ring: 1.4, speed: 0.6, up: 0.6, rise: 2.2, gravity: -0.5, drag: 1, life: 1.8, size: 0.7, endSize: 1, spin: 3 });
+        fx?.emit(V(me.x, me.feet + 0.2, me.z), { n: 14, shape: 'leaf', color: '#ffb0c8', ring: 1.2, speed: 0.6, up: 0.6, rise: 2, gravity: -0.5, drag: 1, life: 1.7, size: 0.55, endSize: 1, spin: 3 });
+        fx?.emit(V(me.x, me.feet + 0.5, me.z), { n: 20, shape: 'star', color: '#c8ffd8', ring: 1, speed: 0.4, up: 1, rise: 2, gravity: -1, life: 1.3, size: 0.5 });
+        break;
+      }
+      case 'shield': {
+        shield = { t: e.time, red: e.reduce };
+        bubbleT = 0; lastShieldColor = clsColor();
+        fx?.circle(V(me.x, me.feet + 0.05, me.z), 1.8, clsColor(), 0.8, 2);
+        fx?.emit(V(me.x, me.feet + 1, me.z), { n: 20, shape: 'star', color: clsColor(), ring: 1.3, ringIn: 0.9, speed: 0.4, up: 0.5, gravity: 0, life: 0.7, size: 0.5 });
+        break;
+      }
+      case 'buff': {
+        buff = { t: e.time, dmg: e.dmg ?? 1, plan: !!e.plan };
+        aura?.material.color.copy(new THREE.Color(clsColor()).multiplyScalar(2));
+        const g = V(me.x, me.feet + 0.05, me.z);
+        fx?.pillar(g, clsColor(), 1, 7, 0.9);
+        fx?.shock(g, clsColor(), 3.5, 0.5);
+        fx?.emit(V(me.x, me.feet + 0.4, me.z), { n: 26, color: clsColor(), ring: 1, speed: 0.5, up: 1, rise: 3, gravity: -2, life: 1.1, size: 0.9 });
+        if (e.plan) fx?.emit(V(me.x, me.feet + 2.4, me.z), { n: 12, shape: 'star', color: '#ffd76a', speed: 3, up: 2, gravity: 3, life: 0.9, size: 0.6 });
+        break;
+      }
       case 'calm': {
         for (const m of mobs) if (!m.boss && m.pos.distanceTo(self) < e.radius) { m.calmUntil = now() + e.time; if (m.state === 'chase' || m.state === 'alert') m.state = 'return'; }
-        fx?.burst(V(me.x, me.feet + 0.6, me.z), { n: 60, color: '#c8d0dc', speed: 4, up: 0.6, gravity: -0.4, life: 2, size: 2.2 });
+        if (castId === 'fumaca') {
+          // a smoke bomb: a pop, then a dark cloud that billows out and lingers
+          fx?.star(V(me.x, me.feet + 0.8, me.z), '#ffffff', 2.5, 0.12);
+          fx?.puffs(V(me.x, me.feet + 0.5, me.z), { n: 34, color: '#5a5868', ring: 1.5, speed: e.radius * 0.6, up: 0.4, gravity: -0.15, drag: 1.6, life: 2.6, size: 3.6, endSize: 2.2, alpha: 0.85 });
+          fx?.puffs(V(me.x, me.feet + 1.2, me.z), { n: 14, color: '#8a8898', speed: 2, up: 0.8, gravity: -0.3, life: 2.2, size: 3, alpha: 0.8 });
+        } else {
+          // a soothing mist that drifts out over the ground
+          fx?.puffs(V(me.x, me.feet + 0.3, me.z), { n: 22, color: '#d8f4e4', ring: 1, speed: e.radius * 0.45, up: 0.2, flat: true, gravity: -0.1, drag: 1.4, life: 2.2, size: 2.8, endSize: 2, alpha: 0.55 });
+          fx?.shock(V(me.x, me.feet + 0.1, me.z), '#9dffcf', e.radius, 1.2, 0.2);
+        }
         break;
       }
       case 'taunt': {
         for (const m of mobs) if (!m.boss && !['dead', 'dormant', 'rise', 'gone'].includes(m.state) && m.pos.distanceTo(self) < e.radius) { m.calmUntil = 0; m.state = 'chase'; m.timer = 0; }
-        for (let k = 0; k < 3; k++) fx?.ring(V(me.x, me.feet + 0.2 + k * 0.4, me.z), '#ff5a3a', 4 + k * 3, 0.5 + k * 0.2);
+        // a war cry: red rings rolling out over the ground and in the air, an angry flash
+        for (let k = 0; k < 3; k++) fx?.later(k * 0.13, () => fx?.shock(V(me.x, me.feet + 0.15, me.z), k === 1 ? '#ffd0a0' : '#ff4a2a', e.radius * (0.6 + k * 0.25), 0.55, 0.3));
+        for (let k = 0; k < 2; k++) fx?.later(k * 0.15, () => fx?.ringPop(V(me.x, me.feet + 1.6, me.z), '#ff5a3a', 3 + k * 2, 0.35));
+        fx?.emit(V(me.x, me.feet + 2.3, me.z), { n: 10, shape: 'spark', color: '#ff7a4a', speed: 6, up: 4, gravity: 6, life: 0.4, size: 0.6 });
+        for (const m of mobs) if (m.state === 'chase' && !m.boss && m.pos.distanceTo(self) < e.radius) fx?.emit(V(m.pos.x, m.pos.y + m.model.height + 0.5, m.pos.z), { n: 3, shape: 'spark', color: '#ff3a2a', speed: 3, up: 3, gravity: 6, life: 0.5, size: 0.5 });
         break;
       }
       case 'trap': { const tp = aimPoint(target).clone(); traps.push({ pos: tp, r: e.radius, t: e.time, dps: e.dps, slow: e.slow, mesh: trapDisc(tp, e.radius, game.cls.color ?? '#b0e07a') }); break; }
       case 'knock': {
         for (const m of mobs) { if (['dead', 'dormant', 'gone'].includes(m.state) || m.ally) continue; if (m.pos.distanceTo(self) < e.radius) m.knock.copy(m.pos.clone().sub(self).setY(0).normalize()).multiplyScalar(e.dist); }
-        fx?.ring(V(me.x, me.feet + 0.3, me.z), '#ffffff', e.radius, 0.35);
-        fx?.burst(V(me.x, me.feet + 0.3, me.z), { n: 30, color: '#e8e0c8', speed: 9, up: 0.4, gravity: 2, life: 0.4 });
+        fx?.shock(V(me.x, me.feet + 0.2, me.z), '#ffffff', e.radius, 0.4, 0.35);
+        fx?.puffs(V(me.x, me.feet + 0.3, me.z), { n: 14, color: '#e0d8c4', speed: 9, up: 0.3, flat: true, gravity: 0, drag: 3, life: 0.6, size: 1.8 });
         break;
       }
       case 'dash': {
@@ -348,11 +571,24 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
           const nx = me.x - fwd * Math.sin(me.yaw) * L, nz = me.z - fwd * Math.cos(me.yaw) * L;
           const fl = walker.floorAt(nx, nz, me.feet);
           if (Math.abs(fl - me.feet) < 1.5 && !biomes.noGo.some((f) => f(nx, nz, fl))) {
-            for (let k = 0; k <= 6; k++) fx?.burst(V(me.x + (nx - me.x) * k / 6, me.feet + 0.8, me.z + (nz - me.z) * k / 6), { n: 4, color: game.cls.color ?? '#ffffff', speed: 0.6, up: 0.3, gravity: 0, life: 0.5 });
+            // a puff of smoke where the explorer was, a shadowy streak to where they land
+            fx?.puffs(V(me.x, me.feet + 0.8, me.z), { n: 12, color: '#4a4658', speed: 2.2, up: 0.5, gravity: -0.3, life: 1, size: 2.4, alpha: 0.85 });
+            fx?.star(V(me.x, me.feet + 1, me.z), '#ffffff', 1.8, 0.1);
+            fx?.streak(V(me.x, me.feet + 1, me.z), V(nx, fl + 1, nz), game.cls.color ?? '#ffffff', 1.1, 0.35);
+            fx?.puffs(V(nx, fl + 0.2, nz), { n: 5, color: '#d8d0c0', speed: 1.5, up: 0.2, life: 0.5, size: 1.4 });
             walker.teleport({ x: nx, z: nz, feet: fl, yaw: me.yaw, pitch: -0.15 });
           }
         }
-        if (e.ready) { readyCrit = 1; readyMult = e.mult ?? 1; fx?.burst(V(me.x, me.feet + 1.4, me.z), { n: 18, color: '#ffd76a', speed: 1, up: 0.5, gravity: 0, life: 0.8 }); }
+        if (e.ready) {
+          readyCrit = 1; readyMult = e.mult ?? 1;
+          // the blade glints, shadows coil around the hands
+          const p = V(me.x, me.feet + 1.3, me.z);
+          fx?.star(p, '#ffffff', 2.4, 0.2);
+          fx?.later(0.12, () => fx?.star(p, '#ffd76a', 1.6, 0.16));
+          fx?.emit(V(me.x, me.feet + 0.3, me.z), { n: 22, color: '#8a6aff', ring: 0.8, speed: 0.3, up: 0.6, rise: 1.5, gravity: -1, life: 0.9, size: 1 });
+          fx?.puffs(V(me.x, me.feet + 0.2, me.z), { n: 8, color: '#3a3448', ring: 0.7, speed: 0.6, up: 0.6, gravity: -0.6, life: 0.9, size: 1.6, alpha: 0.7 });
+          fx?.shock(V(me.x, me.feet + 0.1, me.z), '#8a6aff', 1.6, 0.35);
+        }
         if (e.dist < 0) invul = 0.5;
         break;
       }
@@ -362,26 +598,44 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
         let nx, nz;
         if (t) { const d = V(t.pos.x - me.x, 0, t.pos.z - me.z); const L = Math.max(0, d.length() - 1.6); d.normalize(); nx = me.x + d.x * L; nz = me.z + d.z * L; }
         else { nx = me.x - Math.sin(me.yaw) * e.dist * 0.6; nz = me.z - Math.cos(me.yaw) * e.dist * 0.6; }
-        dashTo(nx, nz, game.cls.color ?? '#ffb08a');
+        dashTo(nx, nz, game.cls.color ?? '#ffb08a', 'charge');
         character.setHeading(t ? Math.atan2(-(t.pos.x - nx), -(t.pos.z - nz)) : me.yaw);
         character.swing();
-        runEffect({ v: 'hit', mult: e.mult, radius: 3, knock: e.knock, at: 'self' }, target);
+        runEffect({ v: 'hit', mult: e.mult, radius: 3, knock: e.knock, at: 'self', internal: true }, target);
         break;
       }
       case 'rock': {
         // the blade goes into the ground, the floor cracks and a boulder flies at the target
-        fx?.ring(V(me.x, me.feet + 0.1, me.z), '#b08a5a', 3.5, 0.5);
-        fx?.burst(V(me.x, me.feet + 0.3, me.z), { n: 40, color: '#a07a4a', speed: 6, up: 3, life: 0.7, size: 1.4 });
+        const g = V(me.x, me.feet, me.z);
+        fx?.crack(g, 3.4, '#ff9a3a', 2.4);
+        fx?.shock(V(me.x, me.feet + 0.1, me.z), '#d8b07a', 3.5, 0.45, 0.35);
+        fx?.debris(g, { n: 14, color: '#8a7458', speed: 4, up: 7, size: 0.16 });
+        fx?.puffs(V(me.x, me.feet + 0.2, me.z), { n: 8, color: '#d0c0a0', speed: 5, up: 0.3, flat: true, life: 0.6, size: 1.5, alpha: 0.7 });
+        fx?.star(V(me.x, me.feet + 0.4, me.z), '#ffd0a0', 2.4, 0.14);
+        feedback('heavy');
         character.swing();
         const to = target ? V(target.pos.x, target.pos.y + 1, target.pos.z) : aimPoint(null).setY(me.feet + 1);
-        launch('rock', V(me.x, me.feet + 0.6, me.z), to, '#a07a4a', e.radius);
+        // a fissure runs from the explorer to the target before the rock lands
+        const dx = to.x - me.x, dz = to.z - me.z, dl = Math.hypot(dx, dz);
+        for (let k = 1; k <= 3; k++) { const f = k / 4; fx?.later(k * 0.06, () => fx?.crack(V(me.x + dx * f, walker.floorAt(me.x + dx * f, me.z + dz * f, me.feet), me.z + dz * f), 1.4, '#ff9a3a', 1.6)); }
+        launch('rock', V(me.x, me.feet + 0.6, me.z), to, '#a07a4a', e.radius, { impact: (p) => {
+          const gr = V(p.x, (target ? target.pos.y : me.feet), p.z);
+          fx?.crack(gr, e.radius * 1.1, '#ff8a2a', 2.6);
+          fx?.shock(V(gr.x, gr.y + 0.1, gr.z), '#d8b07a', e.radius * 1.4, 0.5, 0.4);
+          fx?.debris(gr, { n: 22, color: '#8a7458', speed: 6, up: 8, size: 0.2 });
+          fx?.puffs(V(gr.x, gr.y + 0.4, gr.z), { n: 14, color: '#d0c0a0', speed: 4.5, up: 1, life: 1, size: 2.6 });
+          fx?.star(p, '#ffffff', 3, 0.15);
+          fx?.emit(p, { n: 16, shape: 'spark', color: '#ffffff', color2: '#ffb060', speed: 10, up: 3, gravity: 12, life: 0.4, size: 0.5 });
+          feedback('large');
+          void dl;
+        } });
         runEffect({ v: 'hit', mult: e.mult, radius: e.radius, stun: e.stun, at: 'aim' }, target);
         break;
       }
       case 'bash': {
         // shield up, a straight run: everything on the way is hit, pushed aside and dazed
         shield = { t: Math.max(shield.t, 0.8), red: Math.max(shield.red, 0.8) };
-        bubble.material.color.set('#c8e4ff');
+        lastShieldColor = '#c8e4ff';
         const fx0 = -Math.sin(me.yaw), fz0 = -Math.cos(me.yaw), sx = me.x, sz = me.z;
         let L = 0;
         for (let s = 1; s <= 9; s++) {
@@ -397,107 +651,200 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
           if (m.state !== 'dead') {
             const sgn = (rx * fz0 - rz * fx0) >= 0 ? 1 : -1;
             m.knock.set(fx0 * e.knock + fz0 * sgn * 3, 0, fz0 * e.knock - fx0 * sgn * 3);
-            if (e.stun && !m.boss) { m.state = 'recover'; m.timer = e.stun; }
+            if (e.stun && !m.boss) { m.state = 'recover'; m.timer = e.stun; dizzy(m, '#c8e4ff'); }
           }
         }
-        dashTo(sx + fx0 * L, sz + fz0 * L, '#c8e4ff');
-        fx?.ring(V(me.x, me.feet + 0.3, me.z), '#c8e4ff', 3, 0.4);
+        dashTo(sx + fx0 * L, sz + fz0 * L, '#c8e4ff', 'bash');
+        shieldWall(me.x, me.feet, me.z, me.yaw, '#9ad0ff');
+        fx?.shock(V(me.x, me.feet + 0.3, me.z), '#c8e4ff', 3, 0.4);
         break;
       }
       case 'barrier': {
         game.addBarrier?.(game.maxHealth() * e.pct);
         shield = { t: Math.max(shield.t, 1.2), red: shield.red };
-        bubble.material.color.set('#9ad0ff');
-        fx?.ring(V(me.x, me.feet + 0.2, me.z), '#9ad0ff', 3, 0.7);
-        fx?.ring(V(me.x, me.feet + 1.2, me.z), '#ffffff', 2, 0.6);
-        fx?.burst(V(me.x, me.feet + 1, me.z), { n: 40, color: '#9ad0ff', speed: 2, up: 1, rise: 2, gravity: -1, life: 1, size: 1.1 });
+        barrierMax = Math.max(1, game.state?.barrier ?? 1); wallT = 0;
+        const g = V(me.x, me.feet + 0.05, me.z);
+        fx?.circle(g, 2.6, '#9ad0ff', 1, 2.5);
+        fx?.pillar(g, '#9ad0ff', 1.8, 5, 0.7);
+        fx?.shock(g, '#ffffff', 3.5, 0.5);
+        fx?.emit(V(me.x, me.feet + 0.2, me.z), { n: 30, shape: 'star', color: '#bfe4ff', ring: 1.7, ringIn: 0.85, speed: 0.3, up: 1, rise: 2, gravity: -0.5, life: 1, size: 0.5 });
         break;
       }
       case 'summon': summonBastion(e.time, e.mult); break;
       case 'reveal': {
         const t = target ?? aimed;
-        if (t) { hud.toast(`${t.def.name}: ${Math.max(0, Math.round(t.hp))}/${t.def.hp} de vida${t.boss ? ' · guardião' : ''}`, 'xp'); fx?.ring(V(t.pos.x, t.pos.y + 0.1, t.pos.z), '#7fe0b0', 2.5, 1); fx?.burst(V(t.pos.x, t.pos.y + 3, t.pos.z), { n: 20, color: '#7fe0b0', speed: 0.5, up: -1, gravity: 3, life: 1 }); }
+        if (t) { hud.toast(`${t.def.name}: ${Math.max(0, Math.round(t.hp))}/${t.def.hp} de vida${t.boss ? ' · guardião' : ''}`, 'xp'); fx?.circle(V(t.pos.x, t.pos.y + 0.05, t.pos.z), 2.2, '#7fe0b0', 1.2, 2); fx?.emit(V(t.pos.x, t.pos.y + 3, t.pos.z), { n: 16, color: '#7fe0b0', speed: 0.5, up: -1, gravity: 3, life: 1, size: 0.8 }); }
         else hud.toast('Nada na mira para analisar.', 'xp');
         break;
       }
     }
   }
   const t0ok = (m) => !(['dead', 'dormant', 'rise', 'gone', 'retreat', 'yield'].includes(m.state) || m.ally);
-  // a quick slide to a point on the same floor, leaving a streak
-  function dashTo(nx, nz, color) {
+  // the Avanço de Escudo's crest: a glowing shield plane that pushes on ahead and leaves a wake
+  const shieldMat = fx ? new THREE.MeshBasicMaterial({ map: fx.shieldTexture, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }) : null;
+  const shieldGeo = new THREE.PlaneGeometry(1.5, 1.7);
+  const crests = [];
+  function shieldWall(x, feet, z, yaw, color) {
+    if (!shieldMat) return;
+    const m = new THREE.Mesh(shieldGeo, shieldMat.clone());
+    m.material.color.copy(new THREE.Color(color).multiplyScalar(2.2));
+    m.rotation.y = yaw;
+    m.renderOrder = 13;
+    scene.add(m);
+    crests.push({ m, x, feet, z, yaw, t: 0 });
+    fx?.flash(V(x - Math.sin(yaw) * 1.2, feet + 1.1, z - Math.cos(yaw) * 1.2), color, 2, 0.15);
+  }
+  function updateCrests(dt) {
+    for (let i = crests.length - 1; i >= 0; i--) {
+      const c = crests[i];
+      c.t += dt;
+      const f = c.t / 0.45, d = 1.1 + c.t * 3;
+      c.m.position.set(c.x - Math.sin(c.yaw) * d, c.feet + 1.1, c.z - Math.cos(c.yaw) * d);
+      c.m.scale.setScalar(0.8 + 0.5 * Math.min(1, f * 3));
+      c.m.material.opacity = Math.max(0, 1 - f) ** 1.3;
+      if (f >= 1) { scene.remove(c.m); c.m.material.dispose(); crests.splice(i, 1); }
+    }
+  }
+  // a quick slide to a point on the same floor: speed lines, a streak, dust kicked up behind
+  function dashTo(nx, nz, color, style = 'dash') {
     const me = walker.state, fl = walker.floorAt(nx, nz, me.feet);
     if (Math.abs(fl - me.feet) > 1.5 || biomes.noGo.some((f) => f(nx, nz, fl))) return;
-    for (let k = 0; k <= 8; k++) fx?.burst(V(me.x + (nx - me.x) * k / 8, me.feet + 0.8, me.z + (nz - me.z) * k / 8), { n: 4, color, speed: 0.6, up: 0.3, gravity: 0, life: 0.5 });
+    const dx = nx - me.x, dz = nz - me.z, L = Math.hypot(dx, dz) || 1, dir = V(dx / L, 0, dz / L), side = V(-dir.z, 0, dir.x);
+    fx?.streak(V(me.x, me.feet + 1, me.z), V(nx, fl + 1, nz), color, style === 'bash' ? 1.8 : 1.3, 0.4);
+    const n = Math.min(12, Math.ceil(L / 0.9));
+    for (let k = 0; k <= n; k++) {
+      const f = k / n, px = me.x + dx * f, pz = me.z + dz * f, py = me.feet + (fl - me.feet) * f;
+      // speed lines: long thin sparks along the run
+      fx?.emit(V(px, py + 0.4 + Math.random() * 1.4, pz), { n: 2, shape: 'spark', color: '#ffffff', color2: color, vel: dir.clone().multiplyScalar(-14), gravity: 0, drag: 6, life: 0.25, size: 0.35, stretch: 0.2, jitter: 0.5 });
+      // dust from the feet, thrown out to both sides like a wake
+      if (k % 2 === 0) fx?.puffs(V(px, py + 0.15, pz), { n: 2, color: '#d8ccb0', dir: side.clone().multiplyScalar(k % 4 ? 1 : -1).addScaledVector(dir, -0.3), cone: 0.3, speed: style === 'bash' ? 4 : 2.5, up: 0.4, gravity: -0.2, life: 0.7, size: 1.5, endSize: 2 });
+    }
+    fx?.puffs(V(nx, fl + 0.2, nz), { n: 6, color: '#e0d4b8', speed: 3, up: 0.3, flat: true, life: 0.6, size: 1.6 });
     walker.teleport({ x: nx, z: nz, feet: fl, yaw: me.yaw, pitch: me.pitch });
   }
   // ---- the Bastião: a stone guardian that rises from the ground and fights for 10 s ----
   const summons = [];
   function buildBastion(color) {
     const g = new THREE.Group();
-    const stone = new THREE.MeshStandardMaterial({ color: '#8a8478', roughness: 0.9 });
-    const moss = new THREE.MeshStandardMaterial({ color: '#5a7a3a', roughness: 1 });
-    const glow = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.6 });
-    const add = (geo, mat, x, y, z, s = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.castShadow = true; g.add(m); return m; };
-    add(new THREE.DodecahedronGeometry(0.9, 0), stone, 0, 1.7, 0).scale.set(1.2, 1, 0.9);
+    g.rotation.order = 'YXZ';
+    const stone = new THREE.MeshStandardMaterial({ color: '#8a8478', roughness: 0.9, flatShading: true });
+    const dark = new THREE.MeshStandardMaterial({ color: '#5e5a52', roughness: 0.95, flatShading: true });
+    const moss = new THREE.MeshStandardMaterial({ color: '#5a7a3a', roughness: 1, flatShading: true });
+    const glow = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.2 });
+    const add = (geo, mat, x, y, z, s = 1, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.castShadow = true; parent.add(m); return m; };
+    const rune = (parent, x, y, z, w, h, rz = 0) => { const r = add(new THREE.BoxGeometry(w, h, 0.05), glow, x, y, z, 1, parent); r.rotation.z = rz; r.castShadow = false; r.userData.hasOutline = true; return r; };
+    add(new THREE.DodecahedronGeometry(0.9, 0), stone, 0, 1.7, 0).scale.set(1.25, 1.05, 0.95);
+    add(new THREE.DodecahedronGeometry(0.55, 0), dark, 0, 1.05, 0).scale.set(1.3, 0.7, 1);
     add(new THREE.DodecahedronGeometry(0.5, 0), moss, 0, 2.55, -0.1).scale.set(1.6, 0.4, 1.1);
-    const head = add(new THREE.DodecahedronGeometry(0.42, 0), stone, 0, 2.75, 0.05);
-    add(new THREE.SphereGeometry(0.08, 8, 6), glow, -0.16, 2.8, -0.33); add(new THREE.SphereGeometry(0.08, 8, 6), glow, 0.16, 2.8, -0.33);
-    add(new THREE.OctahedronGeometry(0.22, 0), glow, 0, 1.85, -0.78);
+    // shoulder boulders and a crown of crystal
+    for (const sd of [-1, 1]) add(new THREE.DodecahedronGeometry(0.42, 0), dark, sd * 1.0, 2.45, 0).scale.set(1.1, 0.85, 1);
+    const head = add(new THREE.DodecahedronGeometry(0.42, 0), stone, 0, 2.78, 0.05);
+    for (const sd of [-1, 0, 1]) { const c = add(new THREE.OctahedronGeometry(0.12, 0), glow, sd * 0.2, 3.18 - Math.abs(sd) * 0.08, 0.1); c.scale.set(0.8, 2, 0.8); c.rotation.z = -sd * 0.4; }
+    const eyes = [-1, 1].map((sd) => add(new THREE.SphereGeometry(0.1, 8, 6), glow, sd * 0.16, 2.82, -0.34));
+    // a glowing core and runes carved on the chest
+    add(new THREE.OctahedronGeometry(0.24, 0), glow, 0, 1.85, -0.8);
+    rune(g, -0.42, 1.95, -0.79, 0.06, 0.42, 0.5); rune(g, 0.42, 1.95, -0.79, 0.06, 0.42, -0.5);
+    rune(g, 0, 1.45, -0.82, 0.5, 0.06);
     const arms = [-1, 1].map((sd) => {
       const pivot = new THREE.Group(); pivot.position.set(sd * 1.15, 2.2, 0); g.add(pivot);
-      const a = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), stone); a.position.y = -0.45; a.scale.set(0.9, 1.4, 0.9); pivot.add(a);
-      const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0), stone); fist.position.y = -1.15; pivot.add(fist);
+      const a = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), stone); a.position.y = -0.45; a.scale.set(0.9, 1.4, 0.9); a.castShadow = true; pivot.add(a);
+      const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), dark); fist.position.y = -1.2; fist.castShadow = true; pivot.add(fist);
+      rune(pivot, 0, -0.5, -0.38, 0.06, 0.5); rune(pivot, 0, -1.2, -0.44, 0.3, 0.06);
       return pivot;
     });
-    for (const sd of [-1, 1]) add(new THREE.CylinderGeometry(0.28, 0.36, 0.9, 7), stone, sd * 0.45, 0.45, 0);
+    for (const sd of [-1, 1]) add(new THREE.CylinderGeometry(0.3, 0.4, 0.95, 7), dark, sd * 0.45, 0.47, 0);
     toonify(g, { outline: true, thickness: 0.05 });
-    return { root: g, arms, head };
+    return { root: g, arms, head, eyes, glow };
   }
   function summonBastion(time, mult) {
     const me = walker.state;
     const x = me.x - Math.sin(me.yaw) * 2.5, z = me.z - Math.cos(me.yaw) * 2.5, y = walker.floorAt(x, z, me.feet);
-    const b = buildBastion(game.cls.color ?? '#ff8a5a');
+    const col = game.cls.color ?? '#ff8a5a';
+    const b = buildBastion(col);
     b.root.position.set(x, y - 3.2, z);
     b.root.rotation.y = me.yaw;
     scene.add(b.root);
-    summons.push({ ...b, pos: V(x, y, z), t: time, rise: 0, hitCd: 0.4, swing: 0, mult });
-    fx?.ring(V(x, y + 0.1, z), '#b08a5a', 4, 0.8);
-    fx?.burst(V(x, y + 0.3, z), { n: 60, color: '#a07a4a', speed: 5, up: 4, life: 1, size: 1.6 });
+    summons.push({ ...b, pos: V(x, y, z), t: time, rise: 0, hitCd: 0.4, swing: 0, mult, arm: 0, color: col, landed: false });
+    // the ground splits, a rune circle flares, rubble flies and dust rolls out
+    const g = V(x, y, z);
+    fx?.circle(g, 3.4, col, 1.6, 1.5);
+    fx?.crack(g, 4.2, col, 3.2);
+    fx?.pillar(g, col, 1.6, 8, 0.9);
+    fx?.shock(V(x, y + 0.1, z), '#d8b07a', 5, 0.7, 0.35);
+    fx?.debris(g, { n: 26, color: '#8a7458', speed: 5, up: 9, size: 0.22, life: 1.8 });
+    fx?.puffs(V(x, y + 0.3, z), { n: 18, color: '#d0c0a0', speed: 4, up: 0.8, life: 1.3, size: 3, ring: 1.2 });
+    feedback('large');
     hud.banner?.('Bastião Vivo', 'O guardião de pedra se ergue', 'Ele luta ao seu lado por 10 s', 'epic');
   }
   function updateSummons(dt) {
-    const me = walker.state;
+    const me = walker.state, tNow = performance.now();
     for (let i = summons.length - 1; i >= 0; i--) {
       const s = summons[i];
       s.t -= dt; s.rise = Math.min(1, s.rise + dt / 0.7); s.hitCd -= dt; s.swing = Math.max(0, s.swing - dt);
       const ground = walker.floorAt(s.pos.x, s.pos.z, s.pos.y + 1);
       if (s.t <= 0) {
         s.root.position.y -= dt * 4;                                   // sinks back into the ground
-        if (s.root.position.y < ground - 3.5) { scene.remove(s.root); summons.splice(i, 1); fx?.burst(V(s.pos.x, ground + 0.3, s.pos.z), { n: 30, color: '#a07a4a', speed: 4, up: 2, life: 0.8 }); }
+        s.glow.emissiveIntensity = Math.max(0, s.glow.emissiveIntensity - dt * 3);
+        if (Math.random() < dt * 20) fx?.puffs(V(s.pos.x, ground + 0.2, s.pos.z), { n: 2, color: '#d0c0a0', speed: 2, up: 0.3, ring: 1, life: 0.8, size: 2 });
+        if (s.root.position.y < ground - 3.5) { scene.remove(s.root); summons.splice(i, 1); fx?.debris(V(s.pos.x, ground, s.pos.z), { n: 12, color: '#8a7458', speed: 3, up: 5 }); fx?.puffs(V(s.pos.x, ground + 0.3, s.pos.z), { n: 10, color: '#d0c0a0', speed: 3, up: 0.6, life: 0.9, size: 2.4 }); fx?.crack(V(s.pos.x, ground, s.pos.z), 2.5, s.color, 1.5); }
         continue;
       }
+      // rising: rubble and dust pour off it; a thump when it stands
+      if (s.rise < 1 && Math.random() < dt * 30) { fx?.debris(V(s.pos.x, s.pos.y, s.pos.z), { n: 1, color: '#8a7458', speed: 2.5, up: 6, size: 0.16 }); fx?.puffs(V(s.pos.x, s.pos.y + 0.2, s.pos.z), { n: 1, color: '#d0c0a0', speed: 2.5, up: 0.4, ring: 1, life: 0.9, size: 2.2 }); }
+      if (s.rise >= 1 && !s.landed) { s.landed = true; fx?.shock(V(s.pos.x, s.pos.y + 0.1, s.pos.z), s.color, 4, 0.5); fx?.puffs(V(s.pos.x, s.pos.y + 0.3, s.pos.z), { n: 10, color: '#d8ccb0', speed: 5, up: 0.3, flat: true, life: 0.8, size: 2 }); feedback('medium'); }
       // nearest creature around the explorer
       let foe = null, best = 26;
       for (const m of mobs) { if (!t0ok(m) || Math.abs(m.pos.y - me.feet) > 4) continue; const d = m.pos.distanceTo(s.pos); if (d < best && m.pos.distanceTo(V(me.x, me.feet, me.z)) < 30) { best = d; foe = m; } }
       const goal = foe ? foe.pos : V(me.x + 2, me.feet, me.z + 2);
       const dx = goal.x - s.pos.x, dz = goal.z - s.pos.z, dist = Math.hypot(dx, dz);
       const reach = foe ? 2 + foe.model.radius : 3;
-      if (s.rise >= 1 && dist > reach) { const st = Math.min(dist - reach, 9 * dt); s.pos.x += dx / dist * st; s.pos.z += dz / dist * st; }
+      const walking = s.rise >= 1 && dist > reach;
+      if (walking) { const st = Math.min(dist - reach, 9 * dt); s.pos.x += dx / dist * st; s.pos.z += dz / dist * st; }
       if (dist > 0.1) s.root.rotation.y = Math.atan2(-dx, -dz);
       s.pos.y = walker.floorAt(s.pos.x, s.pos.z, s.pos.y + 1);
-      s.root.position.set(s.pos.x, s.rise < 1 ? s.pos.y - 3.2 * (1 - s.rise) ** 2 : s.pos.y + Math.abs(Math.sin(performance.now() / 160)) * 0.08 * (dist > reach), s.pos.z);
+      const stomp = Math.abs(Math.sin(tNow / 160));
+      s.root.position.set(s.pos.x, s.rise < 1 ? s.pos.y - 3.2 * (1 - s.rise) ** 2 : s.pos.y + stomp * 0.1 * walking, s.pos.z);
+      if (walking && stomp < 0.08 && Math.random() < 0.5) fx?.puffs(V(s.pos.x, s.pos.y + 0.1, s.pos.z), { n: 1, color: '#d8ccb0', speed: 1.5, up: 0.2, life: 0.5, size: 1.4 });
       if (foe && dist <= reach + 0.3 && s.hitCd <= 0 && s.rise >= 1) {
-        s.hitCd = 0.75; s.swing = 0.35;
+        s.hitCd = 0.75; s.swing = 0.42; s.arm = 1 - s.arm;
+        s.foe = foe;
+        // the fist lands a beat after the wind-up (the damage itself is applied now, as before)
         hurtMob(foe, rollDamage(cur()) * game.power() * s.mult, s.pos, false, { skill: game.cls.color });
-        fx?.ring(V(foe.pos.x, foe.pos.y + 0.15, foe.pos.z), '#c8a87a', 2.2, 0.35);
-        fx?.burst(V(foe.pos.x, foe.pos.y + 1, foe.pos.z), { n: 22, color: '#d8c8a0', speed: 6, up: 2, life: 0.45 });
+        const fp = V(foe.pos.x, foe.pos.y, foe.pos.z);
+        fx?.later(0.12, () => {
+          fx?.shock(V(fp.x, fp.y + 0.12, fp.z), '#e8c88a', 2.8, 0.4, 0.35);
+          fx?.ringPop(V(fp.x, fp.y + 1, fp.z), s.color, 2.2, 0.25);
+          fx?.crack(fp, 1.6, s.color, 1.2);
+          fx?.debris(fp, { n: 6, color: '#8a7458', speed: 4, up: 5, size: 0.14 });
+          fx?.puffs(V(fp.x, fp.y + 0.2, fp.z), { n: 6, color: '#d8ccb0', speed: 3.5, up: 0.4, flat: true, life: 0.6, size: 1.8 });
+          fx?.star(V(fp.x, fp.y + 1, fp.z), '#ffffff', 2.6, 0.12);
+          feedback('medium');
+        });
         sfx('hit');
       }
-      const k = s.swing > 0 ? Math.sin((s.swing / 0.35) * Math.PI) : 0;
-      s.arms[0].rotation.x = -k * 1.8 + Math.sin(performance.now() / 300) * 0.1;
-      s.arms[1].rotation.x = -k * 1.2 - Math.sin(performance.now() / 300) * 0.1;
+      // punch: wind back and up (anticipation), then smash forward and down, with a lean
+      const k = s.swing > 0 ? 1 - s.swing / 0.42 : 1;
+      const wind = k < 0.3 ? easeIO(k / 0.3) : 1 - easeIO(Math.min(1, (k - 0.3) / 0.25)) * 1.0;
+      const smash = k < 0.3 ? 0 : k < 0.55 ? easeIO((k - 0.3) / 0.25) : 1 - (k - 0.55) / 0.45;
+      const idle = Math.sin(tNow / 300) * 0.1;
+      const punchArm = s.arms[s.arm], other = s.arms[1 - s.arm];
+      if (s.swing > 0) {
+        punchArm.rotation.x = wind * 0.9 - smash * 1.9;
+        other.rotation.x = -idle * 0.5 + smash * 0.4;
+        s.root.rotation.x = -wind * 0.12 + smash * 0.22;
+      } else {
+        s.arms[0].rotation.x = idle + (walking ? Math.sin(tNow / 160) * 0.35 : 0);
+        s.arms[1].rotation.x = -idle - (walking ? Math.sin(tNow / 160) * 0.35 : 0);
+        s.root.rotation.x *= Math.exp(-10 * dt);
+      }
+      s.glow.emissiveIntensity = 1.8 + Math.sin(tNow / 220) * 0.6 + smash * 1.5;
+      s.head.rotation.y = Math.sin(tNow / 700) * 0.15;
     }
   }
+  const easeBackC = (x) => { const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+  let lastShieldColor = '#9ad0ff';
+  const castColor = () => lastShieldColor;
+  const easeIO = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
   function useAbility(slot) {
     if (game.busy || walker.state.flying) return;
     const cls = game.cls;
@@ -506,10 +853,14 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     if (!game.spendMana?.(a.mana ?? (slot === 4 ? 50 : 20)) && game.spendMana) return;
     cds[slot] = a.cd * (cls.id === 'mago' ? 0.9 : 1);
     const target = findAim();
+    castId = a.id;
+    // a cast flash at the hands: every ability has a beat of anticipation
+    fx?.star(V(walker.state.x, walker.state.feet + 1.3, walker.state.z), cls.color ?? '#ffffff', slot === 4 ? 3 : 1.8, 0.14);
     for (const e of a.fx) runEffect(e, target);
+    castId = null;
     sfx('craft');
     hud.toast(`${a.name}!`, slot === 4 ? 'epic' : 'loot');
-    if (slot === 4) fx?.levelUp(V(walker.state.x, walker.state.feet + 0.2, walker.state.z));
+    if (slot === 4) { fx?.levelUp(V(walker.state.x, walker.state.feet + 0.2, walker.state.z)); feedback('heavy'); }
   }
   const ability = () => useAbility(4);       // R: the supreme ability
   // a different character (or a new one) starts without the last one's cooldowns and effects
@@ -528,8 +879,6 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     const PLAYER = cur();
     attackCd = PLAYER.cooldown;
     sfx('swing');
-    slash.material.color.set(PLAYER.color);
-    slash.scale.setScalar(PLAYER.range / 2.6);
     // melee chain: a cut down the middle, one from the left, one from the right (the third hits harder)
     chainStep = chainT > 0 ? (chainStep + 1) % 3 : 0;
     chainT = 0.95;
@@ -537,42 +886,62 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     // swing toward the crosshair: the explorer turns to where the camera looks
     character.setHeading(walker.state.yaw);
     character.swing();
-    slashT = 0.18;
     const me = walker.state;
     const target = findAim();
+    let showSlash = !PLAYER.reach;
     if (PLAYER.reach) {
-      // ranged: a beam to the aimed creature, or straight ahead to the full reach
-      const tip = V(me.x, me.feet + 1.6, me.z);
+      // ranged: a shot to the aimed creature, or straight ahead to the full reach
+      const tip = V(me.x, me.feet + 1.5, me.z);
       camera.getWorldDirection(camDir);
       const end = target ? V(target.pos.x, target.pos.y + target.model.height * 0.5, target.pos.z) : camera.position.clone().addScaledVector(camDir, PLAYER.reach);
-      fireBeam(tip, end);
+      if (gmOn) fireBeam(tip, end);
+      else {
+        const col = PLAYER.color ?? clsColor();
+        fx?.star(tip.clone().addScaledVector(V(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), 0.6), col, 1.2, 0.08);
+        launch(game.cls.id === 'arqueiro' ? 'arrow' : 'bolt', tip, end, col, 0, target ? {} : { impact: () => {} });
+      }
       if (target && target.pos.distanceTo(V(me.x, me.feet, me.z)) > PLAYER.range + target.model.radius) {
         strike(target, PLAYER, V(me.x, me.feet, me.z));
         return;
       }
+      showSlash = !!target;
     }
     const heading = walker.state.yaw;
     const fwd = V(-Math.sin(heading), 0, -Math.cos(heading));
-    slash.position.set(me.x, me.feet + 1, me.z);
-    slash.rotation.order = 'YXZ';
-    slash.rotation.y = heading;
-    slash.rotation.z = [Math.PI / 2, 0.35, -0.35][chainStep];
-    slash.scale.x *= chainStep === 2 ? -1 : 1;
+    const sc = PLAYER.range / 2.6, cut = CUTS[chainStep], tint = clsColor();
+    if (showSlash) {
+      // the vertical cut is drawn as a crescent facing the camera (seen from behind, a cut in the
+      // plane of the view would be a line); the other two sweep around the explorer
+      const at = V(me.x, me.feet + cut.y, me.z).addScaledVector(fwd, (cut.ahead ?? 0) * sc).addScaledVector(V(-fwd.z, 0, fwd.x), -(cut.side ?? 0) * sc);
+      fx?.slash({ pos: at, yaw: heading + (cut.tilt ?? 0), roll: cut.roll, face: cut.face, from: cut.from, to: cut.to, r0: cut.r0 * sc, r1: cut.r1 * sc, color: tint, core: PLAYER.color ?? '#fff2c8', dur: cut.dur, fade: chainStep === 2 ? 0.22 : 0.16 });
+      // a faint second ribbon just behind the first gives the blade some thickness
+      fx?.slash({ pos: at.clone().setY(at.y - 0.06), yaw: heading + (cut.tilt ?? 0), roll: cut.roll + 0.08, face: cut.face, from: cut.from + 0.1, to: cut.to + 0.1, r0: cut.r0 * sc, r1: cut.r1 * sc * 0.92, color: tint, core: tint, dur: cut.dur * 1.15, fade: 0.14, len: 0.45 });
+    }
     if (!PLAYER.reach && chainStep === 2) {
+      // the finisher hits the ground: a shockwave, a crack, dust and sparks
       const tip = V(me.x - Math.sin(heading) * 1.8, me.feet + 1, me.z - Math.cos(heading) * 1.8);
-      fx?.ring(V(tip.x, me.feet + 0.15, tip.z), PLAYER.color ?? '#fff2c8', 2.6, 0.35);
-      fx?.burst(tip, { n: 26, color: PLAYER.color ?? '#fff2c8', speed: 7, up: 1.5, life: 0.45 });
+      const g = V(tip.x, walker.floorAt(tip.x, tip.z, me.feet), tip.z);
+      fx?.later(cut.dur * 0.8, () => {
+        fx?.shock(V(g.x, g.y + 0.12, g.z), PLAYER.color ?? '#fff2c8', 2.8 * sc, 0.4, 0.35);
+        fx?.crack(g, 1.6 * sc, tint, 1.1);
+        fx?.emit(V(g.x, g.y + 0.3, g.z), { n: 22, shape: 'spark', color: '#ffffff', color2: tint, speed: 10, up: 3, gravity: 14, life: 0.4, size: 0.5, dir: fwd, cone: 1 });
+        fx?.puffs(V(g.x, g.y + 0.2, g.z), { n: 8, color: '#e0d4b8', speed: 3.5, up: 0.3, flat: true, life: 0.6, size: 1.6 });
+        fx?.debris(g, { n: 5, color: '#8a7458', speed: 3, up: 5, size: 0.1, life: 1 });
+      });
       sfx('hit');
     }
     const from = V(me.x, me.feet, me.z);
+    const hits = [];
     for (const m of mobs) {
       if (['dead', 'dormant', 'rise', 'yield', 'gone', 'retreat'].includes(m.state) || m.ally) continue;
       const d = V(m.pos.x - me.x, 0, m.pos.z - me.z);
       const dist = d.length();
       if (dist > PLAYER.range + m.model.radius || Math.abs(m.pos.y - me.feet) > 3) continue;
       if (dist > 0.6 && d.normalize().dot(fwd) < PLAYER.cone) continue;
-      strike(m, PLAYER, from);
+      hits.push(m);
     }
+    if (hits.length && !PLAYER.reach && chainStep === 2) feedback('heavy');   // a longer stop on the finisher
+    for (const m of hits) strike(m, PLAYER, from);
   }
 
   const now = () => performance.now() / 1000;
@@ -867,26 +1236,76 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     hud.skills(game.cls, cds, game.state?.mana ?? Infinity);
     shield.t -= dt; buff.t -= dt; if (buff.t <= 0) { buff.dmg = 1; buff.plan = false; } invul -= dt;
     for (let i = 0; i < cds.length; i++) cds[i] = Math.max(0, cds[i] - dt);
-    traps = traps.filter((t) => { t.t -= dt; if (t.t > 0) { t.mesh.material.opacity = 0.25 + Math.sin(performance.now() / 150) * 0.1; return true; } scene.remove(t.mesh); t.mesh.geometry.dispose(); return false; });
+    traps = traps.filter((t) => {
+      t.t -= dt;
+      if (t.t > 0) {
+        // the runes turn and breathe; sparks crawl along the rim; they flicker out at the end
+        t.mesh.rotation.y += dt * 0.6;
+        if (t.mesh.material) t.mesh.material.opacity = (0.65 + Math.sin(performance.now() / 150) * 0.2) * (t.t < 0.6 ? (Math.sin(t.t * 40) > 0 ? 1 : 0.3) : 1);
+        if (Math.random() < dt * 8) fx?.emit(V(t.pos.x, t.pos.y + 0.15, t.pos.z), { n: 1, shape: 'star', color: game.cls.color ?? '#b0e07a', ring: t.r, ringIn: 0.85, speed: 0.2, up: 0.8, gravity: -0.5, life: 0.7, size: 0.4 });
+        return true;
+      }
+      scene.remove(t.mesh); t.mesh.material?.dispose();
+      fx?.emit(V(t.pos.x, t.pos.y + 0.2, t.pos.z), { n: 14, color: game.cls.color ?? '#b0e07a', ring: t.r, speed: 0.4, up: 1, gravity: -1, life: 0.6, size: 0.8 });
+      return false;
+    });
+    updateCrests(dt);
     for (let i = shots.length - 1; i >= 0; i--) {
       const sh = shots[i];
       sh.t += dt;
       const k = Math.min(1, sh.t / sh.dur);
       sh.mesh.position.lerpVectors(sh.from, sh.to, k);
-      if (sh.kind === 'rock') { sh.mesh.position.y += Math.sin(k * Math.PI) * 2.5; sh.mesh.rotation.x += dt * 12; sh.mesh.rotation.z += dt * 7; }
-      if (sh.kind === 'orb') fx?.burst(sh.mesh.position, { n: 2, color: sh.color, speed: 0.4, up: 0.2, gravity: 0, life: 0.35 });
+      if (sh.arc) sh.mesh.position.y += Math.sin(k * Math.PI) * sh.arc;
+      if (sh.kind === 'rock') { sh.mesh.rotation.x += dt * 12; sh.mesh.rotation.z += dt * 7; }
+      else if (sh.kind === 'arrow') sh.mesh.lookAt(sh.to);
+      else sh.mesh.scale.setScalar(1 + Math.sin(sh.t * 40) * 0.12);
+      shotTrail(sh, dt);
       if (k >= 1) {
-        fx?.ring(V(sh.to.x, sh.to.y - 0.8, sh.to.z), sh.color, sh.splash, 0.45);
-        fx?.burst(sh.to, { n: 34, color: sh.color, speed: 7, up: 2, life: 0.55, size: 1.3 });
-        scene.remove(sh.mesh); sh.mesh.material.dispose();
+        shotImpact(sh);
+        scene.remove(sh.mesh);
+        if (sh.mesh.material !== rockMat && sh.mesh.material !== shaftMat) sh.mesh.material.dispose();
+        sh.mesh.children.forEach((c) => c.material.dispose());
         shots.splice(i, 1);
       }
     }
     const mp = walker.state;
-    bubble.visible = shield.t > 0;
-    if (bubble.visible) { bubble.position.set(mp.x, mp.feet + 1, mp.z); bubble.material.opacity = 0.16 + Math.sin(performance.now() / 120) * 0.05; }
-    aura.visible = buff.t > 0;
-    if (aura.visible) { aura.position.set(mp.x, mp.feet + 0.12, mp.z); aura.rotation.y += dt * 3; aura.scale.setScalar(1 + Math.sin(performance.now() / 200) * 0.1); }
+    const tn = performance.now() / 1000;
+    // Muralha: the hex dome stands while the barrier lasts, flickers when struck, cracks as it
+    // drains and shatters when it breaks
+    const bar = game.state?.barrier ?? 0;
+    if (wall) {
+      if (bar > 0) {
+        if (barrierMax <= 0) barrierMax = bar;
+        wallT += dt;
+        if (bar < barrierPrev - 0.01) { wallHitT = 0.2; fx?.emit(V(mp.x, mp.feet + 1.2, mp.z), { n: 8, shape: 'spark', color: '#ffffff', color2: '#9ad0ff', speed: 6, up: 1, gravity: 6, life: 0.3, size: 0.4, jitter: 0.8 }); }
+        wallHitT = Math.max(0, wallHitT - dt);
+        wall.mesh.visible = true;
+        wall.mesh.scale.setScalar(1.75 * easeBackC(Math.min(1, wallT / 0.3)));
+        wall.set(V(mp.x, mp.feet + 0.7, mp.z), { alpha: 0.9 + wallHitT * 4, crack: Math.min(0.9, 1 - bar / barrierMax), t: tn });
+      } else {
+        if (barrierPrev > 0 && wall.mesh.visible) fx?.shatter(V(mp.x, mp.feet + 1, mp.z), '#9ad0ff', 1.75);
+        wall.mesh.visible = false; barrierMax = 0; wallT = 0;
+      }
+    }
+    barrierPrev = bar;
+    if (bubble) {
+      bubble.mesh.visible = shield.t > 0 && !(bar > 0);
+      if (bubble.mesh.visible) {
+        bubbleT += dt;
+        bubble.mesh.scale.setScalar(1.35 * easeBackC(Math.min(1, bubbleT / 0.25)) * (1 + Math.sin(tn * 6) * 0.02));
+        bubble.set(V(mp.x, mp.feet + 0.95, mp.z), { alpha: shield.t < 0.5 ? shield.t * 2 * 0.8 : 0.8, t: tn, color: castColor() });
+      } else bubbleT = 0;
+    }
+    if (aura) {
+      aura.visible = buff.t > 0;
+      if (aura.visible) {
+        aura.position.set(mp.x, mp.feet + 0.1, mp.z); aura.rotation.y += dt * 1.6;
+        aura.scale.setScalar(1.4 * (1 + Math.sin(tn * 5) * 0.06));
+        aura.material.opacity = buff.t < 0.6 ? buff.t / 0.6 : 1;
+        auraEmit -= dt;
+        if (auraEmit <= 0) { auraEmit = 0.08; fx?.emit(V(mp.x, mp.feet + 0.2, mp.z), { n: 1, color: clsColor(), ring: 1.3, ringIn: 0.7, speed: 0.2, up: 0.5, rise: 1.5, gravity: -1, life: 0.9, size: 0.7 }); }
+      }
+    }
     for (const m of mobs) { m.slowMul = 1; if (m.markT > 0) m.markT -= dt; }
     for (const tr of traps) for (const m of mobs) {
       if (['dead', 'dormant', 'rise', 'gone', 'retreat'].includes(m.state) || m.ally) continue;
@@ -944,7 +1363,12 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
       const px = m.pos.x - me.x, pz = m.pos.z - me.z, pd = Math.hypot(px, pz), minD = m.model.radius + 0.5;
       if (pd < minD && pd > 1e-3) { m.pos.x = me.x + (px / pd) * minD; m.pos.z = me.z + (pz / pd) * minD; }
       m.flash = Math.max(0, m.flash - dt);
-      m.model.flash(m.flash > 0 ? 0.6 : 0);
+      m.hitFlash = Math.max(0, (m.hitFlash ?? 0) - dt);
+      m.model.flash(m.hitFlash > 0 ? 1.5 : m.flash > 0 ? 0.6 : 0);
+      // squash on a hit, springing back through a little stretch (visual only)
+      m.squashT = Math.max(0, (m.squashT ?? 0) - dt);
+      const sq = m.squashT > 0 ? Math.cos((1 - m.squashT / 0.24) * Math.PI * 2.5) * (m.squashT / 0.24) * (m.boss ? 0.1 : 0.22) : 0;
+      m.model.root.scale.set(1 + sq * 0.6, 1 - sq, 1 + sq * 0.6);
       m.model.root.position.copy(m.pos);
       m.model.root.rotation.y = m.yaw;
       m.model.animate(sim, speed, windup);
@@ -961,17 +1385,16 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     hud.aim(aimed ? { name: aimed.def.name, frac: Math.max(0, aimed.hp) / aimed.def.hp } : null, !!cur().reach);
     beamT -= dt;
     beam.material.opacity = Math.max(0, beamT / 0.18) * 0.9;
-    // slash fade
-    slashT -= dt;
+    beam.scale.x = beam.scale.y = 1 + 2 * Math.max(0, beamT / 0.18);
     chainT -= dt;
-    slash.material.opacity = Math.max(0, slashT / 0.18) * 0.7;
     // damage numbers float up and fade (projected to the screen)
     for (let i = numbers.length - 1; i >= 0; i--) {
       const n = numbers[i];
       n.t += dt;
-      const p = n.pos.clone().setY(n.pos.y + n.t * 1.2).project(camera);
-      n.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -50%)`;
-      n.el.style.opacity = String(Math.max(0, 1 - n.t / 0.9));
+      const p = n.pos.clone().setY(n.pos.y + n.t * 1.8 - n.t * n.t * 1.1).project(camera);
+      const pop = 1 + (n.big - 1) * Math.max(0, 1 - n.t / 0.14) ** 2;    // pops in big, settles
+      n.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth + n.dx * n.t}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -50%) scale(${pop.toFixed(3)})`;
+      n.el.style.opacity = String(Math.max(0, Math.min(1, (0.9 - n.t) / 0.3)));
       n.el.hidden = p.z > 1;
       if (n.t > 0.9) { n.el.remove(); numbers.splice(i, 1); }
     }
@@ -997,6 +1420,7 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
   return {
     dodge, ability, useAbility, resetCharacter,
     update, attack, shake, resetBosses, gm, syncBossesWithStory,
+    kick: feedback,                       // camera shake + hit-stop by tier: small|medium|heavy|large
     debug: {
       mobs, bosses, wake, summons,
       killBoss(id) { const b = bosses[id]; if (b.state === 'dormant') wake(id); b.state = 'chase'; hurtMob(b, b.hp + 1, b.pos.clone().add(V(0, 0, 1))); },
