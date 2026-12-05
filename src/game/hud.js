@@ -272,7 +272,7 @@ export function createHud(root) {
       const a = $('hudAim');
       a.classList.toggle('on', !!target);
       a.classList.toggle('ranged', ranged);
-      $('hudAimLabel').textContent = target ? `${target.name} · ${Math.round(target.frac * 100)}%` : '';
+      $('hudAimLabel').textContent = target ? `${target.name} · ${Math.round(Math.min(1, target.frac) * 100)}%` : '';
     },
     boss(name, frac) {
       $('hudBoss').hidden = !name;
