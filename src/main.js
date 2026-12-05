@@ -411,70 +411,173 @@ function openNewCharacter(n) {
   newSlot = n;
   pickedClass = null;
   pickedLook = { ...DEFAULT_APPEARANCE };
+  lookTab = 'top';
   $('pName').value = '';
   renderLooks();
   $('pickTitle').textContent = `Novo personagem · vaga ${n + 1}`;
   $('classPick').hidden = false;
   $('slotGrid').hidden = true;
   $('slotsFoot').hidden = true;
+  // the five classes: a compact row of icon buttons, the chosen one explained underneath
   const box = $('classes');
   box.innerHTML = '';
+  const row = document.createElement('div');
+  row.className = 'cls-row';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'Classe');
+  const info = document.createElement('div');
+  info.className = 'cls-info';
   for (const k of CLASS_KEYS) {
     const c = CLASSES_PLAN[k];
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'cls';
+    b.dataset.cls = k;
+    b.title = `${c.name}: ${c.role}`;
+    b.setAttribute('aria-label', `${c.name}, ${c.role}`);
     b.setAttribute('aria-pressed', 'false');
     b.style.setProperty('--cls', CLASS_COLOR[k]);
-    b.innerHTML = `<b></b><small></small><em></em><ul class="abil"></ul>`;
+    b.innerHTML = `${icon(CLASS_ICON[k])}<b></b>`;
     b.querySelector('b').textContent = c.name;
-    b.querySelector('small').textContent = `${c.title} · ${c.role}`;
-    b.querySelector('em').textContent = `Arma: ${WEAPON_NAME[c.weapon] ?? c.weapon}. ${c.passive}`;
-    const ul = b.querySelector('ul');
-    for (const a of [...c.abilities, c.ultimate]) { const li = document.createElement('li'); li.textContent = `${a.name}${a === c.ultimate ? ' (R)' : ''}: ${a.text}`; ul.append(li); }
-    b.onclick = () => { pickedClass = k; box.querySelectorAll('.cls').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); checkGo(); updatePreview(); };
-    box.append(b);
+    b.onclick = () => { pickedClass = k; row.querySelectorAll('.cls').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); showClassInfo(info, k); renderLooks(); checkGo(); updatePreview(); };
+    row.append(b);
   }
+  info.innerHTML = '<small>Escolha uma classe para ver o que ela faz.</small>';
+  box.append(row, info);
   checkGo();
   updatePreview();
   $('pName').focus();
 }
+function showClassInfo(info, k) {
+  const c = CLASSES_PLAN[k];
+  info.style.setProperty('--cls', CLASS_COLOR[k]);
+  info.innerHTML = '<b></b><small></small><details><summary>Habilidades</summary><ul class="abil"></ul></details>';
+  info.querySelector('b').textContent = `${c.name} · ${c.title}`;
+  info.querySelector('small').textContent = `${c.role}. Arma: ${WEAPON_NAME[c.weapon] ?? c.weapon}. ${c.passive}`;
+  const ul = info.querySelector('ul');
+  for (const a of [...c.abilities, c.ultimate]) { const li = document.createElement('li'); li.textContent = `${a.name}${a === c.ultimate ? ' (R)' : ''}: ${a.text}`; ul.append(li); }
+}
 let pickedLook = { ...DEFAULT_APPEARANCE };
 const WEAPON_NAME = { espada: 'espada e escudo', cajado: 'cajado de seiva', livro: 'livro de campo', adagas: 'duas adagas', arco: 'arco e aljava' };
+
+// ---------- icons for the creation screen: small inline SVG silhouettes, 32×32 ----------
+// `f` paths are filled (a soft tint of the text colour), the rest are outlines.
+const icon = (inner) => `<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">${inner}</svg>`;
+const HEAD0 = '<circle class="f0" cx="16" cy="18" r="9"/>';
+const ICONS = {
+  // tops
+  'top:tunica': '<path class="f" d="M11 5 8 6 4 12l3 2 2-3v7l-2 9h18l-2-9v-7l2 3 3-2-4-6-3-1q-5 4-10 0Z"/><path d="M9 18h14"/>',
+  'top:camisa': '<path class="f" d="M11 5 5 8l-2 5 5 1 1-2v15h14V12l1 2 5-1-2-5-6-3-5 5Z"/><path d="m11 5 5 5 5-5"/><circle cx="16" cy="15" r=".9"/><circle cx="16" cy="19" r=".9"/><circle cx="16" cy="23" r=".9"/>',
+  'top:colete': '<path class="f" d="M11 5 8 6q1 5-1 6l1 15h7V13l-3-7Z"/><path class="f" d="m21 5 3 1q-1 5 1 6l-1 15h-7V13l3-7Z"/>',
+  'top:manto': '<path class="f" d="M12 4 8 6l-3 7 3 1 2-4-2 19h16l-2-19 2 4 3-1-3-7-4-2q-4 3-8 0Z"/><path d="M10 14h12"/>',
+  'top:armadura': '<path class="f" d="M9 9q7-3 14 0l-1 13q-6 4-12 0Z"/><path class="f" d="M9 9q-5 0-5 5l5-1Zm14 0q5 0 5 5l-5-1Z"/><path d="M16 8v16M10 22v5m6-3v4m6-6v5"/>',
+  'top:casaco': '<path class="f" d="M11 4 6 6 4 16h3l1-5v18h7V12l-3-8Zm10 0 5 2 2 10h-3l-1-5v18h-7V12l3-8Z"/><path d="m12 4 3 7m5-7-3 7"/>',
+  // head items
+  'head:nada': '<circle cx="16" cy="16" r="10" stroke-dasharray="3 3"/><path d="M9 23 23 9"/>',
+  'head:chapeu': '<path class="f" d="M9 20q0-12 7-12t7 12Z"/><path class="f" d="M3 21q13 6 26 0-13-4-26 0Z"/><path d="M9 17q7 2 14 0"/>',
+  'head:capuz': '<path class="f" d="M16 3Q5 4 5 18l1 10h20l1-10Q27 4 16 3Z"/><path class="hole" d="M16 9q-6 1-6 8 1 7 6 7t6-7q0-7-6-8Z"/>',
+  'head:elmo': '<path class="f" d="M5 20Q5 6 16 6t11 14Z"/><path d="M4 20h24M16 20v7M10 7q6-5 12 0"/>',
+  'head:bandana': HEAD0 + '<path class="f" d="M6 14q10-5 20 0v4q-10-5-20 0Z"/><path d="m26 16 4 4m-4-4 3 7"/>',
+  'head:coroa': '<path d="M4 17q12 7 24 0"/><path class="f" d="M5 16q1-5 5-4-1 4-5 4Zm6 2q0-5 4-5 0 5-4 5Zm6 0q0-5 4-5 0 5-4 5Zm6-2q-1-4 4-4-1 5-4 4Z"/><circle class="f" cx="16" cy="20" r="1.6"/>',
+  'head:gorro': '<path class="f" d="M6 21Q6 8 16 8t10 13Z"/><path class="f" d="M5 20h22v5H5Z"/><circle class="f" cx="16" cy="6" r="3"/>',
+  // hair
+  'hairStyle:curto': HEAD0 + '<path class="h" d="M7 17q0-9 9-9t9 9q-4-5-9-4-5-1-9 4Z"/>',
+  'hairStyle:longo': HEAD0 + '<path class="h" d="M7 17q0-9 9-9t9 9l1 12h-4V17q-6-5-12 0v12H6Z"/>',
+  'hairStyle:rabo': HEAD0 + '<path class="h" d="M7 17q0-9 9-9t9 9q-4-5-9-4-5-1-9 4Z"/><path class="h" d="M24 12q6 4 4 14-3-6-5-10Z"/>',
+  'hairStyle:coque': HEAD0 + '<path class="h" d="M7 17q0-9 9-9t9 9q-4-5-9-4-5-1-9 4Z"/><circle class="h" cx="16" cy="6" r="3.5"/>',
+  'hairStyle:cacheado': HEAD0 + '<g class="h"><circle cx="8" cy="15" r="3"/><circle cx="10" cy="10" r="3"/><circle cx="16" cy="8" r="3.2"/><circle cx="22" cy="10" r="3"/><circle cx="24" cy="15" r="3"/><circle cx="13" cy="11" r="2.6"/><circle cx="19" cy="11" r="2.6"/></g>',
+  'hairStyle:trancas': HEAD0 + '<path class="h" d="M7 17q0-9 9-9t9 9q-4-5-9-4-5-1-9 4Z"/><g class="h"><ellipse cx="7" cy="21" rx="2" ry="2.6"/><ellipse cx="7" cy="26" rx="1.7" ry="2.2"/><ellipse cx="25" cy="21" rx="2" ry="2.6"/><ellipse cx="25" cy="26" rx="1.7" ry="2.2"/></g>',
+  'hairStyle:careca': HEAD0 + '<path d="M11 13q2-2 4-2"/>',
+  // footwear
+  'boots:botas': '<path class="f" d="M10 8h9v10l8 4q2 2 0 4H9Z"/><path d="M9 26h18M10 11h9"/>',
+  'boots:canoalto': '<path class="f" d="M11 2h8v16l8 4q2 2 0 4H10Z"/><path d="M10 26h17M11 5h8M11 13h8"/>',
+  'boots:sapatos': '<path class="f" d="M5 25q0-7 8-8l5 1 9 3q2 2 0 4Z"/><path d="M5 25h22"/>',
+};
+const TAB_ICON = {
+  top: ICONS['top:camisa'],
+  head: ICONS['head:chapeu'],
+  hair: ICONS['hairStyle:longo'],
+  feet: ICONS['boots:botas'],
+  face: '<circle class="f0" cx="16" cy="16" r="11"/><circle cx="12" cy="14" r="1.6"/><circle cx="20" cy="14" r="1.6"/><path d="M11 20q5 4 10 0"/>',
+};
+const CLASS_ICON = {
+  guerreiro: '<path class="f" d="M22 4h4v4L12 22l-3-3Z"/><path d="m8 17 6 6m-6-2-3 3 2 2 3-3"/>',
+  mago: '<path d="M9 28 21 10"/><path class="f" d="m22 3 1.5 4H28l-3.5 2.5L26 14l-4-3-4 3 1.5-4.5L16 7h4.5Z"/>',
+  sabio: '<path class="f" d="M5 7q6-2 11 1 5-3 11-1v18q-6-2-11 1-5-3-11-1Z"/><path d="M16 8v18"/>',
+  ladino: '<path d="M7 6 20 19M25 6 12 19"/><path d="m17 22 5-5m-12 0 5 5m5-1 3 3m-14 0 3-3"/>',
+  arqueiro: '<path d="M10 3q16 13 0 26M10 3v26M5 16h21"/><path d="m23 13 3 3-3 3"/>',
+};
+// the tabs of the look editor: each shows style icons and/or colour swatches
+const LOOK_TABS = [
+  { id: 'top', name: 'Roupa', rows: [['style', 'top', 'Roupa'], ['color', 'shirt', 'Cor da roupa'], ['color', 'accent', 'Detalhes e chapéu']] },
+  { id: 'head', name: 'Cabeça', rows: [['style', 'head', 'Na cabeça']] },
+  { id: 'hair', name: 'Cabelo', rows: [['style', 'hairStyle', 'Penteado'], ['color', 'hair', 'Cor do cabelo']] },
+  { id: 'feet', name: 'Pernas e pés', rows: [['style', 'boots', 'Calçado'], ['color', 'pants', 'Calça']] },
+  { id: 'face', name: 'Rosto', rows: [['color', 'skin', 'Pele'], ['color', 'eyes', 'Olhos']] },
+];
+let lookTab = 'top';
+const swatchColor = (k, col) => (col || (k === 'accent' ? CLASSES_PLAN[pickedClass ?? 'guerreiro']?.look.hat : col));
 function renderLooks() {
   const box = $('looks');
   box.innerHTML = '';
-  const styleRows = [['top', 'Roupa'], ['head', 'Cabeça'], ['hairStyle', 'Penteado']];
-  for (const [k, label] of styleRows) {
-    const row = document.createElement('div');
-    row.className = 'lrow';
-    row.innerHTML = `<span>${label}</span>`;
-    for (const [id, name] of STYLES[k]) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.textContent = name;
-      b.setAttribute('aria-pressed', String(pickedLook[k] === id));
-      b.onclick = () => { pickedLook[k] = id; renderLooks(); updatePreview(); };
-      row.append(b);
-    }
-    box.append(row);
+  // the tab bar: icon buttons, the name in the tooltip
+  const tabs = document.createElement('div');
+  tabs.className = 'ltabs';
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', 'Aparência');
+  for (const t of LOOK_TABS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ltab';
+    b.setAttribute('role', 'tab');
+    b.title = t.name;
+    b.setAttribute('aria-label', t.name);
+    b.setAttribute('aria-selected', String(t.id === lookTab));
+    b.innerHTML = icon(TAB_ICON[t.id]);
+    b.onclick = () => { lookTab = t.id; renderLooks(); };
+    tabs.append(b);
   }
-  const rows = [['skin', 'Pele'], ['hair', 'Cor do cabelo'], ['shirt', 'Cor da roupa'], ['pants', 'Calça']];
-  for (const [k, label] of rows) {
+  box.append(tabs);
+  const tab = LOOK_TABS.find((t) => t.id === lookTab) ?? LOOK_TABS[0];
+  const panel = document.createElement('div');
+  panel.className = 'lpanel';
+  panel.setAttribute('role', 'tabpanel');
+  panel.setAttribute('aria-label', tab.name);
+  for (const [kind, k, label] of tab.rows) {
     const row = document.createElement('div');
-    row.className = 'lrow';
-    row.innerHTML = `<span>${label}</span>`;
-    for (const col of APPEARANCE[k]) {
+    row.className = `lrow ${kind}`;
+    row.setAttribute('role', 'group');
+    const cap = document.createElement('span');
+    cap.className = 'lcap';
+    const list = kind === 'style' ? STYLES[k] : APPEARANCE[k];
+    const current = (kind === 'style' ? list.find(([id]) => id === pickedLook[k]) : list.find(([c]) => c === (pickedLook[k] ?? ''))) ?? list[0];
+    const setCap = (name) => { cap.textContent = `${label}: ${name}`; };
+    setCap(current[1]);
+    row.setAttribute('aria-label', label);
+    const opts = document.createElement('div');
+    opts.className = 'lopts';
+    for (const [val, name] of list) {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'sw'; b.style.background = col;
-      b.setAttribute('aria-label', `${label} ${col}`);
-      b.setAttribute('aria-pressed', String(pickedLook[k] === col));
-      b.onclick = () => { pickedLook[k] = col; renderLooks(); updatePreview(); };
-      row.append(b);
+      b.type = 'button';
+      b.title = name;
+      b.setAttribute('aria-label', `${label}: ${name}`);
+      b.setAttribute('aria-pressed', String(val === current[0]));
+      if (kind === 'style') { b.className = 'opt'; b.innerHTML = icon(ICONS[`${k}:${val}`] ?? ''); }
+      else { b.className = `sw${val ? '' : ' cls-sw'}`; b.style.setProperty('--c', swatchColor(k, val)); }
+      b.onpointerenter = () => setCap(name);
+      b.onfocus = () => setCap(name);
+      b.onpointerleave = () => setCap(current[1]);
+      b.onblur = () => setCap(current[1]);
+      b.onclick = () => { pickedLook[k] = val; renderLooks(); updatePreview(); };
+      opts.append(b);
     }
-    box.append(row);
+    row.append(cap, opts);
+    panel.append(row);
   }
+  box.append(panel);
 }
 // ---------- the live preview of the character being made: a small renderer of its own ----------
+// drag (or swipe) across it to turn the character round
 let preview = null;
 function updatePreview() {
   if (!preview) {
@@ -486,29 +589,37 @@ function updatePreview() {
     const sc = new THREE.Scene();
     sc.add(new THREE.HemisphereLight('#fff4e0', '#3a3020', 2.2));
     const sun = new THREE.DirectionalLight('#ffffff', 2.4); sun.position.set(2, 4, 3); sc.add(sun);
-    const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
-    cam.position.set(0, 1.35, 3.6); cam.lookAt(0, 1.05, 0);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#3a3424', transparent: true, opacity: 0.6 }));
     sc.add(disc);
-    preview = { r, sc, cam, ch: null, raf: 0 };
+    preview = { r, sc, cam, ch: null, raf: 0, yaw: 0, drag: null };
+    canvas.addEventListener('pointerdown', (e) => { preview.drag = e.clientX; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', (e) => { if (preview.drag === null) return; preview.yaw += (e.clientX - preview.drag) * 0.012; preview.drag = e.clientX; });
+    const end = () => { preview.drag = null; };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
   }
   const p = preview;
   if (p.ch) { p.sc.remove(p.ch.root); p.ch.root.traverse((o) => { if (o.isMesh && !o.userData.outline) o.geometry.dispose(); }); }
   p.ch = createCharacter({ name: 'preview', light: false });
   p.ch.setAppearance({ ...pickedLook, hat: CLASSES_PLAN[pickedClass ?? 'guerreiro']?.look.hat });
   p.ch.setClass(pickedClass ?? 'guerreiro');
-  p.ch.setStyle({ top: pickedLook.top, head: pickedLook.head, hair: pickedLook.hairStyle });
+  p.ch.setStyle({ top: pickedLook.top, head: pickedLook.head, hair: pickedLook.hairStyle, boots: pickedLook.boots });
   toonify(p.ch.root, { outline: true });
   p.sc.add(p.ch.root);
   const w = $('pPreview').clientWidth || 200, h = $('pPreview').clientHeight || 260;
-  p.r.setSize(w, h, false); p.cam.aspect = w / h; p.cam.updateProjectionMatrix();
+  p.r.setSize(w, h, false); p.cam.aspect = w / h;
+  // frame the whole figure (about 2 m with the hat) whatever the canvas shape
+  const fit = Math.max(2.25 / (2 * Math.tan(THREE.MathUtils.degToRad(15))), 1.4 / (2 * Math.tan(THREE.MathUtils.degToRad(15)) * p.cam.aspect));
+  p.cam.position.set(0, 1.25, fit); p.cam.lookAt(0, 0.98, 0);
+  p.cam.updateProjectionMatrix();
   if (!p.raf) {
     let t0 = performance.now();
     const loop = (t) => {
       if ($('classPick').hidden || $('slots').hidden) { p.raf = 0; return; }
       const dt = Math.min(0.05, (t - t0) / 1000); t0 = t;
-      p.swayT = (p.swayT ?? 0) + dt;
-      p.ch.root.rotation.y = Math.PI + Math.sin(p.swayT * 0.7) * 0.6;   // faces you, turning a little each way
+      p.swayT = (p.swayT ?? 0) + (p.drag === null ? dt : 0);
+      p.ch.root.rotation.y = Math.PI + p.yaw + Math.sin(p.swayT * 0.7) * 0.6;   // faces you, turning a little each way
       p.ch.idle(dt, t / 1000, null);
       p.r.render(p.sc, p.cam);
       p.raf = requestAnimationFrame(loop);

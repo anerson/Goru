@@ -353,17 +353,22 @@ export const XP_SHARE = { stage: 0.12, object: 0.012, craft: 0.04, chest: 0.035,
 
 // the player's own look, chosen when the character is made (skin, hair, shirt, trousers)
 export const APPEARANCE = {
-  skin: ['#f0c8a0', '#c99674', '#a87a58', '#8a5a3a', '#5a3a28'],
-  hair: ['#2a2018', '#6a4a2a', '#c9a24a', '#d8d0c0', '#7a2a1a', '#3a5a8a'],
-  shirt: ['#2f7f86', '#7a3a2a', '#3a3a8a', '#2a6a5a', '#4a6a2a', '#8a5a9a', '#e8e0c8', '#2a2a2a'],
-  pants: ['#3a3226', '#2a2a3a', '#5a4a3a', '#2a3a2a', '#3a3a3a'],
+  // [colour, name] — the name shows as a tooltip on the round swatch
+  skin: [['#f6d5b8', 'Muito clara'], ['#f0c8a0', 'Clara'], ['#dcae88', 'Clara morena'], ['#c99674', 'Morena'], ['#a87a58', 'Parda'], ['#8a5a3a', 'Morena escura'], ['#6a4430', 'Negra'], ['#4a2e22', 'Negra retinta']],
+  hair: [['#1a1410', 'Preto'], ['#2a2018', 'Castanho escuro'], ['#6a4a2a', 'Castanho'], ['#a8743a', 'Caramelo'], ['#c9a24a', 'Loiro'], ['#e8d8a8', 'Loiro claro'], ['#b4482a', 'Ruivo'], ['#7a2a1a', 'Acaju'], ['#d8d0c0', 'Grisalho'], ['#3a5a8a', 'Azul'], ['#6a3a7a', 'Roxo'], ['#3a7a5a', 'Verde']],
+  eyes: [['#4a3020', 'Castanhos'], ['#1a120c', 'Pretos'], ['#8a6a2a', 'Mel'], ['#4a7a3a', 'Verdes'], ['#3a6a9a', 'Azuis'], ['#6a6a72', 'Cinzentos']],
+  shirt: [['#2f7f86', 'Azul-petróleo'], ['#7a3a2a', 'Vermelho-tijolo'], ['#3a3a8a', 'Azul-anil'], ['#2a6a5a', 'Verde-musgo'], ['#4a6a2a', 'Verde-oliva'], ['#8a5a9a', 'Lilás'], ['#c98a2a', 'Mostarda'], ['#9a3a4a', 'Vinho'], ['#5a7a9a', 'Azul-acinzentado'], ['#e8e0c8', 'Creme'], ['#6a5a4a', 'Pardo'], ['#2a2a2a', 'Preto']],
+  accent: [['', 'Cor da classe'], ['#7a4b2a', 'Couro'], ['#4a3020', 'Couro escuro'], ['#c9b07a', 'Palha'], ['#8a8a8a', 'Cinza'], ['#7a2a2a', 'Vermelho'], ['#5a3a9a', 'Roxo'], ['#2a4a3a', 'Verde-escuro']],
+  pants: [['#3a3226', 'Marrom'], ['#2a2a3a', 'Azul-marinho'], ['#5a4a3a', 'Caqui'], ['#2a3a2a', 'Verde-escuro'], ['#3a3a3a', 'Cinza-escuro'], ['#4a3a5a', 'Ameixa'], ['#8a7a5a', 'Areia'], ['#1a1a1a', 'Preto']],
 };
-export const DEFAULT_APPEARANCE = { skin: '#c99674', hair: '#2a2018', shirt: '#2f7f86', pants: '#3a3226', top: 'tunica', head: 'chapeu', hairStyle: 'curto' };
-// clothing styles (the shape; the colours come from the choices above)
+export const DEFAULT_APPEARANCE = { skin: '#c99674', hair: '#2a2018', eyes: '#4a3020', shirt: '#2f7f86', accent: '', pants: '#3a3226', top: 'tunica', head: 'chapeu', hairStyle: 'curto', boots: 'botas' };
+// clothing styles (the shape; the colours come from the choices above). Unknown saved values
+// fall back to the first of each list.
 export const STYLES = {
-  top: [['tunica', 'Túnica'], ['colete', 'Colete'], ['manto', 'Manto'], ['armadura', 'Armadura leve']],
-  head: [['chapeu', 'Chapéu'], ['capuz', 'Capuz'], ['bandana', 'Bandana'], ['nada', 'Sem nada']],
-  hairStyle: [['curto', 'Curto'], ['longo', 'Longo'], ['rabo', 'Rabo de cavalo']],
+  top: [['tunica', 'Túnica'], ['camisa', 'Camisa'], ['colete', 'Colete'], ['manto', 'Manto'], ['armadura', 'Armadura leve'], ['casaco', 'Casaco']],
+  head: [['chapeu', 'Chapéu de explorador'], ['nada', 'Sem nada'], ['capuz', 'Capuz'], ['elmo', 'Elmo'], ['bandana', 'Bandana'], ['coroa', 'Coroa de folhas'], ['gorro', 'Gorro']],
+  hairStyle: [['curto', 'Curto'], ['longo', 'Longo'], ['rabo', 'Rabo de cavalo'], ['coque', 'Coque'], ['cacheado', 'Cacheado'], ['trancas', 'Tranças'], ['careca', 'Careca']],
+  boots: [['botas', 'Botas'], ['canoalto', 'Botas de cano alto'], ['sapatos', 'Sapatos']],
 };
 
 // ---------------------------------------------------------------- the five classes (manual, ch. 3)
