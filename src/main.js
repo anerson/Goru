@@ -600,7 +600,7 @@ function updatePreview() {
     canvas.addEventListener('pointercancel', end);
   }
   const p = preview;
-  if (p.ch) { p.sc.remove(p.ch.root); p.ch.root.traverse((o) => { if (o.isMesh && !o.userData.outline) o.geometry.dispose(); }); }
+  if (p.ch) { p.sc.remove(p.ch.root); p.ch.root.traverse((o) => { if (o.isMesh && !o.userData.outline) { o.geometry.dispose(); [].concat(o.material).forEach((m) => m.dispose?.()); } }); }
   p.ch = createCharacter({ name: 'preview', light: false });
   p.ch.setAppearance({ ...pickedLook, hat: CLASSES_PLAN[pickedClass ?? 'guerreiro']?.look.hat });
   p.ch.setClass(pickedClass ?? 'guerreiro');

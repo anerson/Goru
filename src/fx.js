@@ -617,7 +617,7 @@ export function createFx(scene, reduceMotion = false) {
     shieldTexture: shieldTexture(),
     get count() { return glow.count + matter.count + debs.length + live.length; },
     update(dt) {
-      for (let i = timers.length - 1; i >= 0; i--) { const T = timers[i]; T.t -= dt; if (T.t <= 0) { timers.splice(i, 1); T.fn(); } }
+      for (let i = timers.length - 1; i >= 0; i--) { const T = timers[i]; T.t -= dt; if (T.t <= 0) { timers.splice(i, 1); try { T.fn(); } catch (e) { console.error(e); } } }
       glow.update(dt); matter.update(dt);
       for (let i = live.length - 1; i >= 0; i--) {
         const L = live[i];

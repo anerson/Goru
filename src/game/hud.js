@@ -138,17 +138,20 @@ export function createHud(root) {
         const tip = box.querySelector('.skill-tip');
         box.querySelectorAll('button').forEach((b) => {
           const i = Number(b.dataset.k), a = i === 4 ? cls.ultimate : cls.abilities[i];
-          b.onclick = () => handlers.skill(i);
+          let longPressed = false;
+          b.onclick = () => { if (longPressed) { longPressed = false; return; } handlers.skill(i); };
           // hover (or long-press on a phone) shows what the ability does
           const show = () => {
             tip.innerHTML = `<b>${esc(a.name)}</b> <small>${i === 4 ? 'R' : i + 1} · ${a.mana ?? (i === 4 ? 50 : 20)} mana · ${a.cd}s</small><p>${esc(a.text)}</p>`;
             tip.hidden = false;
           };
-          b.onmouseenter = show; b.onfocus = show;
+          b.onmouseenter = (e) => { if (e.sourceCapabilities?.firesTouchEvents) return; show(); };
+          b.onfocus = () => { if (!matchMedia('(pointer: coarse)').matches) show(); };
           b.onmouseleave = b.onblur = () => { tip.hidden = true; };
           let press = 0;
-          b.ontouchstart = () => { press = setTimeout(show, 450); };
-          b.ontouchend = () => { clearTimeout(press); setTimeout(() => { tip.hidden = true; }, 1600); };
+          // a long press only reads the tip: it does not cast the ability
+          b.ontouchstart = () => { longPressed = false; press = setTimeout(() => { longPressed = true; show(); }, 450); };
+          b.ontouchend = (e) => { clearTimeout(press); if (longPressed) { e.preventDefault(); setTimeout(() => { longPressed = false; }, 400); } setTimeout(() => { tip.hidden = true; }, 1600); };
         });
       }
       box.hidden = false;

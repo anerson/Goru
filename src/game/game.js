@@ -420,7 +420,8 @@ export function createGame({ scene, biomes, walker, hud, fx }) {
   function advance() {
     const i = stageIndex(state.stage);
     if (STAGES[i].kind === 'side') bless(STAGES[i].region);
-    if (STAGES[i].region === 'fora' && STAGES[i].kind !== 'level') gainXp(xpFor('stage', 'fora'));   // prologue: each step pays
+    // prologue: each task pays (talking to the next person on the trail does not), so hunting still matters for level 5
+    if (STAGES[i].region === 'fora' && STAGES[i].kind !== 'level' && STAGES[i].kind !== 'talk') gainXp(xpFor('stage', 'fora'));
     if (i < STAGES.length - 1) state.stage = STAGES[i + 1].id;
     const st = stage();
     // the camp you wake at: the new place's as soon as it opens (never back at the clearing)

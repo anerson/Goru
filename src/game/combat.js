@@ -756,6 +756,8 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     toonify(g, { outline: true, thickness: 0.05 });
     return { root: g, arms, head, eyes, glow };
   }
+  // the Bastião's meshes are built per cast: free them when it sinks away
+  const disposeTree = (o) => o.traverse((c) => { if (c.isMesh && !c.userData.outline) { c.geometry.dispose(); [].concat(c.material).forEach((m) => m.dispose()); } });
   function summonBastion(time, mult) {
     const me = walker.state;
     const x = me.x - Math.sin(me.yaw) * 2.5, z = me.z - Math.cos(me.yaw) * 2.5, y = walker.floorAt(x, z, me.feet);
@@ -786,7 +788,7 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
         s.root.position.y -= dt * 4;                                   // sinks back into the ground
         s.glow.emissiveIntensity = Math.max(0, s.glow.emissiveIntensity - dt * 3);
         if (Math.random() < dt * 20) fx?.puffs(V(s.pos.x, ground + 0.2, s.pos.z), { n: 2, color: '#d0c0a0', speed: 2, up: 0.3, ring: 1, life: 0.8, size: 2 });
-        if (s.root.position.y < ground - 3.5) { scene.remove(s.root); summons.splice(i, 1); fx?.debris(V(s.pos.x, ground, s.pos.z), { n: 12, color: '#8a7458', speed: 3, up: 5 }); fx?.puffs(V(s.pos.x, ground + 0.3, s.pos.z), { n: 10, color: '#d0c0a0', speed: 3, up: 0.6, life: 0.9, size: 2.4 }); fx?.crack(V(s.pos.x, ground, s.pos.z), 2.5, s.color, 1.5); }
+        if (s.root.position.y < ground - 3.5) { scene.remove(s.root); disposeTree(s.root); summons.splice(i, 1); fx?.debris(V(s.pos.x, ground, s.pos.z), { n: 12, color: '#8a7458', speed: 3, up: 5 }); fx?.puffs(V(s.pos.x, ground + 0.3, s.pos.z), { n: 10, color: '#d0c0a0', speed: 3, up: 0.6, life: 0.9, size: 2.4 }); fx?.crack(V(s.pos.x, ground, s.pos.z), 2.5, s.color, 1.5); }
         continue;
       }
       // rising: rubble and dust pour off it; a thump when it stands
@@ -865,7 +867,7 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
   const ability = () => useAbility(4);       // R: the supreme ability
   // a different character (or a new one) starts without the last one's cooldowns and effects
   function resetCharacter() {
-    for (const s of summons) scene.remove(s.root);
+    for (const s of summons) { scene.remove(s.root); disposeTree(s.root); }
     summons.length = 0;
     cds.fill(0); shield = { t: 0, red: 0 }; buff = { t: 0, dmg: 1, plan: false }; invul = 0; readyCrit = 0; readyMult = 1;
     for (const t of traps) scene.remove(t.mesh);
@@ -1355,7 +1357,10 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
         if (m.timer <= 0) { m.state = 'chase'; hud.boss(m.def.name, 1); }
         continue;
       }
-      if (!active || game.busy) { m.model.animate(sim, 0, 0); continue; }
+      if (!active || game.busy) {
+        if (m.hitFlash > 0 || m.flash > 0 || m.squashT > 0) { m.flash = 0; m.hitFlash = 0; m.squashT = 0; m.model.flash(0); m.model.root.scale.set(1, 1, 1); }
+        m.model.animate(sim, 0, 0); continue;
+      }
       m.sense = sense;
       const sameLevel = Math.abs(me.feet - m.level) < 6;
       const { speed, windup } = think(m, sim, me, sameLevel);
