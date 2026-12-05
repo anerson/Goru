@@ -535,63 +535,6 @@ function elemental({ color, core, size = 1, shards = false }) {
   });
 }
 
-// a carnivorous plant that does not walk: a bulb in a rosette of curled leaves, a thorny
-// neck and a snapping head (green outside, pink inside, a ring of white teeth), roots in the soil
-function plant({ size = 1, color = '#4f8a2e', mouth = '#d8486a' }) {
-  const root = new THREE.Group();
-  const S = grp(root); S.scale.setScalar(size);
-  const green = flashMat(color, { roughness: 0.6 });
-  const darkGreen = flashMat(tint(color, '#0a1a08', 0.35), { roughness: 0.7 });
-  const pink = flashMat(mouth, { roughness: 0.4 });
-  const spot = mat(tint(color, '#fff6b0', 0.55), { roughness: 0.5 });
-  const teeth = mat('#f6f0de', { roughness: 0.3 });
-  const body = grp(S, 0, 0.2, 0);
-  add(body, geo('bulb', () => new THREE.LatheGeometry([[0, 0], [0.7, 0.05], [0.95, 0.35], [0.85, 0.7], [0.5, 1.0], [0.32, 1.15]].map(([r, y]) => new THREE.Vector2(r, y)), 24)), darkGreen);
-  // leaves: long, pointed, curling down at the tip
-  const leafGeo = geo('leaf', () => {
-    const g = new THREE.PlaneGeometry(1, 1, 10, 4);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const u = p.getX(i) + 0.5, w = p.getY(i);
-      const half = Math.pow(Math.sin(Math.PI * Math.min(u * 1.05, 1)), 0.7) * 0.32;
-      p.setXYZ(i, u * 2.4, 0.7 * u - 1.0 * u * u + Math.abs(w) * 0.25, w * 2 * half);
-    }
-    g.computeVertexNormals();
-    return g;
-  });
-  noLine(add(body, merged('rosette', () => [0, 1, 2, 3, 4, 5, 6].map((k) => placed(leafGeo, Math.cos(k * 0.9) * 0.6, 0.15, Math.sin(k * 0.9) * 0.6, 0.9 + (k % 3) * 0.15, 1, 1, 0, -k * 0.9, 0))), mat(tint(color, '#9ad04a', 0.25), { side: THREE.DoubleSide, roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 })));
-  noLine(add(body, merged('roots', () => [0, 1, 2, 3].map((k) => { const a = k * 1.6 + 0.4; return taper([[Math.cos(a) * 0.6, 0.1, Math.sin(a) * 0.6], [Math.cos(a) * 1.4, 0.05, Math.sin(a) * 1.4], [Math.cos(a + 0.3) * 2.1, -0.1, Math.sin(a + 0.3) * 2.1]], 0.16, 0.03, 7, 10); })), darkGreen));
-  const neck = grp(body, 0, 1.0, 0);
-  const neckPts = [[0, 0, 0], [0.25, 0.9, 0.15], [-0.15, 1.8, 0.05], [0, 2.4, -0.25]];
-  add(neck, geo('neck', () => taper(neckPts, 0.34, 0.2, 12, 20)), green);
-  add(neck, merged('thorns', () => [0.3, 0.6, 0.95, 1.3, 1.65, 2.0].map((y, k) => placed(new THREE.ConeGeometry(0.06, 0.28, 8), (k % 2 ? 1 : -1) * 0.25 + (k < 3 ? 0.1 : -0.05), y, 0.05, 1, 1, 1, 0, 0, (k % 2 ? -1 : 1) * 1.2))), spot);
-  const head = grp(neck, 0, 2.55, -0.35);
-  head.rotation.x = 0.25;
-  const jaw = (up) => {
-    const p = grp(head, 0, 0, 0.85);
-    const j = grp(p, 0, 0, -0.85);
-    j.rotation.x = up ? 0 : Math.PI;
-    add(j, dome(), green, 0, 0, 0, 1.05, 0.62, 1.05);
-    noLine(add(j, geo('lip', () => new THREE.CircleGeometry(1, 28)), pink, 0, 0.01, 0, 1.0, 1.0, 1.0, Math.PI / 2));   // pink inside
-    add(j, merged('teeth', () => Array.from({ length: 16 }, (_, k) => { const a = (k / 16) * Math.PI * 2; return placed(new THREE.ConeGeometry(0.07, 0.3, 8), Math.cos(a) * 0.95, -0.1, Math.sin(a) * 0.95, 1, 1, 1, Math.PI, 0, 0); })), teeth);
-    if (up) add(j, merged('pSpots', () => [[0.3, 0.45, -0.4], [-0.4, 0.4, -0.2], [0.05, 0.58, 0.1], [0.5, 0.3, 0.35], [-0.35, 0.35, 0.45]].map(([x, y, z]) => placed(ball(), x, y, z, 0.13, 0.05, 0.13, x * 0.8, 0, -z * 0.8))), spot);
-    return p;
-  };
-  const upper = jaw(true), lower = jaw(false);
-  add(head, ball(), pink, 0, 0, 0, 0.9, 0.12, 0.9);                                 // the throat
-  return rig(root, body, [], [green, darkGreen, pink], {
-    radius: 1.6 * size, height: 4.5 * size, dip: 2,
-    extra: {
-      onAnimate(phase, windup) {
-        const open = 0.35 + windup * 0.5 + Math.abs(Math.sin(phase * 0.8)) * 0.15;
-        upper.rotation.x = open; lower.rotation.x = -open * 0.6;
-        neck.rotation.z = Math.sin(phase * 0.5) * 0.08;
-        neck.rotation.x = -windup * 0.25 + Math.sin(phase * 0.4) * 0.05;
-        head.rotation.x = 0.25 + windup * 0.4;
-      },
-    },
-  });
-}
 
 // add horns or tusks, wings and a row of back spines to a quadruped (beast king, dragons,
 // the boar); the wings flap and fold as the creature moves
@@ -687,28 +630,17 @@ export const CREATURES = {};
 for (const r of REGIONS) for (const e of r.mobs) if (e.model) CREATURES[e.id] = mob(r.id, e);
 const R = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
 Object.assign(CREATURES, {
-  // the manual's sub-bosses and bosses of regions 1-3 and 7-10
+  // the sub-bosses and bosses of the five floors
   escavadorAmbar: bossOf('raizes', R.raizes.subBoss, 'subBoss', () => decorate(quadruped({ color: '#8a6a3a', belly: '#ffb347', size: 2.2, kind: 'boar' }), { spines: '#ffb347', size: 2.2 })),
   rainhaRaizes: bossOf('raizes', R.raizes.boss, 'boss', () => arthropod({ color: '#3a2a1a', shell: '#ffb347', legs: 6, mandibles: true, size: 3, long: 1.6 }), 4),
   escorpiaoReiSol: bossOf('deserto', R.deserto.subBoss, 'subBoss', () => arthropod({ color: '#7a3a12', shell: '#ffcf4a', legs: 8, pincers: true, stinger: true, size: 2.6 })),
   colossoCasca: bossOf('deserto', R.deserto.boss, 'boss', () => golem({ color: '#8a5a2a', accent: '#e0a060', glow: '#ffcf4a', size: 2.8 }), 4.2),
   guardiaoMares: bossOf('oceano', R.oceano.subBoss, 'subBoss', () => decorate(quadruped({ color: '#3a6a5a', belly: '#9ad0c0', size: 3, kind: 'reptile' }), { spines: '#7fe3ff', size: 3 })),
   leviata: bossOf('oceano', R.oceano.boss, 'boss', () => arthropod({ color: '#1f3a5a', shell: '#2a8a9a', legs: 0, long: 3, size: 2.4, worm: 'eel' }), 4.2),
-  pastorFungos: bossOf('pantano', R.pantano.subBoss, 'subBoss', () => golem({ color: '#5a6a3a', accent: '#a8ff5a', glow: '#a8ff5a', size: 2.2 })),
-  maeDecomposicao: bossOf('pantano', R.pantano.boss, 'boss', () => elemental({ color: '#4a5a2a', core: '#a8ff5a', size: 3.4 }), 4.2),
-  cavaleiroAmetista: bossOf('cristais', R.cristais.subBoss, 'subBoss', () => golem({ color: '#5a4a7a', accent: '#c59bff', glow: '#c59bff', size: 2.4 })),
-  arquiteto: bossOf('cristais', R.cristais.boss, 'boss', () => elemental({ color: '#8a7ab0', core: '#e6d6ff', size: 3.6, shards: true }), 4.2),
-  guardiaVentos: bossOf('suspensa', R.suspensa.subBoss, 'subBoss', () => decorate(quadruped({ color: '#e8f0d0', belly: '#ffffff', size: 2.2, kind: 'cat' }), { wings: '#d0e8c0', spines: '#ffffff', size: 2.2 })),
-  dragaoSeteGalhos: bossOf('suspensa', R.suspensa.boss, 'boss', () => decorate(quadruped({ color: '#4a7a3a', belly: '#9ac07a', size: 3.8, kind: 'reptile' }), { horns: '#e8e0c0', wings: '#7fe08a', spines: '#e8e0c0', size: 3.8 }), 4.4),
-  sacerdotisa: bossOf('copa', R.copa.subBoss, 'subBoss', () => plant({ size: 1.3, color: '#5a9a3a', mouth: '#ff6fa8' }), 4.6),
-  devoradorSeiva: bossOf('copa', R.copa.boss, 'boss', () => arthropod({ color: '#3a1a2a', shell: '#ffb347', legs: 8, mandibles: true, size: 4, long: 1.8 }), 4.6),
-  // Act II: the manual's sub-bosses and bosses of regions 4-6
   ferreiro: bossOf('fornalha', R.fornalha.subBoss, 'subBoss', () => golem({ color: '#3a3330', accent: '#ff7a2a', glow: '#ff5a10', size: 2.4 })),
   ignar: bossOf('fornalha', R.fornalha.boss, 'boss', () => elemental({ color: '#7a2a10', core: '#ffcf4a', size: 3.4 }), 4.2),
   matriarca: bossOf('niveria', R.niveria.subBoss, 'subBoss', () => decorate(quadruped({ color: '#f4f8ff', belly: '#ffffff', size: 2.6 }), { spines: '#9fd2ff', size: 2.6 })),
   reiInverno: bossOf('niveria', R.niveria.boss, 'boss', () => decorate(quadruped({ color: '#9fd2ff', belly: '#e8f4ff', size: 3.6 }), { horns: '#e8f4ff', wings: '#b9e3ff', spines: '#e8f4ff', size: 3.6 }), 4.2),
-  devoradorTroncos: bossOf('selva', R.selva.subBoss, 'subBoss', () => plant({ size: 1.4, color: '#3f6a2a', mouth: '#c0303a' }), 5),
-  reiFeras: bossOf('selva', R.selva.boss, 'boss', () => decorate(quadruped({ color: '#7a5a3a', belly: '#c9a87a', size: 4 }), { horns: '#efe6d0', spines: '#3a2a1a', size: 4 }), 4.4),
 });
 
 // the clearing outside the tree (levels 1-5): weak creatures for the first steps
@@ -719,7 +651,7 @@ Object.assign(CREATURES, {
 });
 
 // which creatures live on each level, from the manual (flyers and swimmers not in the game yet)
-const COUNTS = { raizes: 3, deserto: 3, fornalha: 3, niveria: 3, selva: 3, pantano: 2, cristais: 3, suspensa: 4, copa: 2 };
+const COUNTS = { raizes: 3, deserto: 3, fornalha: 3, niveria: 3 };
 export const FAUNA = Object.fromEntries(REGIONS.map((r) => [r.id, r.mobs.filter((e) => e.model).map((e) => [e.id, COUNTS[r.id] ?? 0])]));
 FAUNA.oceano = [];
 FAUNA.fora = [['besouroMusgo', 6], ['loboJovem', 5], ['javaliCasca', 4]];

@@ -18,10 +18,10 @@ import { lumpy, boulder } from '../organic.js';
 import { mulberry32 } from '../noise.js';
 import { SEED, BIOMES, ENTRANCES, DISK_R, SLAB, LEVEL_STEP, junctionAngle } from '../tree/layout.js';
 import { V, polar, instances, label } from '../geom.js';
-import { makeTerrain, makeTrails, scatter, ceiling, noise2, entryAngles, drift, fernGeometry, lerpColor, std, trunkGeometry, capGeometry, capSpotsGeometry, stemGeometry, cactusGeometry, mesaGeometry, menhirGeometry, obstacleList, facet } from './common.js';
-import { jungle, volcano } from './more.js';
+import { makeTerrain, makeTrails, scatter, ceiling, noise2, entryAngles, drift, fernGeometry, lerpColor, std, trunkGeometry, capGeometry, capSpotsGeometry, stemGeometry, cactusGeometry, mesaGeometry, obstacleList, facet } from './common.js';
+import { volcano } from './more.js';
 import { landscapeObstacles } from '../landscape.js';
-import { swamp, crystals, suspended, corals, giantFlowers } from './aetherion.js';
+import { corals } from './aetherion.js';
 
 
 export function buildBiomes(scene, mats) {
@@ -30,7 +30,7 @@ export function buildBiomes(scene, mats) {
   const noGo = [];
   const paths = {};
   let trailLength = 0;
-  const builders = { raizes: forest, deserto: canyon, oceano: ocean, fornalha: volcano, selva: jungle, pantano: swamp, cristais: crystals, niveria: ice, suspensa: suspended, copa: meadow };
+  const builders = { raizes: forest, deserto: canyon, oceano: ocean, fornalha: volcano, niveria: ice };
   const terrains = {};
   const obstacles = {};
   BIOMES.forEach((b, i) => {
@@ -348,42 +348,3 @@ function ice({ scene, mats, rand, b }) {
   return { h: terrain.h, walkables: [terrain.mesh], trails, trailLength: trails.length, obstacles: obs.list, update: (dt, t) => snowfall(dt, t, 1) };
 }
 
-// ---------------------------------------------------------------------------
-function meadow({ scene, mats, rand, b }) {
-  const L = b.level;
-  const terrain = makeTerrain({
-    level: L, name: 'biome-copa',
-    height: (x, z) => (noise2(x, z, 0.04, 41) - 0.5) * 2.5,
-    color: (x, z, h, c) => lerpColor(c, '#5f8a35', '#9bb84a', noise2(x, z, 0.08, 42)),
-    material: mats.terrain,
-  });
-  scene.add(terrain.mesh);
-  const trails = makeTrails({ rand, h: terrain.h, entries: entryAngles(L), loopR: 40, material: mats.trailDirt });
-  const free = (x, z, d) => Math.hypot(x, z) > 14 && !trails.near(x, z, d);
-
-  const flowerColors = ['#e23b3b', '#f2c230', '#f5f2e8', '#9b5de5', '#ff7aa8', '#4aa3ff'];
-  scene.add(instances(new THREE.IcosahedronGeometry(0.14, 1), new THREE.MeshStandardMaterial({ roughness: 0.6 }),
-    scatter(rand, 5000, 10, 63, (x, z) => free(x, z, 1.8)).map(([x, z]) => ({ p: V(x, terrain.h(x, z) + 0.4, z), s: 0.7 + rand() * 0.6, color: flowerColors[(rand() * flowerColors.length) | 0] })), { shadow: false }));
-  scene.add(instances(new THREE.ConeGeometry(0.05, 1, 3).translate(0, 0.5, 0), std({ roughness: 1 }),
-    scatter(rand, 5000, 8, 64, (x, z) => free(x, z, 1.6)).map(([x, z]) => ({ p: V(x, terrain.h(x, z), z), s: V(1, 0.4 + rand() * 0.6, 1), rot: [(rand() - 0.5) * 0.4, rand() * 6, 0], color: rand() < 0.5 ? '#7d9a3e' : '#a3b555' })), { shadow: false }));
-
-  // young olive trees
-  const obs = obstacleList(trails.near);
-  const saplings = scatter(rand, 14, 18, 58, (x, z) => free(x, z, 6));
-  scene.add(instances(trunkGeometry(3), mats.barkStatic, saplings.map(([x, z]) => { obs.add(x, z, 0.7); return { p: V(x, terrain.h(x, z) - 0.15, z), s: V(1.5, 5, 1.5), rot: [0, rand() * 6, 0] }; })));
-  const blobs = [];
-  saplings.forEach(([x, z]) => {
-    for (let k = 0; k < 5; k++) { const a = k * 1.3 + rand(); blobs.push({ p: V(x + Math.cos(a) * 1.8, terrain.h(x, z) + 5 + rand() * 1.5, z + Math.sin(a) * 1.8), s: V(2.4, 1.6, 2.4), rot: [0, rand() * 6, 0], color: ['#68724c', '#7a8456', '#5d6844'][k % 3] }); }
-    blobs.push({ p: V(x, terrain.h(x, z) + 7, z), s: V(2, 1.5, 2), color: '#8a9460' });
-  });
-  scene.add(instances(lumpy({ detail: 2, amp: 0.2, seed: 3 }), std({ roughness: 0.8 }), blobs));
-
-  giantFlowers(scene, rand, terrain.h, free, 18, obs);
-
-  // landmark: a ring of weathered standing stones
-  const stones = Array.from({ length: 11 }, (_, k) => ({ p: polar(9, (k / 11) * Math.PI * 2, terrain.h(0, 0) - 0.3), s: V(1.5, 5 + rand() * 3, 1.5), rot: [0, -(k / 11) * Math.PI * 2 + Math.PI / 2, (rand() - 0.5) * 0.12], color: ['#9a958a', '#a8a294', '#8d897e'][k % 3] }));
-  scene.add(instances(menhirGeometry(2), std({ roughness: 0.95 }), stones));
-  stones.forEach(({ p }) => obs.add(p.x, p.z, 0.8));
-
-  return { h: terrain.h, walkables: [terrain.mesh], trails, trailLength: trails.length, obstacles: obs.list };
-}

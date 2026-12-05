@@ -298,24 +298,7 @@ export function mesaGeometry(seed = 0) {
   return g;
 }
 
-// a palm trunk: curved, ringed, thicker at the foot
-export function palmTrunkGeometry() {
-  return taperTube([[0, 0, 0], [0.04, 0.35, 0], [0.15, 0.7, 0], [0.3, 1.0, 0]], 0.042, 0.026, 10, 60, (t) => 1 + Math.max(0, Math.sin(t * 160)) * 0.12 + (t < 0.06 ? (0.06 - t) * 6 : 0));
-}
 
-// a standing stone: a rounded slab, wider at the foot
-export function menhirGeometry(seed = 0) {
-  const g = new THREE.CapsuleGeometry(0.5, 1, 6, 12);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const t = (y + 1) / 2;
-    const n = 1 + Math.sin(x * 5 + seed) * Math.cos(y * 3 + seed) * 0.08;
-    p.setXYZ(i, x * (1.15 - t * 0.35) * n, y, z * 0.6 * n);
-  }
-  g.computeVertexNormals();
-  return g.translate(0, 0.9, 0).scale(1, 1 / 1.9, 1);
-}
 
 // things the explorer should not walk through: circles { x, z, r } on the floor, kept off trails
 export function obstacleList(near) {
