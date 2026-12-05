@@ -120,7 +120,7 @@ function forest({ scene, mats, rand, b }) {
     if (sy > 1.1) obs.add(x, z, Math.min(sx, sz) * 0.85);
     return { p: V(x, terrain.h(x, z), z), s: V(sx, sy, sz), rot: [(rand() - 0.5) * 0.3, rand() * 6, (rand() - 0.5) * 0.3], color: ['#6c7660', '#7a8070', '#636a58'][(rand() * 3) | 0] };
   });
-  scene.add(instances(boulder(4), std({ roughness: 0.9 }), rocks));
+  scene.add(instances(boulder(4, 0.2), std({ roughness: 0.9, vertexColors: true }), rocks));
   scene.add(instances(lumpy({ detail: 2, amp: 0.2, seed: 12, flatten: 0.35 }), std({ roughness: 1 }),
     rocks.map((r) => ({ p: r.p.clone().setY(r.p.y + r.s.y * 0.6), s: V(r.s.x * 0.66, r.s.y * 0.55, r.s.z * 0.66), rot: r.rot, color: '#5a8a35' })), { shadow: false }));
 
@@ -261,7 +261,7 @@ function canyon({ scene, mats, rand, b }) {
     if (i % 9 !== 4) return;
     for (let k = 0; k < 3; k++) cairns.push({ p: V(p.x + 2.4, terrain.h(p.x + 2.4, p.z) + k * 0.45, p.z), s: V(0.55 - k * 0.12, 0.35, 0.55 - k * 0.12), rot: [0, rand() * 6, 0] });
   }));
-  scene.add(instances(boulder(6), std({ color: '#8f7a68', roughness: 0.9 }), cairns));
+  scene.add(instances(boulder(6, 0.2), std({ color: '#8f7a68', roughness: 0.9, vertexColors: true }), cairns));
 
   // landmark: a stone arch over the middle
   const arch = new THREE.Mesh(new THREE.TorusGeometry(11, 2, 16, 64, Math.PI), std({ color: '#b5552e', roughness: 0.9 }));

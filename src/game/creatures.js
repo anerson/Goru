@@ -2,9 +2,9 @@
 // legs swing with movement, the body dips for a wind-up, and every material can flash.
 // Every creature faces -z, like the explorer, so the same yaw convention applies.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lumpy, boulder } from '../organic.js';
+import { detailMap } from '../textures.js';
 import { REGIONS, gameStats } from './bestiary.js';
 
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
@@ -28,64 +28,6 @@ function rig(root, body, legs, mats, { radius, height, dip = height, extra = {} 
   };
 }
 
-// four-legged animals: wolves, big cats, boars, the beast king. A deep chest and slimmer hips,
-// a neck that lifts the head, a muzzle with a dark nose and a jaw, eyes with a bright iris,
-// two-part legs with paws, a ruff of fur at the neck and a tail made of shrinking segments.
-function quadruped({ color, belly, size = 1, snout = true, tail = true }) {
-  const root = new THREE.Group();
-  const fur = mat(color, { emissive: '#ffffff', emissiveIntensity: 0 });
-  const light = mat(belly, { emissive: '#ffffff', emissiveIntensity: 0 });
-  const dark = mat('#1a1410', { roughness: 0.4 });
-  const add = (parent, geo, m, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
-    const o = new THREE.Mesh(geo, m);
-    o.position.set(x * size, y * size, z * size); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz);
-    o.castShadow = true; parent.add(o); return o;
-  };
-  const S = (r) => new THREE.SphereGeometry(r * size, 24, 18);
-  const body = new THREE.Group();
-  body.position.y = 0.78 * size;
-  root.add(body);
-  add(body, S(0.32), fur, 0, 0.04, -0.28, 1, 1.05, 1.15);                // chest
-  add(body, S(0.26), fur, 0, 0.0, 0.3, 1, 0.95, 1.2);                    // hips
-  add(body, new THREE.CapsuleGeometry(0.25 * size, 0.42 * size, 8, 20), fur, 0, 0.0, 0, 1, 1, 1, Math.PI / 2);
-  add(body, new THREE.CapsuleGeometry(0.2 * size, 0.5 * size, 8, 16), light, 0, -0.1, -0.05, 1, 0.8, 1, Math.PI / 2);   // belly
-  // a ruff of fur around the neck
-  for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; add(body, new THREE.ConeGeometry(0.07 * size, 0.24 * size, 6), fur, Math.cos(a) * 0.24, 0.12 + Math.sin(a) * 0.2, -0.45, 1, 1, 1, Math.PI / 2 + 0.3, 0, a); }
-  const neck = new THREE.Group(); neck.position.set(0, 0.16 * size, -0.48 * size); neck.rotation.x = 0.55; body.add(neck);
-  add(neck, new THREE.CylinderGeometry(0.13 * size, 0.18 * size, 0.36 * size, 16), fur, 0, 0.12, 0);
-  const head = new THREE.Group(); head.position.set(0, 0.32 * size, -0.05 * size); head.rotation.x = -0.55; neck.add(head);
-  add(head, S(0.18), fur, 0, 0.02, 0, 1, 0.92, 1.05);                    // skull
-  if (snout) {
-    add(head, new THREE.CapsuleGeometry(0.09 * size, 0.16 * size, 6, 14), light, 0, -0.04, -0.2, 1, 0.85, 1, Math.PI / 2);
-    add(head, S(0.045), dark, 0, -0.01, -0.33);                         // nose
-    add(head, new THREE.CapsuleGeometry(0.06 * size, 0.12 * size, 6, 12), light, 0, -0.1, -0.17, 1, 0.6, 1, Math.PI / 2 - 0.15);   // jaw
-  }
-  for (const sx of [-1, 1]) {
-    add(head, new THREE.ConeGeometry(0.065 * size, 0.18 * size, 4), fur, sx * 0.1, 0.17, 0.03, 1, 1, 0.45, -0.15, 0, sx * -0.25);   // ears
-    add(head, S(0.038), mat('#f4efe6', { roughness: 0.3 }), sx * 0.085, 0.05, -0.13);                                              // eye
-    add(head, S(0.024), new THREE.MeshBasicMaterial({ color: '#ffcf4a' }), sx * 0.092, 0.055, -0.155);                             // iris
-  }
-  if (tail) {
-    const tl = new THREE.Group(); tl.position.set(0, 0.12 * size, 0.52 * size); tl.rotation.x = -0.9; body.add(tl);
-    for (let k = 0; k < 5; k++) add(tl, S(0.075 - k * 0.011), k === 4 ? light : fur, 0, 0.11 + k * 0.11, k * k * 0.008);
-  }
-  // legs: a thick upper part on the pivot, a slimmer lower part and a paw
-  const leg = (x, z, front) => {
-    const p = new THREE.Group();
-    p.position.set(x * size, 0.72 * size, z * size);
-    root.add(p);
-    add(p, new THREE.CapsuleGeometry(0.085 * size, 0.24 * size, 6, 12), fur, 0, -0.18, front ? 0 : 0.03);
-    add(p, new THREE.CapsuleGeometry(0.055 * size, 0.26 * size, 6, 12), fur, 0, -0.48, front ? -0.02 : 0.05);
-    add(p, S(0.07), dark, 0, -0.66, -0.04, 1, 0.55, 1.3);
-    return p;
-  };
-  const legs = [leg(-0.17, -0.34, true), leg(0.17, -0.34, true), leg(-0.16, 0.32, false), leg(0.16, 0.32, false)];
-  return rig(root, body, legs, [fur, light], {
-    radius: 0.6 * size, height: 1.15 * size,
-    extra: { body, head, onAnimate(phase, windup) { head.rotation.x = -0.55 - windup * 0.3; } },
-  });
-}
-
 // ---------------------------------------------------------------- shared shape helpers
 // The builders below are modelled at size 1 inside a group scaled by `size`, so every
 // geometry is built once and shared by all the creatures that use it.
@@ -93,8 +35,8 @@ const GEO = new Map();
 const geo = (key, make) => { if (!GEO.has(key)) GEO.set(key, make()); return GEO.get(key); };
 const ball = () => geo('ball', () => new THREE.SphereGeometry(1, 22, 16));
 const dome = () => geo('dome', () => new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2));
-const rock = (seed) => geo(`rock${seed}`, () => boulder(seed));
-const blob = (seed, amp = 0.3) => geo(`blob${seed},${amp}`, () => lumpy({ detail: 2, amp, seed }));
+const rock = (seed) => geo(`rock${seed}`, () => boulder(seed, 0.22));           // mottled stone (vertex colours)
+const blob = (seed, amp = 0.3) => geo(`blob${seed},${amp}`, () => lumpy({ detail: 2, amp, seed, tone: 0.2 }));
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3();
 // a copy of `g` moved, turned and scaled (for merging many small parts into one mesh)
 const placed = (g, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) =>
@@ -137,6 +79,222 @@ function bugEyes(parent, x, y, z, r, m = EYE_DARK()) {
   add(parent, merged(`glint${x},${y},${z},${r}`, () => [-1, 1].map((s) => placed(ball(), s * x + s * r * 0.25, y + r * 0.45, z - r * 0.7, r * 0.3))), SHINE).castShadow = false;
 }
 
+// ---------------------------------------------------------------- four-legged animals
+// Wolves, big cats, boars, lizards, frogs and the beast kings. Each body is a few smooth,
+// blended forms instead of stacked primitives: one sculpted torso (a sphere pushed into a deep
+// chest, a tucked waist and round haunches), a head with a real muzzle, curved tapering legs
+// with paws, a tail that thins to the tip. Fur and belly colours are painted into the vertices
+// (lighter underneath, darker toward the paws, a soft mottling), with a fine fur or scale map on
+// top, so nothing reads as one flat colour. Modelled at size 1 inside a group scaled by `size`.
+const smooth01 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const bump = (u, c, w) => Math.exp(-(((u - c) / w) ** 2));
+// paint vertex colours: fn(x, y, z, ny, out Color) sets the base, a soft mottling is added
+const _pc = new THREE.Color();
+function paint(g, fn, mottle = 0.07) {
+  const p = g.attributes.position, n = g.attributes.normal, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    fn(x, y, z, n ? n.getY(i) : 0, _pc);
+    const m = 1 + mottle * (Math.sin(x * 23 + y * 7) * Math.sin(z * 19 - y * 13) + 0.5 * Math.sin(x * 51 - z * 37));
+    col[i * 3] = _pc.r * m; col[i * 3 + 1] = _pc.g * m; col[i * 3 + 2] = _pc.b * m;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+// a sphere stretched along z (u = -1 at the front, +1 at the back) with radius r(u), height
+// scale hy(u, y) and a vertical offset dy(u, y): torsos, heads, paws
+function sculpt({ half, r, hy = () => 1, dy = () => 0, zc = 0, ws = 28, hs = 20 }) {
+  const g = new THREE.SphereGeometry(1, ws, hs).rotateX(Math.PI / 2);   // poles on the z axis
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), u = p.getZ(i);
+    const rr = r(u);
+    p.setXYZ(i, x * rr, y * rr * hy(u, y) + dy(u, y), zc + u * half);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const LOOKS = {
+  // chest/hip radii, torso half-length, leg length (hip height), muzzle length, tail kind
+  canine: { y: 0.78, half: 0.6, chest: 0.31, waist: 0.22, hips: 0.25, deep: 0.07, muzzle: 1, ear: 'tall', tail: 'bushy', legs: 'tall' },
+  cat: { y: 0.72, half: 0.66, chest: 0.28, waist: 0.21, hips: 0.25, deep: 0.05, muzzle: 0.55, ear: 'round', tail: 'long', legs: 'tall' },
+  boar: { y: 0.62, half: 0.62, chest: 0.36, waist: 0.32, hips: 0.31, deep: 0.08, muzzle: 1.2, ear: 'small', tail: 'thin', legs: 'short' },
+  reptile: { y: 0.36, half: 0.62, chest: 0.24, waist: 0.21, hips: 0.22, deep: 0.02, muzzle: 1.1, ear: null, tail: 'reptile', legs: 'sprawl' },
+  frog: { y: 0.34, half: 0.42, chest: 0.3, waist: 0.34, hips: 0.38, deep: 0, muzzle: 0, ear: null, tail: null, legs: 'frog' },
+};
+function quadruped({ color, belly, size = 1, snout = true, tail = true, kind = snout ? 'canine' : 'frog' }) {
+  const L = LOOKS[kind];
+  const root = new THREE.Group();
+  const S = grp(root); S.scale.setScalar(size);
+  const furC = new THREE.Color(color), bellyC = new THREE.Color(belly), darkC = furC.clone().multiplyScalar(0.45);
+  const scaly = kind === 'reptile' || kind === 'frog';
+  const mats = [];
+  const fm = (c, o) => { const m = flashMat(c, o); mats.push(m); return m; };
+  const skin = fm('#ffffff', { vertexColors: true, roughness: scaly ? 0.55 : 0.85, map: detailMap(scaly ? 'scales' : 'fur', scaly ? 4 : 3, scaly ? 3 : 2) });
+  const dark = mat('#1a1410', { roughness: 0.4 });
+  const key = `${kind}${color}${belly}`;
+  // fur colour on the back, belly colour underneath, a darker saddle along the spine
+  const coat = (x, y, z, ny, c) => {
+    c.copy(furC).lerp(bellyC, smooth01(0.05, -0.55, ny));
+    if (!scaly) c.multiplyScalar(1 - smooth01(0.6, 0.95, ny) * 0.18);
+    else if (kind === 'reptile') c.lerp(darkC, smooth01(0.7, 0.98, ny) * 0.4 * (Math.sin(z * 18) > 0.3 ? 1 : 0.2));   // dark bands on the back
+    else c.lerp(darkC, (Math.sin(x * 21) * Math.sin(z * 17) > 0.55 ? 0.5 : 0) * smooth01(0.2, 0.7, ny));            // frog spots
+  };
+  const body = grp(S, 0, L.y, 0);
+
+  // ---- torso
+  const torso = geo(`torso${key}`, () => {
+    if (kind === 'frog') {
+      return paint(sculpt({ half: L.half, zc: 0.02, r: (u) => 0.3 + 0.07 * smooth01(-1, 0.6, u), hy: (u, y) => (y < 0 ? 0.7 : 0.85) - 0.1 * smooth01(0, -1, u), dy: (u) => -0.06 * u }), coat);
+    }
+    return paint(sculpt({
+      half: L.half, zc: -0.02,
+      r: (u) => L.waist + (L.chest - L.waist) * bump(u, -0.42, 0.45) + (L.hips - L.waist) * bump(u, 0.62, 0.35) + 0.04 * bump(u, -1, 0.25),
+      hy: (u, y) => (kind === 'reptile' ? 0.72 : 1.05) * (y < 0 ? 1 - 0.28 * bump(u, 0.2, 0.35) : 1),   // tucked belly in front of the hips
+      dy: (u, y) => -L.deep * bump(u, -0.4, 0.4) * Math.max(0, -y) + 0.015 * bump(u, 0.55, 0.3) * Math.max(0, y),
+    }), coat);
+  });
+  add(body, torso, skin);
+
+  // ---- neck and head
+  const head = grp(body);
+  if (kind === 'frog') {
+    head.position.set(0, 0.06, -0.3);
+    add(head, geo(`frogHead${key}`, () => paint(sculpt({ half: 0.2, zc: -0.04, r: (u) => 0.27 - 0.05 * smooth01(0.2, -1, u), hy: (u, y) => (y < 0 ? 0.55 : 0.6) }), coat)), skin);
+    // big bulging eyes on top, a wide mouth line
+    add(head, merged('frogEyeLids', () => [-1, 1].map((s) => placed(ball(), s * 0.15, 0.13, -0.08, 0.1, 0.09, 0.1))), fm(color, { roughness: 0.55 }));
+    add(head, merged('frogEyes', () => [-1, 1].map((s) => placed(ball(), s * 0.16, 0.16, -0.12, 0.07))), mat('#e8d24a', { roughness: 0.25 }));
+    add(head, merged('frogPupils', () => [-1, 1].map((s) => placed(ball(), s * 0.165, 0.165, -0.18, 0.035, 0.02, 0.02))), EYE_DARK());
+    add(head, merged('frogGlints', () => [-1, 1].map((s) => placed(ball(), s * 0.155, 0.2, -0.18, 0.015))), SHINE).castShadow = false;
+    noLine(add(head, geo('frogMouth', () => new THREE.TorusGeometry(0.2, 0.012, 6, 24, Math.PI).rotateX(Math.PI / 2).scale(1, 1, 0.9)), dark, 0, -0.04, -0.06, 1, 1, 1, 0, Math.PI, 0));
+  } else {
+    const neckLen = kind === 'reptile' ? 0.12 : kind === 'boar' ? 0.08 : 0.26;
+    const neckEnd = kind === 'reptile' ? [0, 0.04, -0.72] : kind === 'boar' ? [0, 0.02, -0.68] : [0, 0.34, -0.72];
+    add(body, geo(`neck${key}`, () => paint(taper([[0, 0.02, -0.38], [0, neckEnd[1] * 0.55 + 0.04, -0.52 - neckLen * 0.3], neckEnd], kind === 'boar' ? 0.3 : 0.2, kind === 'boar' ? 0.22 : 0.13, 16, 10), coat)), skin);
+    head.position.set(...neckEnd);
+    const m = L.muzzle;
+    // the skull flows into the muzzle: one sculpted piece, muzzle lighter underneath
+    const skull = geo(`head${key}`, () => paint(sculpt({
+      half: 0.13 + 0.1 * m, zc: -0.08 * m,
+      r: (u) => (kind === 'boar' ? 0.075 : kind === 'reptile' ? 0.06 : 0.055) + (kind === 'boar' ? 0.13 : 0.115) * smooth01(-0.9, 0.35, u),
+      hy: (u, y) => (kind === 'reptile' ? 0.62 : 0.95) * (y > 0 ? 1 - 0.15 * smooth01(0, -1, u) : 1),
+      dy: (u) => -0.045 * m * smooth01(0.1, -1, u),
+    }), (x, y, z, ny, c) => { coat(x, y, z, ny, c); if (z < -0.12 && ny < 0.5 && !scaly) c.lerp(bellyC, 0.6); }));
+    add(head, skull, skin);
+    const tip = -(0.21 + 0.18 * m);                    // front of the muzzle
+    if (kind === 'boar') {
+      add(head, geo('boarNose', () => new THREE.CylinderGeometry(0.07, 0.08, 0.06, 20).rotateX(Math.PI / 2)), mat('#3a2422', { roughness: 0.5 }), 0, -0.06, tip + 0.01);
+      add(head, merged('nostrils', () => [-1, 1].map((s) => placed(ball(), s * 0.025, -0.06, tip - 0.02, 0.014))), dark);
+    } else if (kind !== 'reptile') {
+      add(head, geo('nose', () => sculpt({ half: 0.03, r: () => 0.035, hy: () => 0.75, ws: 12, hs: 10 })), dark, 0, -0.03 * m - 0.005, tip + 0.02);
+    }
+    // the jaw under the muzzle and a dark mouth line
+    if (kind !== 'reptile') add(head, geo(`jaw${key}`, () => paint(taper([[0, -0.08, -0.06], [0, -0.1, -0.12 - 0.08 * m], [0, -0.095, tip + 0.06]], 0.06, 0.035, 12, 8), (x, y, z, ny, c) => c.copy(bellyC))), skin);
+    noLine(add(head, geo(`lip${m}${kind}`, () => taper([[-0.07, -0.075, -0.1], [0, -0.075 - 0.01 * m, tip + 0.05], [0.07, -0.075, -0.1]], 0.008, 0.008, 5, 12)), dark));
+    // eyes: an iris, a pupil and a glint, under a soft brow
+    const eyeX = kind === 'reptile' ? 0.08 : 0.085, eyeY = kind === 'reptile' ? 0.05 : 0.045, eyeZ = kind === 'reptile' ? -0.06 : -0.11;
+    const iris = kind === 'cat' ? '#c8e04a' : kind === 'boar' ? '#3a2410' : kind === 'reptile' ? '#ffcf4a' : '#ffcf4a';
+    add(head, merged(`eyeW${kind}`, () => [-1, 1].map((s) => placed(ball(), s * eyeX, eyeY, eyeZ, 0.04))), mat('#f4efe6', { roughness: 0.3 }));
+    add(head, merged(`eyeI${kind}`, () => [-1, 1].map((s) => placed(ball(), s * (eyeX + 0.01), eyeY + 0.003, eyeZ - 0.025, 0.028, 0.028, 0.02))), new THREE.MeshBasicMaterial({ color: iris }));
+    add(head, merged(`eyeP${kind}`, () => [-1, 1].map((s) => placed(ball(), s * (eyeX + 0.013), eyeY + 0.003, eyeZ - 0.04, kind === 'cat' || kind === 'reptile' ? 0.007 : 0.014, 0.016, 0.008))), EYE_DARK());
+    add(head, merged(`eyeG${kind}`, () => [-1, 1].map((s) => placed(ball(), s * (eyeX + 0.005), eyeY + 0.018, eyeZ - 0.045, 0.007))), SHINE).castShadow = false;
+    if (kind !== 'reptile') add(head, merged(`brow${kind}`, () => [-1, 1].map((s) => placed(new THREE.CapsuleGeometry(0.02, 0.05, 4, 10), s * eyeX, eyeY + 0.04, eyeZ - 0.005, 1, 1, 0.8, 0, s * 0.3, Math.PI / 2 - s * 0.25))), fm(color, { roughness: 0.85 }));
+    // ears: smooth leaf-shaped cones with a lighter inside
+    if (L.ear) {
+      const [h, w, tilt] = L.ear === 'tall' ? [0.2, 0.07, 0.25] : L.ear === 'round' ? [0.12, 0.065, 0.45] : [0.1, 0.06, 0.8];
+      const earGeo = geo(`ear${L.ear}`, () => new THREE.ConeGeometry(w, h, 16, 3).translate(0, h / 2, 0).scale(1, 1, 0.42));
+      const inner = geo(`earIn${L.ear}`, () => new THREE.ConeGeometry(w * 0.62, h * 0.75, 12, 2).translate(0, h * 0.38, 0).scale(1, 1, 0.3));
+      const furM = fm(color, { roughness: 0.85, map: detailMap('fur', 1, 1) });
+      for (const s of [-1, 1]) {
+        const e = grp(head, s * 0.1, 0.1, 0.02);
+        e.rotation.set(-0.2, s * -0.3, s * -tilt);
+        add(e, earGeo, furM);
+        noLine(add(e, inner, mat(tint(belly, '#d08070', 0.3), { roughness: 0.8 }), 0, 0.01, -0.02));
+      }
+    }
+    if (kind === 'canine') {                              // a soft ruff where the neck meets the chest
+      add(body, geo(`ruff${key}`, () => {
+        const parts = [0, 1, 2, 3, 4, 5, 6].map((k) => { const a = -0.5 + (k / 6) * (Math.PI + 1); const b = lumpy({ detail: 1, amp: 0.3, seed: 40 + k }); b.scale(0.13, 0.12, 0.1).translate(Math.cos(a) * 0.19, 0.1 + Math.sin(a) * 0.12 - 0.06, -0.5); return b; });
+        const g = mergeGeometries(parts); parts.forEach((x) => x.dispose());
+        return paint(g, (x, y, z, ny, c) => c.copy(furC).lerp(bellyC, smooth01(0.1, -0.15, y) * 0.7));
+      }), skin);
+    }
+  }
+
+  // ---- tail
+  let tailG = null;
+  if (tail && L.tail) {
+    tailG = grp(body, 0, kind === 'reptile' ? 0.02 : 0.12, L.half - 0.04);
+    const pts = { bushy: [[0, 0, 0], [0, 0.06, 0.16], [0, -0.04, 0.34], [0, -0.22, 0.46]], long: [[0, 0, 0], [0, 0.04, 0.22], [0, -0.1, 0.46], [0, -0.06, 0.7], [0, 0.08, 0.82]], thin: [[0, 0, 0], [0, -0.04, 0.08], [0, -0.16, 0.12]], reptile: [[0, 0, 0], [0, -0.05, 0.3], [0.06, -0.17, 0.62], [0.16, -0.25, 0.95], [0.26, -0.3, 1.2]] }[L.tail];
+    const r0 = { bushy: 0.075, long: 0.05, thin: 0.03, reptile: 0.16 }[L.tail], r1 = { bushy: 0.035, long: 0.035, thin: 0.01, reptile: 0.008 }[L.tail];
+    const ring = L.tail === 'bushy' ? (t) => 1 + 0.7 * Math.sin(Math.PI * Math.min(t * 1.2, 1)) : null;
+    add(tailG, geo(`tail${key}`, () => paint(ring ? taperRing(pts, r0, r1, 12, 16, ring) : taper(pts, r0, r1, 12, 18), (x, y, z, ny, c) => { coat(x, y, z, ny, c); if (L.tail === 'bushy' && z > 0.38) c.lerp(bellyC, 0.7); })), skin);
+  }
+
+  // ---- legs: one curved, tapering tube each, from a thick shoulder or haunch down to a paw
+  const legs = [];
+  const legGeo = (front) => geo(`leg${key}${front}`, () => {
+    let pts, r0, r1;
+    if (L.legs === 'sprawl') { pts = [[0, 0.02, 0], [0.16, -0.04, front ? -0.02 : 0.03], [0.22, -0.2, front ? -0.04 : 0.04], [0.23, -0.33, front ? -0.06 : 0.02]]; r0 = 0.075; r1 = 0.04; }
+    else if (L.legs === 'frog') {
+      pts = front ? [[0, 0, 0], [0.03, -0.14, -0.04], [0.05, -0.3, -0.06]] : [[0, 0.04, 0], [0.12, -0.06, -0.2], [0.14, -0.2, -0.05], [0.12, -0.3, 0.12]];
+      r0 = front ? 0.05 : 0.12; r1 = 0.035;
+    } else {
+      const h = L.y - 0.06;                                 // hip height minus the paw
+      pts = front ? [[0, 0.05, 0], [0, -h * 0.35, 0.03], [0, -h * 0.72, 0.0], [0, -h + 0.04, -0.03]]
+        : [[0, 0.08, 0], [0, -h * 0.25, 0.06], [0, -h * 0.55, 0.13], [0, -h * 0.8, 0.07], [0, -h + 0.04, 0.02]];
+      r0 = front ? (kind === 'boar' ? 0.11 : 0.09) : (kind === 'boar' ? 0.14 : 0.12); r1 = kind === 'boar' ? 0.05 : 0.04;
+    }
+    const g = taperRing(pts, r0, r1, 12, 16, (t) => 1 + 0.25 * bump(t, front ? 0.15 : 0.2, 0.2));
+    return paint(g, (x, y, z, ny, c) => { c.copy(furC).lerp(darkC, smooth01(-0.15, -L.y + 0.05, y) * 0.55); });
+  });
+  const pawGeo = geo(`paw${L.legs}`, () => (L.legs === 'frog'
+    ? mergeGeometries([0, 1, 2].map((k) => placed(ball(), (k - 1) * 0.045, 0, -0.06, 0.03, 0.012, 0.09, 0, (k - 1) * 0.35, 0)))
+    : sculpt({ half: 0.07, zc: -0.02, r: (u) => 0.055 + 0.01 * u, hy: (u, y) => (y < 0 ? 0.35 : 0.6), ws: 16, hs: 12 })));
+  const pawM = kind === 'boar' ? mat('#2a1e18', { roughness: 0.4 }) : scaly ? fm(tint(color, '#000000', 0.3), { roughness: 0.6 }) : dark;
+  const legAt = (x, z, front) => {
+    const side = Math.sign(x);
+    const p = grp(S, x, L.y - (L.legs === 'sprawl' ? 0.02 : 0.06), z);
+    const lg = add(p, legGeo(front), skin);
+    if (side < 0) lg.scale.x = -1;                        // mirror the sprawl to the left
+    const foot = L.legs === 'sprawl' ? [side * 0.23, -0.35, front ? -0.08 : 0.0] : L.legs === 'frog' ? (front ? [side * 0.05, -0.31, -0.08] : [side * 0.12, -0.31, 0.06]) : [0, -L.y + 0.08, front ? -0.06 : -0.02];
+    add(p, pawGeo, pawM, ...foot, L.legs === 'frog' && !front ? 2.2 : 1);
+    if (L.legs === 'sprawl') add(p, merged('toes', () => [-1, 0, 1].map((k) => taper([[0, 0, 0], [k * 0.04, -0.01, -0.08], [k * 0.07, -0.02, -0.13]], 0.016, 0.006, 6, 6))), pawM, ...foot);
+    legs.push(p);
+    return p;
+  };
+  const fz = kind === 'frog' ? -0.26 : -L.half * 0.62, hz = kind === 'frog' ? 0.22 : L.half * 0.66, fx = kind === 'boar' ? 0.17 : kind === 'frog' ? 0.17 : 0.14;
+  legAt(-fx, fz, true); legAt(fx, fz, true); legAt(-fx - (kind === 'frog' ? 0.06 : 0.01), hz, false); legAt(fx + (kind === 'frog' ? 0.06 : 0.01), hz, false);
+  if (kind === 'boar') add(body, merged('bristles', () => Array.from({ length: 9 }, (_, k) => placed(new THREE.ConeGeometry(0.03, 0.12, 8), 0, 0.32 + Math.sin(k / 8 * Math.PI) * 0.05, -0.45 + k * 0.1, 1, 1, 0.6, -0.5))), mat(tint(color, '#000000', 0.4), { roughness: 0.9 }));
+
+  return rig(root, body, legs, mats, {
+    radius: 0.6 * size, height: (L.y + 0.4) * size, dip: L.y + 0.35,
+    extra: {
+      body, head, unit: true,
+      onAnimate(phase, windup, k) {
+        head.rotation.x = -windup * 0.3 + Math.sin(phase * 0.5) * 0.03;
+        if (tailG) tailG.rotation.y = Math.sin(phase * (kind === 'reptile' ? 1 : 2)) * (0.15 + 0.2 * k);
+      },
+    },
+  });
+}
+// like taper, but the radius is also multiplied by ring(t) (bulging muscles, a bushy tail)
+function taperRing(points, r0, r1, radial, seg, ring) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curve, seg, 1, radial, false);
+  const p = g.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, r = (r0 + (r1 - r0) * t) * ring(t);
+    curve.getPointAt(t, c);
+    for (let j = 0; j <= radial; j++) { const k = i * (radial + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r).add(c); p.setXYZ(k, v.x, v.y, v.z); }
+  }
+  // round caps: a small sphere at each end so the tube does not end in an open ring
+  const end = (t, rr) => { const q = curve.getPointAt(t); return new THREE.SphereGeometry(rr, radial, 8).translate(q.x, q.y, q.z); };
+  const out = mergeGeometries([g, end(0, r0 * ring(0) * 0.98), end(1, r1 * ring(1) * 0.98)]);
+  out.computeVertexNormals();
+  return out;
+}
+
 // insects and arachnids: beetles (split wing cases, antennae), spiders (big round abdomen,
 // eight high-kneed legs, a cluster of eyes), scorpions (armour plates, claws, a curled tail)
 // and the legless ones (snakes, leeches, the leviathan) made of a swaying chain of segments.
@@ -144,8 +302,8 @@ function arthropod({ color, shell, size = 1, legs: nLegs = 6, pincers = false, s
   if (nLegs === 0) return wyrm({ color, shell, size, long, worm });
   const root = new THREE.Group();
   const S = grp(root); S.scale.setScalar(size);
-  const skin = flashMat(color, { roughness: 0.55 });
-  const carapace = flashMat(shell, { roughness: 0.3 });
+  const skin = flashMat(color, { roughness: 0.55, map: detailMap('scales', 3, 2) });
+  const carapace = flashMat(shell, { roughness: 0.3, map: detailMap('stone', 1, 1) });
   const big = size >= 2.4;
   const pattern = mat(tint(shell, '#fff4c0', 0.45), { roughness: 0.3, emissive: shell, emissiveIntensity: big ? 0.5 : 0.1 });
   const spider = nLegs === 8 && !pincers, scorpion = pincers;
@@ -250,8 +408,8 @@ function arthropod({ color, shell, size = 1, legs: nLegs = 6, pincers = false, s
 function wyrm({ color, shell, size, long, worm }) {
   const root = new THREE.Group();
   const S = grp(root); S.scale.setScalar(size);
-  const skin = flashMat(color, { roughness: 0.5 });
-  const band = flashMat(shell, { roughness: 0.35 });
+  const skin = flashMat(color, { roughness: 0.5, map: detailMap('scales', 3, 2) });
+  const band = flashMat(shell, { roughness: 0.35, map: detailMap('scales', 3, 2) });
   const body = grp(S, 0, 0.3, 0);
   const n = Math.round(6 + long * 2.2), segLen = 0.24 * long * 6 / n;
   const segs = [];
@@ -299,9 +457,9 @@ function wyrm({ color, shell, size, long, worm }) {
 function golem({ color, accent, size = 1, glow = null }) {
   const root = new THREE.Group();
   const S = grp(root); S.scale.setScalar(size);
-  const stone = flashMat(color, { roughness: 0.85 });
-  const dark = flashMat(tint(color, '#000000', 0.25), { roughness: 0.9 });
-  const trim = flashMat(accent, { roughness: 0.5 });
+  const stone = flashMat(color, { roughness: 0.85, vertexColors: true });
+  const dark = flashMat(tint(color, '#000000', 0.25), { roughness: 0.9, vertexColors: true });
+  const trim = flashMat(accent, { roughness: 0.5, vertexColors: true });
   const crystal = mat(accent, { roughness: 0.2, emissive: glow ?? accent, emissiveIntensity: glow ? 0.9 : 0.25 });
   const eyeGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(glow ?? '#fff1a8').multiplyScalar(1.6) });
   const body = grp(S, 0, 1.12, 0);
@@ -343,7 +501,7 @@ function golem({ color, accent, size = 1, glow = null }) {
 function elemental({ color, core, size = 1, shards = false }) {
   const root = new THREE.Group();
   const S = grp(root); S.scale.setScalar(size);
-  const shell = flashMat(color, { roughness: shards ? 0.25 : 0.9 });
+  const shell = flashMat(color, { roughness: shards ? 0.25 : 0.9, vertexColors: !shards });
   const heart = new THREE.MeshBasicMaterial({ color: new THREE.Color(core).multiplyScalar(1.35) });
   const aura = new THREE.MeshBasicMaterial({ color: core, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending });
   const body = grp(S, 0, 1.15, 0);
@@ -440,8 +598,9 @@ function plant({ size = 1, color = '#4f8a2e', mouth = '#d8486a' }) {
 function decorate(model, { horns = null, wings = null, spines = null, size = 1 }) {
   const body = model.body ?? model.root.children[0];
   const head = model.head ?? body;
+  const u = model.unit ? 1 : size;                          // quadrupeds are modelled at size 1 already
   if (horns) {
-    const g = grp(head); g.scale.setScalar(size);
+    const g = grp(head); g.scale.setScalar(u);
     const hm = mat(horns, { roughness: 0.4 });
     if (size < 1.5) add(g, merged('tusks', () => [-1, 1].map((s) => taper([[s * 0.06, -0.1, -0.24], [s * 0.12, -0.08, -0.3], [s * 0.17, 0.0, -0.34], [s * 0.15, 0.08, -0.3]], 0.035, 0.008, 7, 10))), hm);
     else {
@@ -450,7 +609,7 @@ function decorate(model, { horns = null, wings = null, spines = null, size = 1 }
     }
   }
   if (spines) {
-    const g = grp(body); g.scale.setScalar(size);
+    const g = grp(body); g.scale.setScalar(u);
     add(g, merged('spines', () => [0, 1, 2, 3, 4, 5].map((k) => placed(new THREE.ConeGeometry(0.06, 0.26 - Math.abs(k - 2) * 0.03, 8), 0, 0.32 - k * 0.012, -0.22 + k * 0.14, 1, 1, 1, 0.45))), mat(spines, { roughness: 0.3, emissive: spines, emissiveIntensity: 0.25 }));
   }
   const flaps = [];
@@ -467,8 +626,8 @@ function decorate(model, { horns = null, wings = null, spines = null, size = 1 }
     const boneGeo = merged('wingBones', () => [taper([[0, 0, 0], [0.4, 0.04, -0.2], [0.75, 0, -0.15], [1.4, 0, -0.05]], 0.035, 0.01, 6, 12),
       taper([[0.75, 0, -0.15], [1.05, 0, 0.45]], 0.022, 0.008, 5, 4), taper([[0.75, 0, -0.15], [0.75, 0, 0.55]], 0.022, 0.008, 5, 4), taper([[0.75, 0, -0.15], [0.42, 0, 0.6]], 0.022, 0.008, 5, 4)]);
     for (const s of [-1, 1]) {
-      const p = grp(body, s * 0.18 * size, 0.28 * size, -0.12 * size);
-      p.scale.set(s * size, size, size);
+      const p = grp(body, s * 0.18 * u, 0.28 * u, -0.12 * u);
+      p.scale.set(s * u, u, u);
       const w = add(p, wingGeo, membrane);
       w.userData.hasOutline = true;                         // a flat sheet: no outline hull
       add(p, boneGeo, bone);
@@ -494,17 +653,17 @@ const BODIES = {
   aranha: () => arthropod({ color: '#2a2420', shell: '#3a4a2a', legs: 8, mandibles: true, size: 0.8 }),
   lobo: () => quadruped({ color: '#6b6258', belly: '#a89c8a' }),
   escorpiao: () => arthropod({ color: '#7a4a22', shell: '#a8642a', legs: 8, pincers: true, stinger: true, size: 0.9 }),
-  lagarto: () => quadruped({ color: '#a8642a', belly: '#e0b070', size: 0.9, tail: true }),
-  salamandra: () => quadruped({ color: '#a8301a', belly: '#ff9a3c', size: 0.9 }),
+  lagarto: () => quadruped({ color: '#a8642a', belly: '#e0b070', size: 0.9, kind: 'reptile' }),
+  salamandra: () => quadruped({ color: '#a8301a', belly: '#ff9a3c', size: 0.9, kind: 'reptile' }),
   besouroObsidiana: () => arthropod({ color: '#151218', shell: '#2a2238', mandibles: true, size: 1.2 }),
   elemental: () => elemental({ color: '#4a4440', core: '#ff7a2a' }),
   loboBranco: () => quadruped({ color: '#e8eef5', belly: '#ffffff', size: 1.2 }),
   golem: () => golem({ color: '#b9d6ea', accent: '#e8f4ff', size: 1.1 }),
-  felino: () => quadruped({ color: '#4f6a2a', belly: '#c9b870', size: 1.2 }),
+  felino: () => quadruped({ color: '#4f6a2a', belly: '#c9b870', size: 1.2, kind: 'cat' }),
   besouroColossal: () => arthropod({ color: '#2a3a1a', shell: '#5a7a2a', mandibles: true, size: 1.9 }),
   serpente: () => arthropod({ color: '#3f7a3a', shell: '#6aa04a', legs: 0, long: 2, size: 0.7 }),
   sanguessuga: () => arthropod({ color: '#3a4a22', shell: '#5a6a2a', legs: 0, long: 1.6, size: 0.8, worm: 'leech' }),
-  sapo: () => quadruped({ color: '#5a6a2a', belly: '#c9c08a', size: 0.9, snout: false, tail: false }),
+  sapo: () => quadruped({ color: '#5a6a2a', belly: '#c9c08a', size: 0.9, kind: 'frog' }),
   cristalino: () => arthropod({ color: '#5a4a7a', shell: '#c59bff', legs: 8, mandibles: true, size: 0.9 }),
 };
 
@@ -512,7 +671,7 @@ const BODIES = {
 const OWN = {
   carnical: () => golem({ color: '#5a4a3a', accent: '#a8c060', glow: '#c8ff6a', size: 1 }),
   guardiaoFloral: () => golem({ color: '#6a8a4a', accent: '#ff9ad0', size: 1 }),
-  lagartoMineral: () => quadruped({ color: '#6a6878', belly: '#c59bff', size: 0.9 }),
+  lagartoMineral: () => quadruped({ color: '#6a6878', belly: '#c59bff', size: 0.9, kind: 'reptile' }),
   serpentePlanadora: () => arthropod({ color: '#2f6a5a', shell: '#ffd23f', legs: 0, long: 2, size: 0.7 }),
 };
 const mob = (region, entry) => {
@@ -529,18 +688,18 @@ for (const r of REGIONS) for (const e of r.mobs) if (e.model) CREATURES[e.id] = 
 const R = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
 Object.assign(CREATURES, {
   // the manual's sub-bosses and bosses of regions 1-3 and 7-10
-  escavadorAmbar: bossOf('raizes', R.raizes.subBoss, 'subBoss', () => decorate(quadruped({ color: '#8a6a3a', belly: '#ffb347', size: 2.2, tail: true }), { spines: '#ffb347', size: 2.2 })),
+  escavadorAmbar: bossOf('raizes', R.raizes.subBoss, 'subBoss', () => decorate(quadruped({ color: '#8a6a3a', belly: '#ffb347', size: 2.2, kind: 'boar' }), { spines: '#ffb347', size: 2.2 })),
   rainhaRaizes: bossOf('raizes', R.raizes.boss, 'boss', () => arthropod({ color: '#3a2a1a', shell: '#ffb347', legs: 6, mandibles: true, size: 3, long: 1.6 }), 4),
   escorpiaoReiSol: bossOf('deserto', R.deserto.subBoss, 'subBoss', () => arthropod({ color: '#7a3a12', shell: '#ffcf4a', legs: 8, pincers: true, stinger: true, size: 2.6 })),
   colossoCasca: bossOf('deserto', R.deserto.boss, 'boss', () => golem({ color: '#8a5a2a', accent: '#e0a060', glow: '#ffcf4a', size: 2.8 }), 4.2),
-  guardiaoMares: bossOf('oceano', R.oceano.subBoss, 'subBoss', () => decorate(quadruped({ color: '#3a6a5a', belly: '#9ad0c0', size: 3, snout: false }), { spines: '#7fe3ff', size: 3 })),
+  guardiaoMares: bossOf('oceano', R.oceano.subBoss, 'subBoss', () => decorate(quadruped({ color: '#3a6a5a', belly: '#9ad0c0', size: 3, kind: 'reptile' }), { spines: '#7fe3ff', size: 3 })),
   leviata: bossOf('oceano', R.oceano.boss, 'boss', () => arthropod({ color: '#1f3a5a', shell: '#2a8a9a', legs: 0, long: 3, size: 2.4, worm: 'eel' }), 4.2),
   pastorFungos: bossOf('pantano', R.pantano.subBoss, 'subBoss', () => golem({ color: '#5a6a3a', accent: '#a8ff5a', glow: '#a8ff5a', size: 2.2 })),
   maeDecomposicao: bossOf('pantano', R.pantano.boss, 'boss', () => elemental({ color: '#4a5a2a', core: '#a8ff5a', size: 3.4 }), 4.2),
   cavaleiroAmetista: bossOf('cristais', R.cristais.subBoss, 'subBoss', () => golem({ color: '#5a4a7a', accent: '#c59bff', glow: '#c59bff', size: 2.4 })),
   arquiteto: bossOf('cristais', R.cristais.boss, 'boss', () => elemental({ color: '#8a7ab0', core: '#e6d6ff', size: 3.6, shards: true }), 4.2),
-  guardiaVentos: bossOf('suspensa', R.suspensa.subBoss, 'subBoss', () => decorate(quadruped({ color: '#e8f0d0', belly: '#ffffff', size: 2.2 }), { wings: '#d0e8c0', spines: '#ffffff', size: 2.2 })),
-  dragaoSeteGalhos: bossOf('suspensa', R.suspensa.boss, 'boss', () => decorate(quadruped({ color: '#4a7a3a', belly: '#9ac07a', size: 3.8, tail: true }), { horns: '#e8e0c0', wings: '#7fe08a', spines: '#e8e0c0', size: 3.8 }), 4.4),
+  guardiaVentos: bossOf('suspensa', R.suspensa.subBoss, 'subBoss', () => decorate(quadruped({ color: '#e8f0d0', belly: '#ffffff', size: 2.2, kind: 'cat' }), { wings: '#d0e8c0', spines: '#ffffff', size: 2.2 })),
+  dragaoSeteGalhos: bossOf('suspensa', R.suspensa.boss, 'boss', () => decorate(quadruped({ color: '#4a7a3a', belly: '#9ac07a', size: 3.8, kind: 'reptile' }), { horns: '#e8e0c0', wings: '#7fe08a', spines: '#e8e0c0', size: 3.8 }), 4.4),
   sacerdotisa: bossOf('copa', R.copa.subBoss, 'subBoss', () => plant({ size: 1.3, color: '#5a9a3a', mouth: '#ff6fa8' }), 4.6),
   devoradorSeiva: bossOf('copa', R.copa.boss, 'boss', () => arthropod({ color: '#3a1a2a', shell: '#ffb347', legs: 8, mandibles: true, size: 4, long: 1.8 }), 4.6),
   // Act II: the manual's sub-bosses and bosses of regions 4-6
@@ -556,7 +715,7 @@ Object.assign(CREATURES, {
 Object.assign(CREATURES, {
   besouroMusgo: { name: 'Besouro-de-Musgo', region: 'fora', hp: 24, damage: 3, speed: 3.2, armor: 1, xp: 8, range: 1.5, build: () => arthropod({ color: '#2a3a22', shell: '#5a7a3a', mandibles: true, size: 0.7 }) },
   loboJovem: { name: 'Lobo Jovem', region: 'fora', hp: 34, damage: 4, speed: 4.6, armor: 1, xp: 12, range: 1.6, build: () => quadruped({ color: '#7a6a58', belly: '#b8a88a', size: 0.8 }) },
-  javaliCasca: { name: 'Javali de Casca', region: 'fora', hp: 52, damage: 6, speed: 4.2, armor: 0.9, xp: 18, range: 1.8, build: () => decorate(quadruped({ color: '#5a3a22', belly: '#8a6a4a', size: 1, snout: true }), { horns: '#efe6d0', size: 1 }) },
+  javaliCasca: { name: 'Javali de Casca', region: 'fora', hp: 52, damage: 6, speed: 4.2, armor: 0.9, xp: 18, range: 1.8, build: () => decorate(quadruped({ color: '#5a3a22', belly: '#8a6a4a', size: 1, kind: 'boar' }), { horns: '#efe6d0', size: 1 }) },
 });
 
 // which creatures live on each level, from the manual (flyers and swimmers not in the game yet)

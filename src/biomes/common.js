@@ -120,7 +120,7 @@ export function ceiling(scene, { rand, top, below, mats }) {
     const len = 2 + Math.pow(rand(), 2) * 10, rad = 0.3 + rand() * 1.1;
     roots.push({ p: polar(r, a, under + 0.2), s: V(rad, len, rad), rot: [(rand() - 0.5) * 0.25, 0, (rand() - 0.5) * 0.25] });
   }
-  const rootGeo = new THREE.ConeGeometry(1, 1, 7).rotateX(Math.PI).translate(0, -0.5, 0);
+  const rootGeo = new THREE.ConeGeometry(1, 1, 10, 3).rotateX(Math.PI).translate(0, -0.5, 0);
   group.add(instances(rootGeo, mats.barkStatic, roots));
 
   const moss = [];
@@ -148,17 +148,29 @@ export function ceiling(scene, { rand, top, below, mats }) {
 export const lerpColor = (c, a, b, t) => c.set(a).lerp(new THREE.Color(b), Math.min(1, Math.max(0, t)));
 export const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.9, ...o });
 
+// a fern: seven arching fronds, each a strip with a folded midrib and a toothed (pinnate)
+// edge that narrows to the tip, instead of flat triangles
 export function fernGeometry() {
-  const pos = [];
+  const pos = [], idx = [];
+  const L = 12;                                            // segments along a frond
   for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-    const tip = [c * 1.1, 0.55, s * 1.1], mid = [c * 0.55, 0.55, s * 0.55];
-    const w = 0.18, nx = -s * w, nz = c * w;
-    pos.push(0, 0.05, 0, mid[0] + nx, mid[1], mid[2] + nz, ...tip);
-    pos.push(0, 0.05, 0, ...tip, mid[0] - nx, mid[1], mid[2] - nz);
+    const a = (k / 7) * Math.PI * 2 + (k % 2) * 0.2, c = Math.cos(a), s = Math.sin(a);
+    const len = 1.05 + (k % 3) * 0.08, rise = 0.55 + (k % 2) * 0.12;
+    const base = pos.length / 3;
+    for (let i = 0; i <= L; i++) {
+      const t = i / L;
+      const r = t * len, y = 0.05 + Math.sin(t * Math.PI * 0.85) * rise - t * t * 0.25;   // arches up, droops at the tip
+      const teeth = 0.6 + 0.4 * Math.abs(Math.sin(t * Math.PI * 9));
+      const w = 0.2 * Math.sin(Math.PI * Math.min(0.08 + t, 1)) * (1 - t * 0.35) * teeth;
+      const nx = -s * w, nz = c * w;
+      // left edge, midrib (a little raised: the frond is folded), right edge
+      pos.push(c * r + nx, y - w * 0.25, s * r + nz, c * r, y + 0.02, s * r, c * r - nx, y - w * 0.25, s * r - nz);
+      if (i < L) { const q = base + i * 3; idx.push(q, q + 3, q + 1, q + 1, q + 3, q + 4, q + 1, q + 4, q + 2, q + 2, q + 4, q + 5); }
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
   g.computeVertexNormals();
   return g;
 }

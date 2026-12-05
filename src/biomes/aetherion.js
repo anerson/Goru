@@ -119,7 +119,7 @@ export function crystals({ scene, mats, rand, b }) {
   // a hexagonal crystal with a pointed tip, faceted like a cut gem
   const gem = mergeGeometries([facet(new THREE.CylinderGeometry(0.8, 0.9, 0.72, 6).translate(0, 0.36, 0)), facet(new THREE.ConeGeometry(0.8, 0.32, 6).translate(0, 0.88, 0))].map((g) => { g.deleteAttribute('uv'); return g; }));
   scene.add(instances(gem, glowMat(), shards, { shadow: false }));
-  scene.add(instances(boulder(14), std({ roughness: 0.9 }), bases));
+  scene.add(instances(boulder(14, 0.2), std({ roughness: 0.9, vertexColors: true }), bases));
   const pillars = scatter(rand, 30, 16, 62, (x, z) => free(x, z, 4)).map(([x, z]) => { const w = 1 + rand(); obs.add(x, z, w * 0.9); return { p: V(x, terrain.h(x, z) - 0.5, z), s: V(w, 4 + rand() * 10, w), rot: [0, rand() * 6, 0] }; });
   scene.add(instances(gem, std({ color: '#d9d3ea', roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.75, emissive: '#6a5a9a', emissiveIntensity: 0.25 }), pillars));
   scene.add(instances(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), glowMat(),

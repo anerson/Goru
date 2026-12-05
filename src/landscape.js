@@ -2,7 +2,7 @@
 // every trail and filling the plain, and a ring of mountains closing the valley, open only
 // where the approach trail comes in. Trees (8-14 m) and the people (1.8 m) set the scale.
 import * as THREE from 'three';
-import { lumpy } from './organic.js';
+import { lumpy, addTone } from './organic.js';
 import { trunkGeometry } from './biomes/common.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm, mulberry32 } from './noise.js';
@@ -32,7 +32,7 @@ export const landscapeObstacles = [];
 
 // a mountain of unit radius and height: a noisy cone, green at the foot, grey rock, snow on top
 function mountainGeometry(seed) {
-  const g = new THREE.ConeGeometry(1, 1, 40, 14).translate(0, 0.5, 0);
+  const g = new THREE.ConeGeometry(1, 1, 56, 18).translate(0, 0.5, 0);
   const p = g.attributes.position, cols = [], c = new THREE.Color();
   const grass = new THREE.Color('#3f7d2c'), rock = new THREE.Color('#56606c'), dark = new THREE.Color('#444c58'), snow = new THREE.Color('#ffffff');
   for (let i = 0; i < p.count; i++) {
@@ -49,6 +49,19 @@ function mountainGeometry(seed) {
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   g.computeVertexNormals();
+  return g;
+}
+
+// light on top, darker underneath and inside, with a soft mottling (vertex colours)
+function foliageShade(g) {
+  addTone(g, 0.12, 1.3, 3);
+  const c = g.attributes.color, n = g.attributes.normal, p = g.attributes.position;
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox;
+  for (let i = 0; i < c.count; i++) {
+    const h = (p.getY(i) - min.y) / (max.y - min.y), k = 0.72 + 0.28 * h + 0.1 * n.getY(i);
+    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
+  }
   return g;
 }
 
@@ -186,14 +199,28 @@ export function buildLandscape(scene, mats) {
     plant(Math.cos(an) * r, Math.sin(an) * r, 9);
   }
 
-  const leafMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 });
+  // crowns carry baked shading (lighter on top, darker underneath and in the folds) so each tree
+  // reads as a mass of foliage rather than one flat-coloured blob
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, vertexColors: true });
   const oakCrown = mergeGeometries([
     lumpy({ detail: 1, amp: 0.2, seed: 2, flatten: 0.85 }),
     lumpy({ detail: 1, amp: 0.25, seed: 6 }).scale(0.62, 0.55, 0.62).translate(0.55, -0.25, 0.1),
     lumpy({ detail: 1, amp: 0.25, seed: 8 }).scale(0.6, 0.55, 0.6).translate(-0.45, -0.2, -0.35),
     lumpy({ detail: 1, amp: 0.25, seed: 4 }).scale(0.55, 0.5, 0.55).translate(0.1, 0.55, 0.2),
   ]);
-  const pineCrown = mergeGeometries([0, 1, 2, 3].map((k) => new THREE.ConeGeometry(1 - k * 0.2, 0.5, 9).translate(0, 0.25 + k * 0.27, 0)));
+  foliageShade(oakCrown);
+  // pine: four drooping tiers of boughs with a ragged, wavy rim (not smooth stacked cones)
+  const pineCrown = foliageShade(mergeGeometries([0, 1, 2, 3].map((k) => {
+    const t = new THREE.ConeGeometry(1 - k * 0.2, 0.5, 16, 2).translate(0, 0.25 + k * 0.27, 0);
+    const p = t.attributes.position, base = k * 0.27;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x);
+      if (y < base + 0.02) p.setY(i, y - 0.06 - Math.abs(Math.sin(a * 8 + k)) * 0.07);   // boughs hang at the rim
+      else if (y < base + 0.3) { const f = 1 + Math.sin(a * 8 + k) * 0.06; p.setX(i, x * f); p.setZ(i, z * f); }
+    }
+    t.computeVertexNormals();
+    return t;
+  })));
   const oaks = spots.filter((s) => !s.pine), pines = spots.filter((s) => s.pine);
   const trunks = new THREE.InstancedMesh(trunkGeometry(3, 4), mats.barkStatic, spots.length);
   const oakTops = new THREE.InstancedMesh(oakCrown, leafMat, oaks.length);
