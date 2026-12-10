@@ -1,4 +1,4 @@
-# Goru — estudo para concursos
+# ESTUDO — app para concursos
 
 App web de um arquivo só (`index.html`), sem instalação. Abra no navegador.
 
