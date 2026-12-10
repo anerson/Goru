@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goru — estudo para concursos</title>
+<meta name="claude:search" content="App de estudo para concursos públicos: cronômetro de sessões por matéria, edital verticalizado com progresso por tópico, revisões espaçadas de 1, 7 e 30 dias, flashcards com repetição espaçada e questões de múltipla escolha geradas por IA. Visual inspirado num cartão-resposta de prova, com bolhas preenchidas e linhas vermelhas. Parecido com um planner de estudos ou caderno de concurseiro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: disciplinado, direto, de prova — sem enfeite.
+   IDEA: o cartão-resposta da banca: linhas de grade vermelhas, bolhas que você preenche.
+   PICTURE: o cronômetro em destaque e a semana como fileira de bolhas preenchidas.
+   COLOUR and TYPE: papel branco, vermelho de grade #d9381e, tinta preta, caneta azul #1d4ed8; Archivo largo + Public Sans.
+   LAYOUT: abas no topo, uma coluna de trabalho larga, grade de painéis que empilha abaixo de 600px. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#111,#f1f1f1);--mute:light-dark(#5d5d5d,#a9a9a9);
+--red:light-dark(#d9381e,#ff6a4d);--redl:light-dark(#fbe3dd,#3a1a14);--blue:light-dark(#1d4ed8,#7aa2ff);--line:light-dark(#f0b9ad,#5a2a20);
+--card:light-dark(#fff,#1b1b1b);--ok:light-dark(#127a3e,#5fd68f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(26px,4vw,40px);font-weight:900}h2{font-size:22px;font-weight:800;margin-bottom:12px}h3{font-size:17px;font-weight:800}
+header{border-bottom:3px solid var(--red);padding:18px max(4vw,16px) 0;position:sticky;top:0;background:var(--bg);z-index:5}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.top small{color:var(--mute)}
+nav{display:flex;gap:2px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
+nav a{flex:none;padding:10px 14px;color:var(--ink);text-decoration:none;font-weight:700;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;min-height:44px}
+nav a[aria-current]{background:var(--red);color:#fff}
+main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 64px}
+section[hidden]{display:none}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:18px;background-image:repeating-linear-gradient(transparent 0 31px,color-mix(in srgb,var(--line) 35%,transparent) 31px 32px)}
+.big{font-size:clamp(40px,7vw,64px);font-weight:900;font-variant-numeric:tabular-nums}
+.lbl{color:var(--mute);font-size:14px}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:8px 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--card);font-weight:700;cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}button.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}button.x{border:0;background:none;color:var(--mute);padding:4px 8px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+select,input,textarea{min-height:44px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);width:100%}
+textarea{min-height:120px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 160px}.row>button{flex:0 0 auto}
+.bub{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;border:2px solid var(--red);font:700 12px Archivo,sans-serif;color:var(--red)}
+.bub.f{background:var(--ink);border-color:var(--ink);color:var(--bg)}.bub.h{background:color-mix(in srgb,var(--ink) 45%,transparent);border-color:var(--ink);color:var(--bg)}
+.week{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.week div{text-align:center;font-size:12px;color:var(--mute)}
+.bar{height:10px;background:var(--redl);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
+.bar.b i{background:var(--blue)}
+ul.list{list-style:none;margin:0;padding:0}ul.list li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+ul.list li>span{flex:1}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;background:var(--redl);color:var(--red);font-weight:700;white-space:nowrap}
+.tag.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.timer{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:center}
+.clock{font:900 clamp(64px,14vw,148px)/1 Archivo,sans-serif;font-stretch:118%;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.fc{min-height:220px;display:grid;place-items:center;text-align:center;font-size:20px;padding:24px;cursor:pointer}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;margin:6px 0;border-color:var(--line);font-weight:400}
+.opt .bub{flex:none}.opt.ok{border-color:var(--ok)}.opt.ok .bub{background:var(--ok);border-color:var(--ok);color:#fff}.opt.bad .bub{background:var(--red);color:#fff}
+.empty{color:var(--mute);padding:20px 0}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.toast{position:fixed;bottom:16px;left:50%;translate:-50% 0;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+@media(max-width:600px){.timer{grid-template-columns:1fr}.box{padding:14px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+ <div class="top"><h1>Goru · concursos</h1><small id="sync">Salvo neste navegador</small></div>
+ <nav id="nav">
+  <a href="#painel">Painel</a><a href="#estudar">Estudar</a><a href="#edital">Edital</a><a href="#revisoes">Revisões</a><a href="#flashcards">Flashcards</a><a href="#questoes">Questões IA</a><a href="#backup">Backup</a>
+ </nav>
+</header>
+<main>
+<section id="v-painel">
+ <div class="grid">
+  <div class="box"><div class="lbl">Horas hoje</div><div class="big num" id="pHoje">0h</div><div class="lbl" id="pMeta"></div><div class="bar b" style="margin-top:8px"><i id="pMetaBar"></i></div></div>
+  <div class="box"><div class="lbl">Sequência</div><div class="big num" id="pSeq">0</div><div class="lbl">dias seguidos estudando</div></div>
+  <div class="box"><div class="lbl">Revisões para hoje</div><div class="big num" id="pRev">0</div><a href="#revisoes">Abrir revisões</a></div>
+  <div class="box"><div class="lbl">Acerto em questões</div><div class="big num" id="pAc">—</div><div class="lbl" id="pAcN"></div></div>
+ </div>
+ <div class="box" style="margin-top:16px"><h2>Últimos 14 dias</h2><div class="lbl">Cada bolha preenchida é um dia que bateu a meta diária; meio cheia, estudou mas não bateu.</div><div class="week" id="pWeek"></div></div>
+ <div class="grid" style="margin-top:16px">
+  <div class="box"><h2>Edital por matéria</h2><div id="pMat"></div></div>
+  <div class="box"><h2>Horas na semana por matéria</h2><div id="pHrs"></div></div>
+ </div>
+</section>
+
+<section id="v-estudar" hidden>
+ <div class="box timer">
+  <div><div class="lbl" id="tMode">Cronômetro livre</div><div class="clock" id="clock">00:00</div>
+   <div class="row" style="margin-top:14px"><button class="pri" id="tStart">Iniciar</button><button id="tReset">Zerar</button><button id="tPomo">Modo pomodoro 25/5</button></div></div>
+  <div><label for="tMat">Matéria</label><select id="tMat"></select><label for="tTop">Tópico</label><select id="tTop"></select>
+   <div class="row"><div><label for="tQ">Questões feitas</label><input id="tQ" type="number" min="0" inputmode="numeric" value="0"></div><div><label for="tA">Acertos</label><input id="tA" type="number" min="0" inputmode="numeric" value="0"></div></div>
+   <label><input type="checkbox" id="tDone" style="width:auto;min-height:0"> Concluí este tópico (agenda revisões de 1, 7 e 30 dias)</label>
+   <button class="blue" id="tSave" style="width:100%;margin-top:10px">Registrar sessão</button></div>
+ </div>
+ <div class="box" style="margin-top:16px"><h2>Sessões registradas</h2><ul class="list" id="sList"></ul></div>
+</section>
+
+<section id="v-edital" hidden>
+ <div class="box"><h2>Edital verticalizado</h2>
+  <div class="row"><input id="eMat" placeholder="Nova matéria (ex.: Direito Penal)"><button class="pri" id="eAdd">Adicionar matéria</button></div>
+  <div class="row" style="margin-top:8px"><div><label for="eMeta">Meta diária (horas)</label><input id="eMeta" type="number" min="0.5" step="0.5"></div><div><label for="eProva">Data da prova</label><input id="eProva" type="date"></div></div>
+  <p class="lbl" id="eCount"></p>
+ </div>
+ <div id="eList" style="margin-top:16px;display:grid;gap:16px"></div>
+</section>
+
+<section id="v-revisoes" hidden>
+ <div class="box"><h2>Revisões espaçadas</h2><p class="lbl">Ao concluir um tópico o app agenda revisões em 1, 7 e 30 dias. Atrasadas aparecem primeiro.</p><ul class="list" id="rList"></ul></div>
+</section>
+
+<section id="v-flashcards" hidden>
+ <div class="grid">
+  <div class="box"><h2>Estudar cartões</h2><div class="lbl" id="fInfo"></div><select id="fFil" style="margin:10px 0"></select>
+   <div class="box fc" id="fCard" tabindex="0" role="button" aria-label="Virar cartão"></div>
+   <div class="row" id="fBtns" style="margin-top:10px" hidden><button class="sm" data-q="0">Errei</button><button class="sm" data-q="1">Difícil</button><button class="sm" data-q="2">Bom</button><button class="sm" data-q="3">Fácil</button></div></div>
+  <div class="box"><h2>Novo cartão</h2><label for="fMat">Matéria</label><select id="fMat"></select><label for="fF">Frente</label><textarea id="fF" placeholder="Pergunta, artigo de lei, conceito…"></textarea><label for="fV">Verso</label><textarea id="fV" placeholder="Resposta"></textarea><button class="pri" id="fAdd" style="margin-top:10px">Salvar cartão</button>
+   <details style="margin-top:12px"><summary>Todos os cartões (<span id="fN">0</span>)</summary><ul class="list" id="fList"></ul></details></div>
+ </div>
+</section>
+
+<section id="v-questoes" hidden>
+ <div class="box"><h2>Questões geradas por IA</h2>
+  <p class="lbl" id="qAvail">Gera questões inéditas no estilo da banca sobre o tópico escolhido. Confira sempre com a lei seca: a IA pode errar.</p>
+  <div class="row"><div><label for="qMat">Matéria</label><select id="qMat"></select></div><div><label for="qTop">Tópico</label><select id="qTop"></select></div><div><label for="qBanca">Banca</label><select id="qBanca"><option>FGV</option><option>Cebraspe (certo/errado)</option><option>FCC</option><option>Vunesp</option><option>Instituto AOCP</option></select></div></div>
+  <button class="pri" id="qGen" style="margin-top:12px">Gerar 5 questões</button>
+ </div>
+ <div id="qOut" style="margin-top:16px;display:grid;gap:16px"></div>
+</section>
+
+<section id="v-backup" hidden>
+ <div class="box"><h2>Backup dos seus dados</h2><p class="lbl">Copie o texto abaixo e guarde. Para restaurar, cole e clique em Importar — isso substitui tudo.</p>
+  <textarea id="bTxt" style="min-height:220px;font-family:monospace;font-size:13px"></textarea>
+  <div class="row" style="margin-top:10px"><button id="bCopy">Copiar backup</button><button class="pri" id="bImp">Importar</button><button id="bReset">Apagar tudo e recomeçar</button></div></div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='goru-v1', uid=()=>Math.random().toString(36).slice(2,10);
+const day=(d=new Date())=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);return day(new Date(y,m-1,d+n))};
+const fmtD=s=>{const [y,m,d]=s.split('-');return d+'/'+m};
+const hm=min=>{const h=Math.floor(min/60),m=Math.round(min%60);return h?h+'h'+(m?String(m).padStart(2,'0'):''):m+'min'};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)};
+
+const SEED={meta:3,prova:'',mats:[
+ ['Língua Portuguesa',['Interpretação de texto','Concordância verbal e nominal','Regência e crase','Pontuação','Coesão e coerência']],
+ ['Direito Constitucional',['Direitos e garantias fundamentais','Organização do Estado','Segurança pública (art. 144)','Administração pública (art. 37)']],
+ ['Direito Penal',['Teoria do crime','Crimes contra a pessoa','Crimes contra o patrimônio','Crimes contra a administração pública']],
+ ['Direito Processual Penal',['Inquérito policial','Ação penal','Prisões e medidas cautelares','Provas']],
+ ['Direito Administrativo',['Princípios','Atos administrativos','Poderes administrativos','Improbidade administrativa']],
+ ['Legislação Especial',['Lei de Drogas (11.343/06)','Maria da Penha (11.340/06)','Abuso de autoridade (13.869/19)','Estatuto do Desarmamento']],
+ ['Raciocínio Lógico',['Proposições e conectivos','Equivalências e negações','Porcentagem e proporção']],
+ ['Informática',['Segurança da informação','Redes e internet','Planilhas e editores']]
+].map(([n,t])=>({id:uid(),nome:n,topicos:t.map(x=>({id:uid(),nome:x,feito:false}))})),sessoes:[],revisoes:[],cards:[]};
+
+let S, seeded=false;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.mats){S=structuredClone(SEED);seeded=true}
+let db=null, docRef=null, writing=false, pending=false, remoteReady=false;
+function save(){seeded=false;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}push();render()}
+async function push(){if(!docRef||!remoteReady)return;if(writing){pending=true;return}writing=true;
+ try{await docRef.set({json:JSON.stringify(S),at:Date.now()});$('#sync').textContent='Sincronizado na sua conta'}catch(e){$('#sync').textContent='Falha ao sincronizar — salvo neste navegador'}
+ writing=false;if(pending){pending=false;push()}}
+
+const matById=id=>S.mats.find(m=>m.id===id);
+function matOpts(sel,all){sel.innerHTML=(all?'<option value="">Todas as matérias</option>':'')+S.mats.map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join('')}
+function topOpts(sel,mid){const m=matById(mid);sel.innerHTML='<option value="">Geral / revisão</option>'+(m?m.topicos.map(t=>`<option value="${t.id}">${esc(t.nome)}${t.feito?' ✓':''}</option>`).join(''):'')}
+
+/* ---------- routing ---------- */
+const VIEWS=['painel','estudar','edital','revisoes','flashcards','questoes','backup'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'painel';
+ VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+v));
+ if(v==='backup')$('#bTxt').value=JSON.stringify(S,null,1)}
+addEventListener('hashchange',route);
+
+/* ---------- render ---------- */
+function minutesOn(d){return S.sessoes.filter(s=>s.dia===d).reduce((a,s)=>a+s.min,0)}
+function render(){
+ const hoje=day(), metaMin=(S.meta||3)*60, mh=minutesOn(hoje);
+ $('#pHoje').textContent=hm(mh);$('#pMeta').textContent='Meta: '+hm(metaMin)+(S.prova?' · prova em '+Math.max(0,Math.round((new Date(S.prova+'T12:00')-new Date())/864e5))+' dias':'');
+ $('#pMetaBar').style.width=Math.min(100,mh/metaMin*100)+'%';
+ let seq=0,d=hoje;if(!minutesOn(d))d=addDays(d,-1);while(minutesOn(d)>0){seq++;d=addDays(d,-1)}$('#pSeq').textContent=seq;
+ const due=S.revisoes.filter(r=>!r.feita&&r.data<=hoje);$('#pRev').textContent=due.length;
+ const q=S.sessoes.reduce((a,s)=>a+(+s.q||0),0),ac=S.sessoes.reduce((a,s)=>a+(+s.a||0),0);
+ $('#pAc').textContent=q?Math.round(ac/q*100)+'%':'—';$('#pAcN').textContent=q?ac+' de '+q+' questões':'Registre questões nas sessões';
+ const dn=['D','S','T','Q','Q','S','S'];let w='';for(let i=13;i>=0;i--){const x=addDays(hoje,-i),m=minutesOn(x),[y,mo,dd]=x.split('-').map(Number);
+  w+=`<div><span class="bub ${m>=metaMin?'f':m>0?'h':''}" title="${fmtD(x)}: ${hm(m)}">${dn[new Date(y,mo-1,dd).getDay()]}</span><br>${dd}</div>`}
+ $('#pWeek').innerHTML=w;
+ $('#pMat').innerHTML=S.mats.length?S.mats.map(m=>{const n=m.topicos.length,f=m.topicos.filter(t=>t.feito).length,p=n?Math.round(f/n*100):0;
+  return `<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><span>${esc(m.nome)}</span><span class="lbl" style="flex:none">${f}/${n} · ${p}%</span></div><div class="bar"><i style="width:${p}%"></i></div></div>`}).join(''):'<p class="empty">Cadastre matérias na aba Edital.</p>';
+ const ini=addDays(hoje,-6),by={};S.sessoes.filter(s=>s.dia>=ini).forEach(s=>by[s.mat]=(by[s.mat]||0)+s.min);
+ const mx=Math.max(1,...Object.values(by));
+ $('#pHrs').innerHTML=Object.keys(by).length?Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([id,m])=>`<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><span>${esc(matById(id)?.nome||'Matéria removida')}</span><span class="lbl" style="flex:none">${hm(m)}</span></div><div class="bar b"><i style="width:${m/mx*100}%"></i></div></div>`).join(''):'<p class="empty">Nenhuma sessão nos últimos 7 dias. Vá em Estudar e registre a primeira.</p>';
+ // estudar
+ const tm=$('#tMat').value;matOpts($('#tMat'));if(matById(tm))$('#tMat').value=tm;const tt=$('#tTop').value;topOpts($('#tTop'),$('#tMat').value);$('#tTop').value=tt;
+ $('#sList').innerHTML=S.sessoes.length?S.sessoes.slice(-30).reverse().map(s=>{const m=matById(s.mat),t=m?.topicos.find(x=>x.id===s.top);
+  return `<li><span><b>${esc(m?.nome||'—')}</b>${t?' · '+esc(t.nome):''}<br><small class="lbl">${fmtD(s.dia)} · ${hm(s.min)}${s.q?' · '+s.a+'/'+s.q+' acertos':''}</small></span><button class="x" data-dels="${s.id}" aria-label="Apagar sessão">✕</button></li>`}).join(''):'<li class="empty">Nenhuma sessão ainda.</li>';
+ // edital
+ $('#eMeta').value=S.meta||3;$('#eProva').value=S.prova||'';
+ const nt=S.mats.reduce((a,m)=>a+m.topicos.length,0),nf=S.mats.reduce((a,m)=>a+m.topicos.filter(t=>t.feito).length,0);
+ $('#eCount').textContent=`${S.mats.length} matérias · ${nf} de ${nt} tópicos concluídos`+(seeded?' · Edital de exemplo (carreira policial). Edite à vontade.':'');
+ $('#eList').innerHTML=S.mats.map(m=>`<div class="box"><div class="row" style="justify-content:space-between"><h3 style="flex:1 1 auto">${esc(m.nome)}</h3><button class="x sm" data-delm="${m.id}">Remover matéria</button></div>
+  <ul class="list">${m.topicos.map(t=>`<li><input type="checkbox" style="width:22px;min-height:22px" data-tg="${m.id}|${t.id}" ${t.feito?'checked':''} aria-label="Concluído"><span>${esc(t.nome)}</span><button class="x" data-delt="${m.id}|${t.id}" aria-label="Remover tópico">✕</button></li>`).join('')}</ul>
+  <div class="row" style="margin-top:8px"><input data-newt="${m.id}" placeholder="Novo tópico"><button class="sm" data-addt="${m.id}">Adicionar</button></div></div>`).join('');
+ // revisões
+ const rv=S.revisoes.filter(r=>!r.feita).sort((a,b)=>a.data<b.data?-1:1);
+ $('#rList').innerHTML=rv.length?rv.map(r=>{const m=matById(r.mat),t=m?.topicos.find(x=>x.id===r.top);const st=r.data<hoje?'<span class="tag">Atrasada</span>':r.data===hoje?'<span class="tag">Hoje</span>':'<span class="tag ok">'+fmtD(r.data)+'</span>';
+  return `<li><span><b>${esc(m?.nome||'—')}</b> · ${esc(t?.nome||'Geral')}<br><small class="lbl">Revisão de ${r.n} dia${r.n>1?'s':''}</small></span>${st}<button class="sm" data-rv="${r.id}" ${r.data>hoje?'disabled':''}>Feita</button></li>`}).join(''):'<li class="empty">Nenhuma revisão agendada. Conclua um tópico em Estudar.</li>';
+ // flashcards
+ const ff=$('#fFil').value;matOpts($('#fFil'),true);$('#fFil').value=ff;const fm=$('#fMat').value;matOpts($('#fMat'));if(matById(fm))$('#fMat').value=fm;
+ $('#fN').textContent=S.cards.length;
+ $('#fList').innerHTML=S.cards.map(c=>`<li><span>${esc(c.f)}<br><small class="lbl">${esc(matById(c.mat)?.nome||'')} · próxima ${fmtD(c.due)}</small></span><button class="x" data-delc="${c.id}" aria-label="Apagar cartão">✕</button></li>`).join('');
+ drawCard();
+ const qm=$('#qMat').value;matOpts($('#qMat'));if(matById(qm))$('#qMat').value=qm;const qt=$('#qTop').value;topOpts($('#qTop'),$('#qMat').value);$('#qTop').value=qt;
+}
+
+/* ---------- timer ---------- */
+let run=false,acc=0,t0=0,pomo=false,fase='foco',tick=null;
+const el=()=>acc+(run?Date.now()-t0:0);
+function showClock(){let ms=el();if(pomo){const lim=(fase==='foco'?25:5)*6e4;ms=Math.max(0,lim-ms);if(ms===0&&run){beep();if(fase==='foco'){pomoFoco+=25}fase=fase==='foco'?'pausa':'foco';acc=0;t0=Date.now();toast(fase==='foco'?'Pausa acabou. Foco!':'25 min concluídos. Pausa de 5.')}}
+ const s=Math.floor(ms/1000);$('#clock').textContent=(s>=3600?Math.floor(s/3600)+':':'')+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+ $('#tMode').textContent=pomo?'Pomodoro · '+(fase==='foco'?'foco 25 min':'pausa 5 min')+(pomoFoco?' · '+pomoFoco+' min focados':''):'Cronômetro livre'}
+let pomoFoco=0;
+function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start();o.stop(a.currentTime+.3)}catch(e){}}
+$('#tStart').onclick=()=>{if(run){acc+=Date.now()-t0;run=false;clearInterval(tick)}else{t0=Date.now();run=true;tick=setInterval(showClock,250)}$('#tStart').textContent=run?'Pausar':'Continuar';showClock()};
+$('#tReset').onclick=()=>{run=false;clearInterval(tick);acc=0;pomoFoco=0;fase='foco';$('#tStart').textContent='Iniciar';showClock()};
+$('#tPomo').onclick=()=>{pomo=!pomo;$('#tPomo').textContent=pomo?'Cronômetro livre':'Modo pomodoro 25/5';$('#tReset').onclick()};
+$('#tMat').onchange=()=>topOpts($('#tTop'),$('#tMat').value);
+$('#tSave').onclick=()=>{const min=pomo?pomoFoco+(fase==='foco'?el()/6e4:0):el()/6e4;
+ const q=Math.max(0,+$('#tQ').value||0),a=Math.min(q,Math.max(0,+$('#tA').value||0));
+ if(min<1&&!q){toast('Cronometre pelo menos 1 minuto ou informe questões');return}
+ const mat=$('#tMat').value,top=$('#tTop').value,hoje=day();
+ S.sessoes.push({id:uid(),dia:hoje,mat,top,min:Math.round(min),q,a});
+ if($('#tDone').checked&&top){const t=matById(mat)?.topicos.find(x=>x.id===top);if(t)t.feito=true;
+  [1,7,30].forEach(n=>S.revisoes.push({id:uid(),mat,top,n,data:addDays(hoje,n),feita:false}))}
+ $('#tQ').value=0;$('#tA').value=0;$('#tDone').checked=false;$('#tReset').onclick();save();toast('Sessão registrada')};
+
+/* ---------- delegated clicks ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('button,input[type=checkbox]');if(!b)return;const d=b.dataset;
+ if(d.dels){S.sessoes=S.sessoes.filter(s=>s.id!==d.dels);save()}
+ else if(d.delm){const m=matById(d.delm);if(b.dataset.sure){S.mats=S.mats.filter(x=>x.id!==d.delm);save()}else{b.dataset.sure=1;b.textContent='Confirmar remoção de '+m.nome}}
+ else if(d.delt){const [mi,ti]=d.delt.split('|'),m=matById(mi);m.topicos=m.topicos.filter(t=>t.id!==ti);save()}
+ else if(d.addt){const i=document.querySelector(`[data-newt="${d.addt}"]`),v=i.value.trim();if(v){matById(d.addt).topicos.push({id:uid(),nome:v,feito:false});save()}}
+ else if(d.tg){const [mi,ti]=d.tg.split('|'),t=matById(mi).topicos.find(x=>x.id===ti);t.feito=b.checked;save()}
+ else if(d.rv){const r=S.revisoes.find(x=>x.id===d.rv);r.feita=true;save();toast('Revisão concluída')}
+ else if(d.delc){S.cards=S.cards.filter(c=>c.id!==d.delc);save()}
+ else if(d.q){rate(+d.q)}
+ else if(d.ans!==undefined){answer(b)}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.newt!==undefined)document.querySelector(`[data-addt="${e.target.dataset.newt}"]`).click()});
+$('#eAdd').onclick=()=>{const v=$('#eMat').value.trim();if(!v)return;S.mats.push({id:uid(),nome:v,topicos:[]});$('#eMat').value='';save()};
+$('#eMeta').onchange=()=>{S.meta=Math.max(.5,+$('#eMeta').value||3);save()};
+$('#eProva').onchange=()=>{S.prova=$('#eProva').value;save()};
+
+/* ---------- flashcards (SM-2 simplificado) ---------- */
+let cur=null,virado=false;
+function drawCard(){const f=$('#fFil').value,hoje=day(),fila=S.cards.filter(c=>c.due<=hoje&&(!f||c.mat===f));
+ $('#fInfo').textContent=fila.length+' cartão(ões) para revisar hoje';
+ if(!cur||!fila.includes(cur)){cur=fila[0]||null;virado=false}
+ const box=$('#fCard');
+ if(!cur){box.textContent=S.cards.length?'Tudo revisado por hoje.':'Crie seu primeiro cartão ao lado.';$('#fBtns').hidden=true;return}
+ box.textContent=virado?cur.v:cur.f;box.style.color=virado?'var(--blue)':'';$('#fBtns').hidden=!virado}
+const flip=()=>{if(cur){virado=!virado;drawCard()}};
+$('#fCard').onclick=flip;$('#fCard').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();flip()}};
+$('#fFil').onchange=()=>{cur=null;drawCard()};
+function rate(q){if(!cur)return;const c=cur;
+ if(q===0){c.rep=0;c.int=1}else{c.ef=Math.max(1.3,(c.ef||2.5)+[0,-.15,0,.15][q]);c.rep=(c.rep||0)+1;c.int=c.rep===1?1:c.rep===2?(q===3?6:4):Math.round((c.int||1)*c.ef*(q===1?.8:q===3?1.3:1))}
+ c.due=addDays(day(),q===0?0:c.int);if(q===0)S.cards.push(S.cards.splice(S.cards.indexOf(c),1)[0]);cur=null;virado=false;save()}
+$('#fAdd').onclick=()=>{const f=$('#fF').value.trim(),v=$('#fV').value.trim();if(!f||!v){toast('Preencha frente e verso');return}
+ S.cards.push({id:uid(),mat:$('#fMat').value,f,v,due:day(),ef:2.5,rep:0,int:0});$('#fF').value='';$('#fV').value='';save();toast('Cartão salvo')};
+
+/* ---------- questões IA ---------- */
+let sample=null,qs=[];
+$('#qMat').onchange=()=>topOpts($('#qTop'),$('#qMat').value);
+$('#qGen').onclick=async()=>{if(!sample)return;const m=matById($('#qMat').value),t=m?.topicos.find(x=>x.id===$('#qTop').value),banca=$('#qBanca').value,ce=banca.startsWith('Cebraspe');
+ const btn=$('#qGen');btn.disabled=true;btn.textContent='Gerando…';$('#qOut').innerHTML='<div class="box empty">Preparando questões…</div>';
+ try{const r=await sample.json(`Você é um elaborador de questões de concurso público brasileiro. Crie 5 questões inéditas no estilo da banca ${banca}, nível médio-difícil, sobre "${m?.nome}"${t?' — tópico: "'+t.nome+'"':''}. Use apenas a legislação e o entendimento vigentes; cite o artigo quando houver. ${ce?'Formato certo/errado: alternativas ["Certo","Errado"].':'5 alternativas (A a E), uma única correta, distratores plausíveis com as pegadinhas típicas da banca.'}
+Responda SOMENTE com JSON: {"questoes":[{"enunciado":"...","alternativas":["..."],"correta":0,"comentario":"explicação curta com fundamento"}]}`,{modelTier:'default'});
+  qs=(r?.questoes||[]).filter(x=>x&&Array.isArray(x.alternativas)&&x.alternativas.length>=2).map(x=>({...x,mat:m?.id,top:t?.id||'',resp:null}));
+  if(!qs.length)throw{message:'Resposta vazia'};drawQs()}
+ catch(e){$('#qOut').innerHTML=`<div class="box empty">${e?.code==='not_granted'?'Permissão para usar a IA negada.':e?.code==='rate_limited'?'Limite de uso atingido. Tente em alguns minutos.':'Não foi possível gerar agora. Tente de novo.'}</div>`}
+ btn.disabled=false;btn.textContent='Gerar mais 5 questões'};
+function drawQs(){const L='ABCDE';$('#qOut').innerHTML=qs.map((q,i)=>`<div class="box"><h3>Questão ${i+1}</h3><p>${esc(q.enunciado)}</p>
+ ${q.alternativas.map((a,j)=>{const cls=q.resp===null?'':j===q.correta?'ok':j===q.resp?'bad':'';return `<button class="opt ${cls}" data-ans="${i}|${j}" ${q.resp!==null?'disabled':''}><span class="bub">${q.alternativas.length===2?(j?'E':'C'):L[j]}</span><span>${esc(a)}</span></button>`}).join('')}
+ ${q.resp!==null?`<p><b>${q.resp===q.correta?'Acertou.':'Errou.'}</b> ${esc(q.comentario)}</p>${q.resp!==q.correta?`<button class="sm" data-tofc="${i}">Virar flashcard</button>`:''}`:''}</div>`).join('')+
+ (qs.every(q=>q.resp!==null)?`<div class="box"><b>Resultado: ${qs.filter(q=>q.resp===q.correta).length}/${qs.length}</b> — registrado no painel.</div>`:'')}
+function answer(b){const [i,j]=b.dataset.ans.split('|').map(Number),q=qs[i];if(q.resp!==null)return;q.resp=j;
+ if(qs.every(x=>x.resp!==null)){S.sessoes.push({id:uid(),dia:day(),mat:q.mat,top:q.top,min:0,q:qs.length,a:qs.filter(x=>x.resp===x.correta).length});save()}drawQs()}
+$('#qOut').addEventListener('click',e=>{const b=e.target.closest('[data-tofc]');if(!b)return;const q=qs[+b.dataset.tofc];
+ S.cards.push({id:uid(),mat:q.mat,f:q.enunciado,v:q.alternativas[q.correta]+' — '+q.comentario,due:day(),ef:2.5,rep:0,int:0});b.disabled=true;b.textContent='Virou flashcard';save()});
+
+/* ---------- backup ---------- */
+$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#bTxt').value);toast('Backup copiado')}catch(e){$('#bTxt').select();toast('Selecionado: use Ctrl+C')}};
+$('#bImp').onclick=()=>{try{const x=JSON.parse($('#bTxt').value);if(!Array.isArray(x.mats))throw 0;S=x;S.sessoes??=[];S.revisoes??=[];S.cards??=[];save();toast('Dados importados')}catch(e){toast('Texto inválido')}};
+$('#bReset').onclick=e=>{const b=e.target;if(b.dataset.sure){S=structuredClone(SEED);S.mats=[];save();b.textContent='Apagar tudo e recomeçar';delete b.dataset.sure;route();toast('Tudo apagado')}else{b.dataset.sure=1;b.textContent='Clique de novo para confirmar'}};
+
+/* ---------- boot ---------- */
+route();render();showClock();
+if(window.claude?.use){
+ claude.use('sample').then(s=>{sample=s;if(!s){$('#qGen').disabled=true;$('#qAvail').textContent='A geração de questões por IA só funciona quando o app está aberto dentro do Claude.'}}).catch(()=>{});
+ Promise.all([claude.use('db'),claude.use('user')]).then(async([d,u])=>{if(!d||!u)return;db=d;const id=await u.id();docRef=db.collection('data/users/'+id).doc('estado');
+  $('#sync').textContent='Conectando à sua conta…';const to=setTimeout(()=>$('#sync').textContent='Salvo neste navegador',10000);
+  try{const snap=await docRef.get();clearTimeout(to);
+   if(snap.exists){const x=JSON.parse(snap.data().json);if(x&&Array.isArray(x.mats)){S=x;seeded=false;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}remoteReady=true}
+   else if(!snap.metadata?.fromCache){remoteReady=true;if(!seeded)push()}
+   $('#sync').textContent=remoteReady?'Sincronizado na sua conta':'Salvo neste navegador'}catch(e){clearTimeout(to);$('#sync').textContent='Salvo neste navegador'}}).catch(()=>{});
+}else{$('#qGen').disabled=true;$('#qAvail').textContent='A geração de questões por IA só funciona quando o app está aberto dentro do Claude. O resto funciona offline neste navegador.'}
+}
+</script>
+</body>
+</html>
