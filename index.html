@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ESTUDO — concursos</title>
-<meta name="claude:search" content="App de estudo para concursos públicos: cronômetro de sessões por matéria, edital verticalizado com progresso por tópico, revisões espaçadas de 1, 7 e 30 dias, flashcards com repetição espaçada e questões de múltipla escolha geradas por IA. Visual inspirado num cartão-resposta de prova, com bolhas preenchidas e linhas vermelhas. Parecido com um planner de estudos ou caderno de concurseiro.">
+<meta name="claude:search" content="App de estudo para concursos públicos: cronômetro de sessões por matéria, edital verticalizado com peso por matéria, ciclo de estudos que sugere a próxima matéria, caderno de erros com motivo do erro, revisões espaçadas de 1, 7 e 30 dias, flashcards com repetição espaçada e questões e simulados mistos de múltipla escolha gerados por IA. Visual inspirado num cartão-resposta de prova, com bolhas preenchidas e linhas vermelhas. Parecido com um planner de estudos ou caderno de concurseiro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -58,6 +58,8 @@ ul.list li>span{flex:1}
 .opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;margin:6px 0;border-color:var(--line);font-weight:400}
 .opt .bub{flex:none}.opt.ok{border-color:var(--ok)}.opt.ok .bub{background:var(--ok);border-color:var(--ok);color:#fff}.opt.bad .bub{background:var(--red);color:#fff}
 .empty{color:var(--mute);padding:20px 0}
+.bad{color:var(--red);font-weight:700}.chip{flex:0 0 auto;padding:4px 10px;border-radius:99px;border:1.5px solid var(--line);font-size:14px}
+.xi{display:block!important;padding:14px 0}.xi p{margin:6px 0}
 details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .toast{position:fixed;bottom:16px;left:50%;translate:-50% 0;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.on{opacity:1}
@@ -69,7 +71,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <header>
  <div class="top"><h1>ESTUDO · concursos</h1><small id="sync">Salvo neste navegador</small></div>
  <nav id="nav">
-  <a href="#painel">Painel</a><a href="#estudar">Estudar</a><a href="#edital">Edital</a><a href="#revisoes">Revisões</a><a href="#flashcards">Flashcards</a><a href="#questoes">Questões IA</a><a href="#backup">Backup</a>
+  <a href="#painel">Painel</a><a href="#estudar">Estudar</a><a href="#edital">Edital</a><a href="#revisoes">Revisões</a><a href="#erros">Erros</a><a href="#flashcards">Flashcards</a><a href="#questoes">Questões IA</a><a href="#backup">Backup</a>
  </nav>
 </header>
 <main>
@@ -85,13 +87,17 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
   <div class="box"><h2>Edital por matéria</h2><div id="pMat"></div></div>
   <div class="box"><h2>Horas na semana por matéria</h2><div id="pHrs"></div></div>
  </div>
+ <div class="grid" style="margin-top:16px">
+  <div class="box"><h2>Próxima no ciclo</h2><div class="lbl">Escolhida pelo peso no edital, pelo tempo dado nos últimos 7 dias e pela sua taxa de acerto.</div><div id="pCiclo"></div></div>
+  <div class="box"><h2>Acerto por matéria</h2><div class="lbl">Abaixo de 70% está em vermelho: é ali que a prova te reprova.</div><div id="pAcM"></div></div>
+ </div>
 </section>
 
 <section id="v-estudar" hidden>
  <div class="box timer">
   <div><div class="lbl" id="tMode">Cronômetro livre</div><div class="clock" id="clock">00:00</div>
    <div class="row" style="margin-top:14px"><button class="pri" id="tStart">Iniciar</button><button id="tReset">Zerar</button><button id="tPomo">Modo pomodoro 25/5</button></div></div>
-  <div><label for="tMat">Matéria</label><select id="tMat"></select><label for="tTop">Tópico</label><select id="tTop"></select>
+  <div><div class="row" style="margin-bottom:4px"><span class="lbl" id="tSug"></span><button class="sm" id="tUseSug">Usar sugestão</button></div><label for="tMat">Matéria</label><select id="tMat"></select><label for="tTop">Tópico</label><select id="tTop"></select>
    <div class="row"><div><label for="tQ">Questões feitas</label><input id="tQ" type="number" min="0" inputmode="numeric" value="0"></div><div><label for="tA">Acertos</label><input id="tA" type="number" min="0" inputmode="numeric" value="0"></div></div>
    <label><input type="checkbox" id="tDone" style="width:auto;min-height:0"> Concluí este tópico (agenda revisões de 1, 7 e 30 dias)</label>
    <button class="blue" id="tSave" style="width:100%;margin-top:10px">Registrar sessão</button></div>
@@ -112,6 +118,20 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
  <div class="box"><h2>Revisões espaçadas</h2><p class="lbl">Ao concluir um tópico o app agenda revisões em 1, 7 e 30 dias. Atrasadas aparecem primeiro.</p><ul class="list" id="rList"></ul></div>
 </section>
 
+<section id="v-erros" hidden>
+ <div class="grid">
+  <div class="box"><h2>Caderno de erros</h2><div class="lbl" id="xInfo"></div>
+   <div class="row" style="margin-top:8px"><select id="xFil" aria-label="Filtrar por matéria"></select><select id="xVer" aria-label="Situação"><option value="pend">A rever</option><option value="all">Todos</option><option value="ok">Já revistos</option></select></div>
+   <div id="xMot" class="row" style="margin-top:10px"></div></div>
+  <div class="box"><h2>Registrar erro</h2><label for="xMat">Matéria</label><select id="xMat"></select>
+   <label for="xQ">O que caiu (enunciado resumido)</label><textarea id="xQ" style="min-height:80px"></textarea>
+   <label for="xR">Resposta certa e por quê</label><textarea id="xR" style="min-height:80px"></textarea>
+   <label for="xM">Motivo do erro</label><select id="xM"></select>
+   <button class="pri" id="xAdd" style="margin-top:10px">Salvar no caderno</button></div>
+ </div>
+ <ul class="list" id="xList" style="margin-top:16px"></ul>
+</section>
+
 <section id="v-flashcards" hidden>
  <div class="grid">
   <div class="box"><h2>Estudar cartões</h2><div class="lbl" id="fInfo"></div><select id="fFil" style="margin:10px 0"></select>
@@ -126,7 +146,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
  <div class="box"><h2>Questões geradas por IA</h2>
   <p class="lbl" id="qAvail">Gera questões inéditas no estilo da banca sobre o tópico escolhido. Confira sempre com a lei seca: a IA pode errar.</p>
   <div class="row"><div><label for="qMat">Matéria</label><select id="qMat"></select></div><div><label for="qTop">Tópico</label><select id="qTop"></select></div><div><label for="qBanca">Banca</label><select id="qBanca"><option>FGV</option><option>Cebraspe (certo/errado)</option><option>FCC</option><option>Vunesp</option><option>Instituto AOCP</option></select></div></div>
-  <button class="pri" id="qGen" style="margin-top:12px">Gerar 5 questões</button>
+  <div class="row" style="margin-top:12px"><div><label for="qN">Quantidade</label><select id="qN"><option>5</option><option>10</option></select></div><button class="pri" id="qGen" style="align-self:end">Gerar questões</button></div>
  </div>
  <div id="qOut" style="margin-top:16px;display:grid;gap:16px"></div>
 </section>
@@ -162,6 +182,9 @@ const SEED={meta:3,prova:'',mats:[
 let S, seeded=false;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.mats){S=structuredClone(SEED);seeded=true}
+const MOTIVOS=['Não sabia o conteúdo','Pegadinha da banca','Falta de atenção','Confundi conceitos','Esqueci a lei seca','Chutei'];
+function norm(x){x.sessoes??=[];x.revisoes??=[];x.cards??=[];x.erros??=[];x.mats.forEach(m=>{m.peso??=1;m.topicos??=[]});return x}
+norm(S);
 let db=null, docRef=null, writing=false, pending=false, remoteReady=false;
 function save(){seeded=false;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}push();render()}
 async function push(){if(!docRef||!remoteReady)return;if(writing){pending=true;return}writing=true;
@@ -173,7 +196,7 @@ function matOpts(sel,all){sel.innerHTML=(all?'<option value="">Todas as matéria
 function topOpts(sel,mid){const m=matById(mid);sel.innerHTML='<option value="">Geral / revisão</option>'+(m?m.topicos.map(t=>`<option value="${t.id}">${esc(t.nome)}${t.feito?' ✓':''}</option>`).join(''):'')}
 
 /* ---------- routing ---------- */
-const VIEWS=['painel','estudar','edital','revisoes','flashcards','questoes','backup'];
+const VIEWS=['painel','estudar','edital','revisoes','erros','flashcards','questoes','backup'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'painel';
  VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+v));
  if(v==='backup')$('#bTxt').value=JSON.stringify(S,null,1)}
@@ -185,7 +208,7 @@ function render(){
  const hoje=day(), metaMin=(S.meta||3)*60, mh=minutesOn(hoje);
  $('#pHoje').textContent=hm(mh);$('#pMeta').textContent='Meta: '+hm(metaMin)+(S.prova?' · prova em '+Math.max(0,Math.round((new Date(S.prova+'T12:00')-new Date())/864e5))+' dias':'');
  $('#pMetaBar').style.width=Math.min(100,mh/metaMin*100)+'%';
- let seq=0,d=hoje;if(!minutesOn(d))d=addDays(d,-1);while(minutesOn(d)>0){seq++;d=addDays(d,-1)}$('#pSeq').textContent=seq;
+ const act=x=>S.sessoes.some(s=>s.dia===x&&(s.min>0||s.q>0));let seq=0,d=hoje;if(!act(d))d=addDays(d,-1);while(act(d)){seq++;d=addDays(d,-1)}$('#pSeq').textContent=seq;
  const due=S.revisoes.filter(r=>!r.feita&&r.data<=hoje);$('#pRev').textContent=due.length;
  const q=S.sessoes.reduce((a,s)=>a+(+s.q||0),0),ac=S.sessoes.reduce((a,s)=>a+(+s.a||0),0);
  $('#pAc').textContent=q?Math.round(ac/q*100)+'%':'—';$('#pAcN').textContent=q?ac+' de '+q+' questões':'Registre questões nas sessões';
@@ -197,6 +220,22 @@ function render(){
  const ini=addDays(hoje,-6),by={};S.sessoes.filter(s=>s.dia>=ini).forEach(s=>by[s.mat]=(by[s.mat]||0)+s.min);
  const mx=Math.max(1,...Object.values(by));
  $('#pHrs').innerHTML=Object.keys(by).length?Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([id,m])=>`<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><span>${esc(matById(id)?.nome||'Matéria removida')}</span><span class="lbl" style="flex:none">${hm(m)}</span></div><div class="bar b"><i style="width:${m/mx*100}%"></i></div></div>`).join(''):'<p class="empty">Nenhuma sessão nos últimos 7 dias. Vá em Estudar e registre a primeira.</p>';
+ // ciclo e acerto
+ const sug=proxima();
+ $('#pCiclo').innerHTML=sug?`<p class="num" style="font-size:28px;font-weight:900;margin:12px 0 4px">${esc(sug.m.nome)}</p><p class="lbl" style="margin:0">${esc(sug.porque)}</p><a href="#estudar" data-gosug="1">Estudar agora</a>`:'<p class="empty">Cadastre matérias no Edital.</p>';
+ $('#tSug').textContent=sug?'Sugestão do ciclo: '+sug.m.nome:'';$('#tUseSug').hidden=!sug;
+ const am=S.mats.map(m=>{const ss=S.sessoes.filter(s=>s.mat===m.id),q=ss.reduce((a,s)=>a+(+s.q||0),0),a=ss.reduce((a,s)=>a+(+s.a||0),0);return {m,q,p:q?a/q:null}}).filter(x=>x.q).sort((a,b)=>a.p-b.p);
+ $('#pAcM').innerHTML=am.length?am.map(x=>`<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><span>${esc(x.m.nome)}</span><span class="${x.p<.7?'bad':'lbl'}" style="flex:none">${Math.round(x.p*100)}% · ${x.q} q</span></div><div class="bar${x.p<.7?'':' b'}"><i style="width:${x.p*100}%"></i></div></div>`).join(''):'<p class="empty">Registre questões feitas e acertos nas sessões ou resolva questões da IA.</p>';
+ // erros
+ const xf=$('#xFil').value;matOpts($('#xFil'),true);$('#xFil').value=xf;const xm=$('#xMat').value;matOpts($('#xMat'));if(matById(xm))$('#xMat').value=xm;
+ if(!$('#xM').options.length)$('#xM').innerHTML=MOTIVOS.map(m=>`<option>${m}</option>`).join('');
+ const ver=$('#xVer').value,ex=S.erros.filter(e=>(!xf||e.mat===xf)&&(ver==='all'||(ver==='ok')===!!e.revisto)).slice().reverse();
+ const pend=S.erros.filter(e=>!e.revisto).length;$('#xInfo').textContent=S.erros.length+' erro(s) anotados · '+pend+' a rever';
+ const cm={};S.erros.forEach(e=>cm[e.motivo]=(cm[e.motivo]||0)+1);
+ $('#xMot').innerHTML=Object.entries(cm).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="chip">${esc(k)}: <b>${v}</b></span>`).join('')||'<span class="lbl">Os motivos mais frequentes aparecem aqui.</span>';
+ $('#xList').innerHTML=ex.length?ex.map(e=>`<li class="xi"><div class="row" style="justify-content:space-between"><b style="flex:1 1 auto">${esc(matById(e.mat)?.nome||'—')}</b><span class="tag">${esc(e.motivo)}</span><small class="lbl" style="flex:none">${fmtD(e.dia)}</small></div>
+  <p>${esc(e.q)}</p><p style="color:var(--blue)">${esc(e.r)}</p>
+  <div class="row"><select data-xmot="${e.id}" aria-label="Motivo" style="flex:0 1 240px">${MOTIVOS.map(m=>`<option ${m===e.motivo?'selected':''}>${m}</option>`).join('')}</select><button class="sm" data-xrev="${e.id}">${e.revisto?'Voltar para a revisar':'Revisei'}</button><button class="sm" data-xfc="${e.id}">Virar flashcard</button><button class="x" data-xdel="${e.id}" aria-label="Apagar erro">✕</button></div></li>`).join(''):`<li class="empty">${S.erros.length?'Nada neste filtro.':'Nenhum erro anotado. Os erros nas questões da IA entram aqui sozinhos.'}</li>`;
  // estudar
  const tm=$('#tMat').value;matOpts($('#tMat'));if(matById(tm))$('#tMat').value=tm;const tt=$('#tTop').value;topOpts($('#tTop'),$('#tMat').value);$('#tTop').value=tt;
  $('#sList').innerHTML=S.sessoes.length?S.sessoes.slice(-30).reverse().map(s=>{const m=matById(s.mat),t=m?.topicos.find(x=>x.id===s.top);
@@ -205,7 +244,7 @@ function render(){
  $('#eMeta').value=S.meta||3;$('#eProva').value=S.prova||'';
  const nt=S.mats.reduce((a,m)=>a+m.topicos.length,0),nf=S.mats.reduce((a,m)=>a+m.topicos.filter(t=>t.feito).length,0);
  $('#eCount').textContent=`${S.mats.length} matérias · ${nf} de ${nt} tópicos concluídos`+(seeded?' · Edital de exemplo (carreira policial). Edite à vontade.':'');
- $('#eList').innerHTML=S.mats.map(m=>`<div class="box"><div class="row" style="justify-content:space-between"><h3 style="flex:1 1 auto">${esc(m.nome)}</h3><button class="x sm" data-delm="${m.id}">Remover matéria</button></div>
+ $('#eList').innerHTML=S.mats.map(m=>`<div class="box"><div class="row" style="justify-content:space-between"><h3 style="flex:1 1 auto">${esc(m.nome)}</h3><label style="flex:0 0 auto;margin:0">Peso <select data-peso="${m.id}" style="width:auto;display:inline-block">${[1,2,3,4,5].map(n=>`<option ${n==m.peso?'selected':''}>${n}</option>`).join('')}</select></label><button class="x sm" data-delm="${m.id}">Remover matéria</button></div>
   <ul class="list">${m.topicos.map(t=>`<li><input type="checkbox" style="width:22px;min-height:22px" data-tg="${m.id}|${t.id}" ${t.feito?'checked':''} aria-label="Concluído"><span>${esc(t.nome)}</span><button class="x" data-delt="${m.id}|${t.id}" aria-label="Remover tópico">✕</button></li>`).join('')}</ul>
   <div class="row" style="margin-top:8px"><input data-newt="${m.id}" placeholder="Novo tópico"><button class="sm" data-addt="${m.id}">Adicionar</button></div></div>`).join('');
  // revisões
@@ -217,8 +256,26 @@ function render(){
  $('#fN').textContent=S.cards.length;
  $('#fList').innerHTML=S.cards.map(c=>`<li><span>${esc(c.f)}<br><small class="lbl">${esc(matById(c.mat)?.nome||'')} · próxima ${fmtD(c.due)}</small></span><button class="x" data-delc="${c.id}" aria-label="Apagar cartão">✕</button></li>`).join('');
  drawCard();
- const qm=$('#qMat').value;matOpts($('#qMat'));if(matById(qm))$('#qMat').value=qm;const qt=$('#qTop').value;topOpts($('#qTop'),$('#qMat').value);$('#qTop').value=qt;
+ const qm=$('#qMat').value;matOpts($('#qMat'));$('#qMat').insertAdjacentHTML('afterbegin','<option value="mix">Simulado misto (todas, pelo peso)</option>');if(matById(qm)||qm==='mix')$('#qMat').value=qm;const qt=$('#qTop').value;topOpts($('#qTop'),$('#qMat').value);$('#qTop').value=qt;
 }
+
+/* ---------- ciclo ---------- */
+function proxima(){if(!S.mats.length)return null;const ini=addDays(day(),-6),tot=S.mats.reduce((a,m)=>a+(+m.peso||1),0);
+ const min={};S.sessoes.filter(s=>s.dia>=ini).forEach(s=>min[s.mat]=(min[s.mat]||0)+s.min);const T=Object.values(min).reduce((a,b)=>a+b,0);
+ let best=null;S.mats.forEach(m=>{const ss=S.sessoes.filter(s=>s.mat===m.id),q=ss.reduce((a,s)=>a+(+s.q||0),0),a=ss.reduce((a,s)=>a+(+s.a||0),0),acc=q>=5?a/q:null;
+  const alvo=(+m.peso||1)/tot*(acc!==null&&acc<.7?1.4:1),real=T?(min[m.id]||0)/T:0,sc=alvo-real+(m.topicos.every(t=>t.feito)&&m.topicos.length?-.05:0);
+  if(!best||sc>best.sc)best={m,sc,porque:'Peso '+(m.peso||1)+' · '+hm(min[m.id]||0)+' nos últimos 7 dias'+(acc!==null?' · '+Math.round(acc*100)+'% de acerto':'')}});return best}
+$('#tUseSug').onclick=()=>{const s=proxima();if(!s)return;$('#tMat').value=s.m.id;topOpts($('#tTop'),s.m.id);const t=s.m.topicos.find(t=>!t.feito);if(t)$('#tTop').value=t.id};
+document.addEventListener('click',e=>{if(e.target.closest('[data-gosug]'))setTimeout(()=>$('#tUseSug').click(),0)});
+document.addEventListener('change',e=>{const d=e.target.dataset;
+ if(d.peso){matById(d.peso).peso=+e.target.value;save()}
+ else if(d.xmot){S.erros.find(x=>x.id===d.xmot).motivo=e.target.value;save()}});
+$('#xFil').onchange=$('#xVer').onchange=render;
+$('#xAdd').onclick=()=>{const q=$('#xQ').value.trim(),r=$('#xR').value.trim();if(!q){toast('Descreva o que caiu');return}
+ S.erros.push({id:uid(),mat:$('#xMat').value,q,r,motivo:$('#xM').value,dia:day(),revisto:false});$('#xQ').value='';$('#xR').value='';save();toast('Erro anotado')};
+$('#xList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,id=d.xrev||d.xfc||d.xdel,x=S.erros.find(y=>y.id===id);if(!x)return;
+ if(d.xrev){x.revisto=!x.revisto;save()}else if(d.xdel){S.erros=S.erros.filter(y=>y!==x);save()}
+ else if(d.xfc){S.cards.push({id:uid(),mat:x.mat,f:x.q,v:x.r||'(complete o verso)',due:day(),ef:2.5,rep:0,int:0});b.disabled=true;b.textContent='Virou flashcard';save()}});
 
 /* ---------- timer ---------- */
 let run=false,acc=0,t0=0,pomo=false,fase='foco',tick=null;
@@ -278,26 +335,31 @@ $('#fAdd').onclick=()=>{const f=$('#fF').value.trim(),v=$('#fV').value.trim();if
 /* ---------- questões IA ---------- */
 let sample=null,qs=[];
 $('#qMat').onchange=()=>topOpts($('#qTop'),$('#qMat').value);
-$('#qGen').onclick=async()=>{if(!sample)return;const m=matById($('#qMat').value),t=m?.topicos.find(x=>x.id===$('#qTop').value),banca=$('#qBanca').value,ce=banca.startsWith('Cebraspe');
+$('#qGen').onclick=async()=>{if(!sample)return;const mix=$('#qMat').value==='mix',m=mix?null:matById($('#qMat').value),t=m?.topicos.find(x=>x.id===$('#qTop').value),banca=$('#qBanca').value,ce=banca.startsWith('Cebraspe'),N=+$('#qN').value||5;
+ const lista=S.mats.map(x=>`- id "${x.id}": ${x.nome} (peso ${x.peso||1})`).join('\n');
+ if(mix&&!S.mats.length){toast('Cadastre matérias no Edital');return}
  const btn=$('#qGen');btn.disabled=true;btn.textContent='Gerando…';$('#qOut').innerHTML='<div class="box empty">Preparando questões…</div>';
- try{const r=await sample.json(`Você é um elaborador de questões de concurso público brasileiro. Crie 5 questões inéditas no estilo da banca ${banca}, nível médio-difícil, sobre "${m?.nome}"${t?' — tópico: "'+t.nome+'"':''}. Use apenas a legislação e o entendimento vigentes; cite o artigo quando houver. ${ce?'Formato certo/errado: alternativas ["Certo","Errado"].':'5 alternativas (A a E), uma única correta, distratores plausíveis com as pegadinhas típicas da banca.'}
-Responda SOMENTE com JSON: {"questoes":[{"enunciado":"...","alternativas":["..."],"correta":0,"comentario":"explicação curta com fundamento"}]}`,{modelTier:'default'});
-  qs=(r?.questoes||[]).filter(x=>x&&Array.isArray(x.alternativas)&&x.alternativas.length>=2).map(x=>({...x,mat:m?.id,top:t?.id||'',resp:null}));
+ try{const r=await sample.json(`Você é um elaborador de questões de concurso público brasileiro. Crie ${N} questões inéditas no estilo da banca ${banca}, nível médio-difícil, ${mix?'distribuídas entre as matérias abaixo proporcionalmente ao peso (inclua em cada questão o campo "mat" com o id exato da matéria):\n'+lista+'\n':'sobre "'+m?.nome+'"'+(t?' — tópico: "'+t.nome+'"':'')+'.'} Use apenas a legislação e o entendimento vigentes; cite o artigo quando houver. ${ce?'Formato certo/errado: alternativas ["Certo","Errado"].':'5 alternativas (A a E), uma única correta, distratores plausíveis com as pegadinhas típicas da banca.'}
+Responda SOMENTE com JSON: {"questoes":[{${mix?'"mat":"id",':''}"enunciado":"...","alternativas":["..."],"correta":0,"comentario":"explicação curta com fundamento"}]}`,{modelTier:'default'});
+  qs=(r?.questoes||[]).filter(x=>x&&Array.isArray(x.alternativas)&&x.alternativas.length>=2).map(x=>({...x,correta:Math.min(Math.max(0,+x.correta||0),x.alternativas.length-1),mat:mix?(matById(x.mat)?x.mat:''):m?.id,top:t?.id||'',resp:null}));
   if(!qs.length)throw{message:'Resposta vazia'};drawQs()}
  catch(e){$('#qOut').innerHTML=`<div class="box empty">${e?.code==='not_granted'?'Permissão para usar a IA negada.':e?.code==='rate_limited'?'Limite de uso atingido. Tente em alguns minutos.':'Não foi possível gerar agora. Tente de novo.'}</div>`}
- btn.disabled=false;btn.textContent='Gerar mais 5 questões'};
-function drawQs(){const L='ABCDE';$('#qOut').innerHTML=qs.map((q,i)=>`<div class="box"><h3>Questão ${i+1}</h3><p>${esc(q.enunciado)}</p>
+ btn.disabled=false;btn.textContent='Gerar mais questões'};
+function drawQs(){const L='ABCDE';$('#qOut').innerHTML=qs.map((q,i)=>`<div class="box"><h3>Questão ${i+1}${q.mat&&$('#qMat').value==='mix'?' · '+esc(matById(q.mat)?.nome||''):''}</h3><p>${esc(q.enunciado)}</p>
  ${q.alternativas.map((a,j)=>{const cls=q.resp===null?'':j===q.correta?'ok':j===q.resp?'bad':'';return `<button class="opt ${cls}" data-ans="${i}|${j}" ${q.resp!==null?'disabled':''}><span class="bub">${q.alternativas.length===2?(j?'E':'C'):L[j]}</span><span>${esc(a)}</span></button>`}).join('')}
  ${q.resp!==null?`<p><b>${q.resp===q.correta?'Acertou.':'Errou.'}</b> ${esc(q.comentario)}</p>${q.resp!==q.correta?`<button class="sm" data-tofc="${i}">Virar flashcard</button>`:''}`:''}</div>`).join('')+
- (qs.every(q=>q.resp!==null)?`<div class="box"><b>Resultado: ${qs.filter(q=>q.resp===q.correta).length}/${qs.length}</b> — registrado no painel.</div>`:'')}
+ (qs.every(q=>q.resp!==null)?`<div class="box"><b>Resultado: ${qs.filter(q=>q.resp===q.correta).length}/${qs.length}</b> — registrado no painel. Os erros foram para o <a href="#erros">caderno de erros</a>.</div>`:'')}
 function answer(b){const [i,j]=b.dataset.ans.split('|').map(Number),q=qs[i];if(q.resp!==null)return;q.resp=j;
- if(qs.every(x=>x.resp!==null)){S.sessoes.push({id:uid(),dia:day(),mat:q.mat,top:q.top,min:0,q:qs.length,a:qs.filter(x=>x.resp===x.correta).length});save()}drawQs()}
+ if(j!==q.correta){S.erros.push({id:uid(),mat:q.mat,q:q.enunciado,r:q.alternativas[q.correta]+' — '+(q.comentario||''),motivo:'Não sabia o conteúdo',dia:day(),revisto:false})}
+ if(qs.every(x=>x.resp!==null)){const g={};qs.forEach(x=>{const k=x.mat+'|'+x.top;(g[k]??={mat:x.mat,top:x.top,q:0,a:0}).q++;if(x.resp===x.correta)g[k].a++});
+  Object.values(g).forEach(v=>S.sessoes.push({id:uid(),dia:day(),min:0,...v}))}
+ save();drawQs()}
 $('#qOut').addEventListener('click',e=>{const b=e.target.closest('[data-tofc]');if(!b)return;const q=qs[+b.dataset.tofc];
  S.cards.push({id:uid(),mat:q.mat,f:q.enunciado,v:q.alternativas[q.correta]+' — '+q.comentario,due:day(),ef:2.5,rep:0,int:0});b.disabled=true;b.textContent='Virou flashcard';save()});
 
 /* ---------- backup ---------- */
 $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#bTxt').value);toast('Backup copiado')}catch(e){$('#bTxt').select();toast('Selecionado: use Ctrl+C')}};
-$('#bImp').onclick=()=>{try{const x=JSON.parse($('#bTxt').value);if(!Array.isArray(x.mats))throw 0;S=x;S.sessoes??=[];S.revisoes??=[];S.cards??=[];save();toast('Dados importados')}catch(e){toast('Texto inválido')}};
+$('#bImp').onclick=()=>{try{const x=JSON.parse($('#bTxt').value);if(!Array.isArray(x.mats))throw 0;S=norm(x);save();toast('Dados importados')}catch(e){toast('Texto inválido')}};
 $('#bReset').onclick=e=>{const b=e.target;if(b.dataset.sure){S=structuredClone(SEED);S.mats=[];save();b.textContent='Apagar tudo e recomeçar';delete b.dataset.sure;route();toast('Tudo apagado')}else{b.dataset.sure=1;b.textContent='Clique de novo para confirmar'}};
 
 /* ---------- boot ---------- */
@@ -307,7 +369,7 @@ if(window.claude?.use){
  Promise.all([claude.use('db'),claude.use('user')]).then(async([d,u])=>{if(!d||!u)return;db=d;const id=await u.id();docRef=db.collection('data/users/'+id).doc('estado');
   $('#sync').textContent='Conectando à sua conta…';const to=setTimeout(()=>$('#sync').textContent='Salvo neste navegador',10000);
   try{const snap=await docRef.get();clearTimeout(to);
-   if(snap.exists){const x=JSON.parse(snap.data().json);if(x&&Array.isArray(x.mats)){S=x;seeded=false;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}remoteReady=true}
+   if(snap.exists){const x=JSON.parse(snap.data().json);if(x&&Array.isArray(x.mats)){S=norm(x);seeded=false;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}remoteReady=true}
    else if(!snap.metadata?.fromCache){remoteReady=true;if(!seeded)push()}
    $('#sync').textContent=remoteReady?'Sincronizado na sua conta':'Salvo neste navegador'}catch(e){clearTimeout(to);$('#sync').textContent='Salvo neste navegador'}}).catch(()=>{});
 }else{$('#qGen').disabled=true;$('#qAvail').textContent='A geração de questões por IA só funciona quando o app está aberto dentro do Claude. O resto funciona offline neste navegador.'}
