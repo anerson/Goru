@@ -108,8 +108,13 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <section id="v-edital" hidden>
  <div class="box"><h2>Edital verticalizado</h2>
   <div class="row"><input id="eMat" placeholder="Nova matéria (ex.: Direito Penal)"><button class="pri" id="eAdd">Adicionar matéria</button></div>
-  <div class="row" style="margin-top:8px"><div><label for="eMeta">Meta diária (horas)</label><input id="eMeta" type="number" min="0.5" step="0.5"></div><div><label for="eProva">Data da prova</label><input id="eProva" type="date"></div></div>
+  <div class="row" style="margin-top:8px"><div><label for="eMeta">Meta diária (horas)</label><input id="eMeta" type="number" min="0.5" step="0.5"></div><div><label for="eProva">Data da prova</label><input id="eProva" type="date"></div><div><label for="eProva2">Data da 2ª prova (opcional)</label><input id="eProva2" type="date"></div></div>
   <p class="lbl" id="eCount"></p>
+  <details style="margin-top:8px"><summary>Colar um edital inteiro</summary>
+   <p class="lbl">Uma linha <b>**Nome da matéria**</b> abre cada matéria (pode acrescentar [peso 3]); embaixo, um tópico por linha, numerado (“12. Tópico”) ou com traço. Matérias com o mesmo nome recebem só os tópicos que faltam.</p>
+   <textarea id="eTxt" placeholder="**Direito Administrativo** [peso 4]&#10;1. Princípios&#10;2. Atos administrativos"></textarea>
+   <div class="row" style="margin-top:8px"><label style="flex:1 1 auto;margin:0"><input type="checkbox" id="eRepl" style="width:auto;min-height:0"> Substituir o edital atual (apaga progresso dos tópicos)</label><button class="pri" id="eImp">Importar edital</button><button id="eIma">Carregar edital FURB/IMA</button></div>
+  </details>
  </div>
  <div id="eList" style="margin-top:16px;display:grid;gap:16px"></div>
 </section>
@@ -168,16 +173,123 @@ const fmtD=s=>{const [y,m,d]=s.split('-');return d+'/'+m};
 const hm=min=>{const h=Math.floor(min/60),m=Math.round(min%60);return h?h+'h'+(m?String(m).padStart(2,'0'):''):m+'min'};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)};
 
-const SEED={meta:3,prova:'',mats:[
- ['Língua Portuguesa',['Interpretação de texto','Concordância verbal e nominal','Regência e crase','Pontuação','Coesão e coerência']],
- ['Direito Constitucional',['Direitos e garantias fundamentais','Organização do Estado','Segurança pública (art. 144)','Administração pública (art. 37)']],
- ['Direito Penal',['Teoria do crime','Crimes contra a pessoa','Crimes contra o patrimônio','Crimes contra a administração pública']],
- ['Direito Processual Penal',['Inquérito policial','Ação penal','Prisões e medidas cautelares','Provas']],
- ['Direito Administrativo',['Princípios','Atos administrativos','Poderes administrativos','Improbidade administrativa']],
- ['Legislação Especial',['Lei de Drogas (11.343/06)','Maria da Penha (11.340/06)','Abuso de autoridade (13.869/19)','Estatuto do Desarmamento']],
- ['Raciocínio Lógico',['Proposições e conectivos','Equivalências e negações','Porcentagem e proporção']],
- ['Informática',['Segurança da informação','Redes e internet','Planilhas e editores']]
-].map(([n,t])=>({id:uid(),nome:n,topicos:t.map(x=>({id:uid(),nome:x,feito:false}))})),sessoes:[],revisoes:[],cards:[]};
+const EDITAL_IMA=`**Direito Constitucional** [peso 4]
+1. Aplicabilidade e eficácia das normas constitucionais
+2. Princípios fundamentais (arts. 1º a 4º)
+3. Direitos individuais e coletivos (art. 5º)
+4. Remédios constitucionais
+5. Direitos sociais (arts. 6º a 11)
+6. Nacionalidade
+7. Direitos políticos e partidos
+8. Organização do Estado e repartição de competências
+9. Administração Pública na CF (arts. 37 a 41)
+10. Poder Legislativo e processo legislativo
+11. Tribunais de Contas e fiscalização
+12. Poder Executivo
+13. Poder Judiciário
+14. Funções essenciais à Justiça
+15. Ordem econômica e política urbana
+16. Ordem social: seguridade social
+17. Ordem social: meio ambiente
+**Direito Administrativo** [peso 5]
+18. Estado, governo e Administração Pública
+19. Conceito, objeto, fontes e regime jurídico
+20. Princípios da Administração Pública
+21. Centralização, descentralização, concentração e desconcentração
+22. Administração direta e indireta
+23. Terceiro setor: OS, OSCIP e Lei 13.019/2014
+24. Atos administrativos: conceito, elementos e atributos
+25. Atos administrativos: classificação e espécies
+26. Atos administrativos: extinção, convalidação e decadência
+27. Agentes públicos: espécies, cargo, emprego e função
+28. Provimento, vacância, estabilidade e vitaliciedade
+29. Remuneração, direitos e deveres
+30. Responsabilidades e processo disciplinar
+31. Lei Estadual 6.745/1985 (Estatuto do servidor de SC)
+32. Poderes administrativos
+33. Abuso de poder
+34. Controle da Administração Pública
+35. Responsabilidade civil do Estado
+36. Serviços públicos
+37. LINDB
+38. Improbidade administrativa (Lei 8.429/1992)
+39. Lei de Acesso à Informação (12.527/2011)
+40. LGPD (13.709/2018)
+41. Lei Anticorrupção (12.846/2013)
+42. Processo administrativo (Lei 9.784/1999)
+43. LC 741/2019 — organização administrativa estadual
+**Administração Financeira e Orçamentária** [peso 3]
+44. Orçamento público: conceito, funções, evolução e orçamento-programa
+45. Princípios orçamentários
+46. PPA, LDO e LOA
+47. Créditos adicionais
+48. Emendas parlamentares, metas e riscos fiscais
+49. Classificação da receita
+50. Classificação da despesa
+51. Ciclo e execução orçamentária e financeira
+52. Estágios da receita e da despesa
+53. Restos a pagar
+54. LRF: planejamento, receita e renúncia de receita
+55. LRF: geração de despesa e despesa com pessoal
+56. LRF: transferências, transparência, controle e fiscalização
+57. Lei 4.320/1964
+58. CF, arts. 165 a 169
+**Licitações e Contratos** [peso 4]
+59. Lei 14.133: aplicação, princípios e definições
+60. Agentes públicos nas contratações
+61. Fase preparatória e planejamento
+62. Modalidades e critérios de julgamento
+63. Procedimento licitatório e fases
+64. Habilitação
+65. Contratação direta: dispensa e inexigibilidade
+66. Alienações e instrumentos auxiliares (registro de preços)
+67. Contratos: formalização, cláusulas, garantias e duração
+68. Contratos: execução, alterações e extinção
+69. Infrações, sanções, impugnações e recursos
+70. PNCP
+71. Crimes em licitações e contratos
+**Conhecimentos da área** [peso 1]
+72. Relações humanas no trabalho
+73. Ética profissional no serviço público
+**B · Administração Geral** [peso 1]
+74. Administração Geral: planejamento, organização, direção e controle
+75. Gestão de processos e melhoria contínua
+76. Estruturas organizacionais
+77. Indicadores de desempenho
+**B · Patrimônio e Almoxarifado** [peso 2]
+78. Classificação, codificação e tombamento de bens
+79. Registro, incorporação e movimentação
+80. Guarda, conservação e armazenagem
+81. Reavaliação, depreciação e avaliação patrimonial
+82. Baixa e desfazimento de bens
+83. Inventário de bens públicos
+84. Controle de estoques
+85. Almoxarifado
+86. Contabilidade pública e bens públicos (Lei 4.320/1964)
+**B · Gestão e Fiscalização de Contratos** [peso 3]
+87. Pesquisa e formação de preços
+88. Gestor e fiscal de contratos: papéis e responsabilidades
+89. Execução contratual, cronogramas e medições
+90. Recebimento, conferência e atesto de notas fiscais
+91. Regularidade fiscal e trabalhista na execução
+92. Aditivo, apostilamento, reajuste, repactuação e reequilíbrio
+93. Penalidades e extinção contratual
+94. CEIS, CNEP e PNCP
+95. Transparência e Portal da Transparência
+**B · Gestão de Pessoas** [peso 1]
+96. Gestão de pessoas na Administração Pública
+97. Avaliação de desempenho e capacitação
+**B · Informática** [peso 1]
+98. Editores de texto, planilhas e sistemas de gestão`;
+/* Formato aceito: linha só com **Matéria** (ou ## Título) abre matéria; "[peso N]" opcional; linhas "12. Tópico" ou "- Tópico" são tópicos. */
+function parseEdital(txt){const out=[];let cur=null,sec='';
+ for(let ln of txt.split(/\r?\n/)){ln=ln.trim();if(!ln||/^-{3,}$/.test(ln))continue;
+  let m=ln.match(/^\*\*([^*]+)\*\*\s*(?:\[peso\s*(\d)\])?$/i)||ln.match(/^#{1,4}\s+(.+?)\s*(?:\[peso\s*(\d)\])?$/i);
+  if(m){const nome=m[1].trim().replace(/[:.]$/,'');if(ln.startsWith('#')){sec=nome;cur=null;continue}cur={id:uid(),nome,peso:+m[2]||1,topicos:[]};out.push(cur);continue}
+  m=ln.match(/^(?:\d+[.)]|[-•*])\s+(.+)$/);
+  if(m){if(!cur){cur={id:uid(),nome:sec||'Geral',peso:1,topicos:[]};out.push(cur)}cur.topicos.push({id:uid(),nome:m[1].replace(/\*\*/g,'').trim(),feito:false})}}
+ return out.filter(x=>x.topicos.length)}
+const SEED={meta:3,prova:'2027-01-24',prova2:'2027-02-14',mats:parseEdital(EDITAL_IMA),sessoes:[],revisoes:[],cards:[],erros:[]};
 
 let S, seeded=false;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -206,7 +318,9 @@ addEventListener('hashchange',route);
 function minutesOn(d){return S.sessoes.filter(s=>s.dia===d).reduce((a,s)=>a+s.min,0)}
 function render(){
  const hoje=day(), metaMin=(S.meta||3)*60, mh=minutesOn(hoje);
- $('#pHoje').textContent=hm(mh);$('#pMeta').textContent='Meta: '+hm(metaMin)+(S.prova?' · prova em '+Math.max(0,Math.round((new Date(S.prova+'T12:00')-new Date())/864e5))+' dias':'');
+ $('#pHoje').textContent=hm(mh);const dias=x=>Math.round((new Date(x+'T12:00')-new Date(hoje+'T12:00'))/864e5),provas=[S.prova,S.prova2].filter(x=>x&&dias(x)>=0).sort();
+ const rest=S.mats.reduce((a,m)=>a+m.topicos.filter(t=>!t.feito).length,0),ult=provas[provas.length-1];
+ $('#pMeta').textContent='Meta: '+hm(metaMin)+(provas.length?' · '+provas.map((x,i)=>(provas.length>1?(i+1)+'ª prova':'prova')+' em '+dias(x)+' dias').join(' · '):'')+(ult&&rest?' · ritmo: '+Math.ceil(rest/Math.max(1,dias(ult)/7))+' tópicos/semana':'');
  $('#pMetaBar').style.width=Math.min(100,mh/metaMin*100)+'%';
  const act=x=>S.sessoes.some(s=>s.dia===x&&(s.min>0||s.q>0));let seq=0,d=hoje;if(!act(d))d=addDays(d,-1);while(act(d)){seq++;d=addDays(d,-1)}$('#pSeq').textContent=seq;
  const due=S.revisoes.filter(r=>!r.feita&&r.data<=hoje);$('#pRev').textContent=due.length;
@@ -241,9 +355,9 @@ function render(){
  $('#sList').innerHTML=S.sessoes.length?S.sessoes.slice(-30).reverse().map(s=>{const m=matById(s.mat),t=m?.topicos.find(x=>x.id===s.top);
   return `<li><span><b>${esc(m?.nome||'—')}</b>${t?' · '+esc(t.nome):''}<br><small class="lbl">${fmtD(s.dia)} · ${hm(s.min)}${s.q?' · '+s.a+'/'+s.q+' acertos':''}</small></span><button class="x" data-dels="${s.id}" aria-label="Apagar sessão">✕</button></li>`}).join(''):'<li class="empty">Nenhuma sessão ainda.</li>';
  // edital
- $('#eMeta').value=S.meta||3;$('#eProva').value=S.prova||'';
+ $('#eMeta').value=S.meta||3;$('#eProva').value=S.prova||'';$('#eProva2').value=S.prova2||'';
  const nt=S.mats.reduce((a,m)=>a+m.topicos.length,0),nf=S.mats.reduce((a,m)=>a+m.topicos.filter(t=>t.feito).length,0);
- $('#eCount').textContent=`${S.mats.length} matérias · ${nf} de ${nt} tópicos concluídos`+(seeded?' · Edital de exemplo (carreira policial). Edite à vontade.':'');
+ $('#eCount').textContent=`${S.mats.length} matérias · ${nf} de ${nt} tópicos concluídos`+(seeded?' · Edital FURB/IMA carregado. Pesos são estimativa pelo nº de tópicos: confira com a distribuição de questões do edital.':'');
  $('#eList').innerHTML=S.mats.map(m=>`<div class="box"><div class="row" style="justify-content:space-between"><h3 style="flex:1 1 auto">${esc(m.nome)}</h3><label style="flex:0 0 auto;margin:0">Peso <select data-peso="${m.id}" style="width:auto;display:inline-block">${[1,2,3,4,5].map(n=>`<option ${n==m.peso?'selected':''}>${n}</option>`).join('')}</select></label><button class="x sm" data-delm="${m.id}">Remover matéria</button></div>
   <ul class="list">${m.topicos.map(t=>`<li><input type="checkbox" style="width:22px;min-height:22px" data-tg="${m.id}|${t.id}" ${t.feito?'checked':''} aria-label="Concluído"><span>${esc(t.nome)}</span><button class="x" data-delt="${m.id}|${t.id}" aria-label="Remover tópico">✕</button></li>`).join('')}</ul>
   <div class="row" style="margin-top:8px"><input data-newt="${m.id}" placeholder="Novo tópico"><button class="sm" data-addt="${m.id}">Adicionar</button></div></div>`).join('');
@@ -314,6 +428,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.ne
 $('#eAdd').onclick=()=>{const v=$('#eMat').value.trim();if(!v)return;S.mats.push({id:uid(),nome:v,topicos:[]});$('#eMat').value='';save()};
 $('#eMeta').onchange=()=>{S.meta=Math.max(.5,+$('#eMeta').value||3);save()};
 $('#eProva').onchange=()=>{S.prova=$('#eProva').value;save()};
+$('#eProva2').onchange=()=>{S.prova2=$('#eProva2').value;save()};
+function importar(txt,repl){const novas=parseEdital(txt);if(!novas.length){toast('Nenhum tópico reconhecido. Confira o formato.');return}
+ if(repl){S.mats=novas;S.revisoes=[]}
+ else novas.forEach(n=>{const ex=S.mats.find(m=>m.nome.toLowerCase()===n.nome.toLowerCase());if(!ex){S.mats.push(n);return}
+  n.topicos.forEach(t=>{if(!ex.topicos.some(x=>x.nome.toLowerCase()===t.nome.toLowerCase()))ex.topicos.push(t)})});
+ save();toast(novas.length+' matérias e '+novas.reduce((a,m)=>a+m.topicos.length,0)+' tópicos importados')}
+$('#eImp').onclick=()=>{const b=$('#eImp');if($('#eRepl').checked&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmar substituição';return}delete b.dataset.sure;b.textContent='Importar edital';importar($('#eTxt').value,$('#eRepl').checked);$('#eTxt').value=''};
+$('#eIma').onclick=()=>{$('#eTxt').value=EDITAL_IMA;$('#eTxt').focus();toast('Edital colado na caixa. Clique em Importar.')};
 
 /* ---------- flashcards (SM-2 simplificado) ---------- */
 let cur=null,virado=false;
