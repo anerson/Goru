@@ -12,6 +12,8 @@ App web de um arquivo só (`index.html`), sem instalação. Abra no navegador.
 - **Ciclo de estudos**: peso por matéria no edital; o painel sugere a próxima matéria pelo peso, tempo recente e taxa de acerto.
 - **Flashcards**: repetição espaçada (SM-2 simplificado).
 - **Questões IA**: 5 ou 10 questões no estilo da banca, por matéria ou simulado misto pelo peso com cronômetro e tempo-alvo por questão, e aula rápida por tópico (resumo, lei seca, pegadinhas → flashcards). Só funciona aberto dentro do Claude.
-- **Backup**: copiar/importar os dados em JSON.
+- **Backup e outros aparelhos**: baixar/abrir arquivo de backup ou copiar texto; **Juntar** soma o histórico de dois aparelhos sem duplicar (o que foi apagado continua apagado). Aviso no painel quando os dados estão só no navegador e o backup tem 7+ dias.
+- **Pontos fracos**: tópico que você esqueceu 2× na revisão, com menos de 60% de acerto ou 3+ erros abertos vira prioridade, com atalhos para aula e 10 questões.
+- **Estudou e não marcou**: o app pergunta se você concluiu tópicos com sessões recentes.
 
-Dados ficam no `localStorage`; dentro do Claude também sincronizam na conta.
+Dados ficam no `localStorage`; dentro do Claude também sincronizam na conta, e o que está no aparelho é unido ao da conta ao abrir.
