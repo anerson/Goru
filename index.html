@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ESTUDO — concursos</title>
-<meta name="claude:search" content="App de estudo para concursos públicos: cronômetro de sessões por matéria, edital verticalizado com peso por matéria, ciclo de estudos que sugere a próxima matéria, caderno de erros com motivo do erro, plano da semana e ritmo por prova, aulas rápidas por tópico, revisões espaçadas de 1, 7 e 30 dias, flashcards com repetição espaçada e questões e simulados mistos de múltipla escolha gerados por IA. Visual inspirado num cartão-resposta de prova, com bolhas preenchidas e linhas vermelhas. Parecido com um planner de estudos ou caderno de concurseiro.">
+<meta name="claude:search" content="App de estudo para concursos públicos: cronômetro de sessões por matéria, edital verticalizado com peso por matéria, ciclo de estudos que sugere a próxima matéria, caderno de erros com motivo do erro, plano da semana e ritmo por prova, aulas rápidas por tópico, revisões espaçadas de 1, 7 e 30 dias, flashcards com repetição espaçada e questões e simulados mistos gerados por IA, e um professor de IA que conversa, explica por partes, testa uma questão por vez e anota erros e flashcards. Visual inspirado num cartão-resposta de prova, com bolhas preenchidas e linhas vermelhas. Parecido com um planner de estudos ou caderno de concurseiro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -66,6 +66,17 @@ ul.list li>span{flex:1}
 details.mat>summary{list-style:none;gap:12px;justify-content:space-between}details.mat>summary::-webkit-details-marker{display:none}
 details.mat>summary::after{content:'+';font:800 22px Archivo,sans-serif;color:var(--red)}details.mat[open]>summary::after{content:'–'}
 .qclk{top:128px}
+.chatbox{background-image:none}
+.clog{display:flex;flex-direction:column;gap:12px;height:min(60vh,640px);min-height:280px;overflow-y:auto;padding:12px 2px;margin-top:10px;overscroll-behavior:contain}
+.msg{max-width:min(720px,90%);padding:12px 15px;border-radius:14px;overflow-wrap:anywhere}
+.msg.u{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
+.msg.p{align-self:flex-start;background:var(--card);border:1.5px solid var(--line);border-bottom-left-radius:4px;background-image:repeating-linear-gradient(transparent 0 31px,color-mix(in srgb,var(--line) 30%,transparent) 31px 32px);line-height:32px}
+.msg.p p{margin:0 0 4px}.msg.p ul,.msg.p ol{margin:0 0 4px;padding-left:22px}.msg.p code{background:var(--redl);padding:0 4px;border-radius:4px}
+.msg.err{border-color:var(--red)}.msg .acao{display:block;font:700 13px/1.5 "Public Sans",sans-serif;color:var(--ok);margin-top:6px}
+.msg .pens{color:var(--mute);font-style:italic}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.chips button{min-height:40px;border-color:var(--line);font-weight:600;font-size:14px;border-radius:99px;text-align:left}
+.cform{display:flex;gap:8px;align-items:flex-end}.cform textarea{min-height:48px;max-height:180px;resize:none;flex:1 1 auto}.cform button{flex:none}
+@media(max-width:600px){#cInfo{display:none}.clog{height:calc(100svh - 330px);min-height:220px}.msg{max-width:94%}.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips button{flex:none}}
 .alerta{margin-top:14px;padding:14px;border-radius:10px;border:2px solid var(--red);background:var(--redl)}.alerta h3{margin-bottom:6px}
 .alerta ul.list li{border-color:color-mix(in srgb,var(--red) 30%,transparent)}.alerta .row>button{flex:0 0 auto}@media(max-width:600px){header{position:static}.qclk{top:8px}}.niv{min-height:32px;background:none;color:var(--mute);font-weight:600}.chip{flex:0 0 auto;padding:4px 10px;border-radius:99px;border:1.5px solid var(--line);font-size:14px}
 .xi{display:block!important;padding:14px 0}.xi p{margin:6px 0}
@@ -80,11 +91,21 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <header>
  <div class="top"><h1>ESTUDO · concursos</h1><small id="sync">Salvo neste navegador</small></div>
  <nav id="nav">
-  <a href="#painel">Painel</a><a href="#estudar">Estudar</a><a href="#edital">Edital</a><a href="#revisoes">Revisões</a><a href="#erros">Erros</a><a href="#flashcards">Flashcards</a><a href="#questoes">Questões IA</a><a href="#backup">Backup</a>
+  <a href="#professor">Professor</a><a href="#painel">Painel</a><a href="#estudar">Estudar</a><a href="#edital">Edital</a><a href="#revisoes">Revisões</a><a href="#erros">Erros</a><a href="#flashcards">Flashcards</a><a href="#questoes">Questões IA</a><a href="#backup">Backup</a>
  </nav>
 </header>
 <main>
-<section id="v-painel">
+<section id="v-professor" hidden>
+ <div class="box chatbox">
+  <div class="row" style="justify-content:space-between"><h2 style="flex:1 1 auto;margin:0">Professor</h2><button class="sm" id="cNova">Nova conversa</button></div>
+  <p class="lbl" id="cInfo" style="margin:4px 0 0">Converse como numa aula: peça explicação, tire dúvida ou peça para ser testado. Ele conhece seu edital, seus erros e seu plano, e pode marcar tópicos, criar flashcards e anotar erros por você.</p>
+  <div id="cLog" class="clog" aria-live="polite"></div>
+  <div id="cChips" class="chips"></div>
+  <form id="cForm" class="cform"><textarea id="cIn" rows="1" placeholder="Escreva sua dúvida ou sua resposta…" aria-label="Mensagem para o professor"></textarea><button class="pri" id="cSend">Enviar</button><button type="button" id="cStop" hidden>Parar</button></form>
+ </div>
+</section>
+
+<section id="v-painel" hidden>
  <div class="box"><div class="row" style="justify-content:space-between"><h2 style="flex:1 1 auto;margin:0">Hoje</h2><span class="lbl" style="flex:none" id="hData"></span></div>
   <div class="hoje" id="hoje"></div><div id="hAviso"></div><div id="hFracos"></div><div id="hSem"></div></div>
  <div class="grid" style="margin-top:16px">
@@ -353,9 +374,9 @@ function matOpts(sel,all){sel.innerHTML=(all?'<option value="">Todas as matéria
 function topOpts(sel,mid){const m=matById(mid);sel.innerHTML='<option value="">Geral / revisão</option>'+(m?m.topicos.map(t=>`<option value="${t.id}">${esc(t.nome)}${t.feito?' ✓':''}</option>`).join(''):'')}
 
 /* ---------- routing ---------- */
-const VIEWS=['painel','estudar','edital','revisoes','erros','flashcards','questoes','backup'];
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'painel';
- VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+v));
+const VIEWS=['professor','painel','estudar','edital','revisoes','erros','flashcards','questoes','backup'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'professor';
+ VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);if(v==='professor')setTimeout(()=>{drawChat(true);if(matchMedia('(min-width:700px)').matches)$('#cIn').focus()},0);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+v));
  if(v==='backup')render()}
 addEventListener('hashchange',route);
 
@@ -402,15 +423,11 @@ function render(){
  $('#bStatus').innerHTML=syncSt==='on'?'<span class="tag ok">Sincronizado na sua conta</span> Os aparelhos em que você abre este app pelo link do Claude já compartilham os dados. O backup é uma cópia extra.':
   `<span class="tag">Salvo só neste navegador</span> ${bd?'Último backup: '+fmtD(bd)+(bdias?' (há '+bdias+' dias)':' (hoje)')+'.':'Nenhum backup feito ainda.'} Para usar em outro aparelho, abra pelo link do Claude ou leve o arquivo e use “Juntar”.`;
  // pontos fracos e estudados sem marcar
- const fracos=[],semM=[],ini7=addDays(hoje,-6);
- S.mats.forEach(m=>m.topicos.forEach(t=>{const ok=t.fracoOk||'',esq=(t.esqs||[]).filter(d=>d>ok).length,er=S.erros.filter(e=>e.top===t.id&&!e.revisto&&e.dia>ok).length;
-  const ss=S.sessoes.filter(x=>x.top===t.id),sq=ss.filter(x=>x.dia>ok),q=sq.reduce((a,x)=>a+(+x.q||0),0),a=sq.reduce((a,x)=>a+(+x.a||0),0),why=[];
-  if(esq>=2)why.push('esqueceu '+esq+'× na revisão');if(q>=5&&a/q<.6)why.push(Math.round(a/q*100)+'% de acerto em '+q+' questões');if(er>=3)why.push(er+' erros a rever');
-  if(why.length)fracos.push({m,t,why});
-  if(!t.feito){const rec=ss.filter(x=>x.dia>=ini7&&x.dia>(t.adiado||'')),min=rec.reduce((a,x)=>a+x.min,0),qq=rec.reduce((a,x)=>a+(+x.q||0),0);if(min>=20||qq>=5)semM.push({m,t,min,qq})}}));
+ const {fracos,semM}=analise(hoje);
  $('#hFracos').innerHTML=fracos.length?`<div class="alerta"><h3>Pontos fracos (${fracos.length})</h3><p class="lbl" style="margin:0">Repetir a revisão não resolve. Refaça: aula do tópico, lei seca e 10 questões. Depois marque como resolvido.</p><ul class="list">${fracos.map(x=>`<li style="flex-wrap:wrap"><span style="flex:1 1 220px"><b>${esc(x.t.nome)}</b><br><small class="bad">${esc(x.why.join(' · '))}</small> <small class="lbl">· ${esc(x.m.nome)}</small></span><span class="row" style="flex:0 1 auto"><button class="sm" data-aula="${x.m.id}|${x.t.id}">Aula</button><button class="sm" data-fq="${x.m.id}|${x.t.id}">10 questões</button><button class="sm" data-fok="${x.m.id}|${x.t.id}">Resolvido</button></span></li>`).join('')}</ul></div>`:'';
  const semHTML=semM.length?`<div class="alerta"><h3>Você estudou e não marcou (${semM.length})</h3><p class="lbl" style="margin:0">Se fechou o conteúdo, conclua: o plano anda e as revisões são agendadas.</p><ul class="list">${semM.map(x=>`<li style="flex-wrap:wrap"><span style="flex:1 1 220px"><b>${esc(x.t.nome)}</b><br><small class="lbl">${esc(x.m.nome)} · ${hm(x.min)}${x.qq?' · '+x.qq+' questões':''} nos últimos 7 dias</small></span><span class="row" style="flex:0 1 auto"><button class="sm pri" data-um="${x.m.id}|${x.t.id}">Concluí</button><button class="sm" data-ua="${x.m.id}|${x.t.id}">Ainda não</button></span></li>`).join('')}</ul></div>`:'';
  $('#hSem').innerHTML=semHTML;$('#tNudge').innerHTML=semHTML;
+ if(!busy)drawChat();
  // ciclo e acerto
  const sug=proxima();
  $('#pCiclo').innerHTML=sug?`<p class="num" style="font-size:28px;font-weight:900;margin:12px 0 4px">${esc(sug.m.nome)}</p><p class="lbl" style="margin:0">${esc(sug.porque)}</p><a href="#estudar" data-gosug="1">Estudar agora</a>`:'<p class="empty">Cadastre matérias no Edital.</p>';
@@ -426,7 +443,7 @@ function render(){
  $('#xMot').innerHTML=Object.entries(cm).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="chip">${esc(k)}: <b>${v}</b></span>`).join('')||'<span class="lbl">Os motivos mais frequentes aparecem aqui.</span>';
  $('#xList').innerHTML=ex.length?ex.map(e=>`<li class="xi"><div class="row" style="justify-content:space-between"><b style="flex:1 1 auto">${esc(matById(e.mat)?.nome||'—')}${(()=>{const t=matById(e.mat)?.topicos.find(x=>x.id===e.top);return t?' · '+esc(t.nome):''})()}</b><span class="tag">${esc(e.motivo)}</span><small class="lbl" style="flex:none">${fmtD(e.dia)}</small></div>
   <p>${esc(e.q)}</p><p style="color:var(--blue)">${esc(e.r)}</p>
-  <div class="row"><select data-xmot="${e.id}" aria-label="Motivo" style="flex:0 1 240px">${MOTIVOS.map(m=>`<option ${m===e.motivo?'selected':''}>${m}</option>`).join('')}</select><button class="sm" data-xrev="${e.id}">${e.revisto?'Voltar para a revisar':'Revisei'}</button><button class="sm" data-xfc="${e.id}">Virar flashcard</button><button class="x" data-xdel="${e.id}" aria-label="Apagar erro">✕</button></div></li>`).join(''):`<li class="empty">${S.erros.length?'Nada neste filtro.':'Nenhum erro anotado. Os erros nas questões da IA entram aqui sozinhos.'}</li>`;
+  <div class="row"><select data-xmot="${e.id}" aria-label="Motivo" style="flex:0 1 240px">${MOTIVOS.map(m=>`<option ${m===e.motivo?'selected':''}>${m}</option>`).join('')}</select><button class="sm" data-xrev="${e.id}">${e.revisto?'Voltar para a revisar':'Revisei'}</button><button class="sm" data-xask="${e.id}">Perguntar ao professor</button><button class="sm" data-xfc="${e.id}">Virar flashcard</button><button class="x" data-xdel="${e.id}" aria-label="Apagar erro">✕</button></div></li>`).join(''):`<li class="empty">${S.erros.length?'Nada neste filtro.':'Nenhum erro anotado. Os erros nas questões da IA entram aqui sozinhos.'}</li>`;
  // estudar
  const tm=$('#tMat').value;matOpts($('#tMat'));if(matById(tm))$('#tMat').value=tm;const tt=$('#tTop').value;topOpts($('#tTop'),$('#tMat').value);$('#tTop').value=tt;
  $('#sList').innerHTML=S.sessoes.length?S.sessoes.slice(-30).reverse().map(s=>{const m=matById(s.mat),t=m?.topicos.find(x=>x.id===s.top);
@@ -455,6 +472,13 @@ function render(){
 function setFeito(mid,t,v){t.feito=v;t.feitoEm=v?day():'';
  if(v){if(!S.revisoes.some(r=>r.top===t.id&&!r.feita))[1,7,30].forEach(n=>S.revisoes.push({id:uid(),mat:mid,top:t.id,n,data:addDays(day(),n),feita:false}))}
  else S.revisoes=S.revisoes.filter(r=>r.top!==t.id||r.feita)}
+function analise(hoje){const fracos=[],semM=[],ini7=addDays(hoje,-6);
+ S.mats.forEach(m=>m.topicos.forEach(t=>{const ok=t.fracoOk||'',esq=(t.esqs||[]).filter(d=>d>ok).length,er=S.erros.filter(e=>e.top===t.id&&!e.revisto&&e.dia>ok).length;
+  const ss=S.sessoes.filter(x=>x.top===t.id),sq=ss.filter(x=>x.dia>ok),q=sq.reduce((a,x)=>a+(+x.q||0),0),a=sq.reduce((a,x)=>a+(+x.a||0),0),why=[];
+  if(esq>=2)why.push('esqueceu '+esq+'× na revisão');if(q>=5&&a/q<.6)why.push(Math.round(a/q*100)+'% de acerto em '+q+' questões');if(er>=3)why.push(er+' erros a rever');
+  if(why.length)fracos.push({m,t,why});
+  if(!t.feito){const rec=ss.filter(x=>x.dia>=ini7&&x.dia>(t.adiado||'')),min=rec.reduce((a,x)=>a+x.min,0),qq=rec.reduce((a,x)=>a+(+x.q||0),0);if(min>=20||qq>=5)semM.push({m,t,min,qq})}}));
+ return {fracos,semM}}
 function proxima(){if(!S.mats.length)return null;const ini=addDays(day(),-6),tot=S.mats.reduce((a,m)=>a+(+m.peso||1),0);
  const min={};S.sessoes.filter(s=>s.dia>=ini).forEach(s=>min[s.mat]=(min[s.mat]||0)+s.min);const T=Object.values(min).reduce((a,b)=>a+b,0);
  let best=null;S.mats.forEach(m=>{const ss=S.sessoes.filter(s=>s.mat===m.id),q=ss.reduce((a,s)=>a+(+s.q||0),0),a=ss.reduce((a,s)=>a+(+s.a||0),0),acc=q>=5?a/q:null;
@@ -510,7 +534,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,input[typ
  else if(d.rv){const r=S.revisoes.find(x=>x.id===d.rv);r.feita=true;save();toast('Revisão concluída')}
  else if(d.delc){S.cards=S.cards.filter(c=>c.id!==d.delc);save()}
  else if(d.niv){const [mi,ti]=d.niv.split('|'),t=matById(mi).topicos.find(x=>x.id===ti);t.nivel={'':'p',p:'l',l:''}[t.nivel||''];save()}
- else if(d.aula){const [mi,ti]=d.aula.split('|');location.hash='#questoes';setTimeout(()=>{$('#qMat').value=mi;topOpts($('#qTop'),mi);$('#qTop').value=ti;$('#qAulaBtn').click()},0)}
+ else if(d.aula){const [mi,ti]=d.aula.split('|'),m=matById(mi),t=m?.topicos.find(x=>x.id===ti);if(t)abrirProf(`Me dá uma aula sobre "${t.nome}" (${m.nome}) no recorte da FURB. Vai por partes curtas e me pergunta no fim de cada parte se entendi. [top:${t.id}]`)}
+ else if(d.xask){const e=S.erros.find(x=>x.id===d.xask);if(e){const m=matById(e.mat),t=m?.topicos.find(x=>x.id===e.top);abrirProf(`Errei esta questão${m?' de '+m.nome:''}${t?' / '+t.nome:''}: "${e.q}". O certo era: "${e.r}". Motivo que anotei: ${e.motivo}. Me explica onde está a pegadinha e depois me faz uma questão parecida.${t?' [top:'+t.id+']':''}`)}}
+ else if(d.qask){const q=qs[+d.qask];if(q){const t=matById(q.mat)?.topicos.find(x=>x.id===q.top);abrirProf(`Errei esta questão: "${q.enunciado}" Alternativas: ${q.alternativas.map((a,j)=>'ABCDE'[j]+') '+a).join(' ')}. Marquei ${q.resp>=0?'ABCDE'[q.resp]:'nada'}; o gabarito é ${'ABCDE'[q.correta]}. Por que eu errei?${t?' [top:'+t.id+']':''}`)}}
  else if(d.q){rate(+d.q)}
  else if(d.ans!==undefined){answer(b)}
 });
@@ -566,7 +592,7 @@ Responda SOMENTE com JSON: {"questoes":[{${mix?'"mat":"id",':''}"enunciado":"...
  btn.disabled=false;btn.textContent='Gerar mais questões'};
 function drawQs(){const L='ABCDE',rev=!qProva||qEnt;$('#qOut').innerHTML=qs.map((q,i)=>`<div class="box"><h3>Questão ${i+1}${q.mat&&$('#qMat').value==='mix'?' · '+esc(matById(q.mat)?.nome||''):''}</h3><p>${esc(q.enunciado)}</p>
  ${q.alternativas.map((a,j)=>{const cls=!rev?(j===q.resp?'sel':''):q.resp===null?'':j===q.correta?'ok':j===q.resp?'bad':'';return `<button class="opt ${cls}" data-ans="${i}|${j}" ${rev&&q.resp!==null?'disabled':''}><span class="bub">${q.alternativas.length===2?(j?'E':'C'):L[j]}</span><span>${esc(a)}</span></button>`}).join('')}
- ${rev&&q.resp!==null?`<p><b>${q.resp===q.correta?'Acertou.':q.resp<0?'Em branco.':'Errou.'}</b>${qAlvo&&q.ms?` <small class="${q.ms>qAlvo*6e4?'bad':'lbl'}">(${mmss(q.ms)})</small>`:''} ${esc(q.comentario)}</p>${q.resp!==q.correta?`<button class="sm" data-tofc="${i}">Virar flashcard</button>`:''}`:''}</div>`).join('')+
+ ${rev&&q.resp!==null?`<p><b>${q.resp===q.correta?'Acertou.':q.resp<0?'Em branco.':'Errou.'}</b>${qAlvo&&q.ms?` <small class="${q.ms>qAlvo*6e4?'bad':'lbl'}">(${mmss(q.ms)})</small>`:''} ${esc(q.comentario)}</p>${q.resp!==q.correta?`<div class="row"><button class="sm" data-qask="${i}">Discutir com o professor</button><button class="sm" data-tofc="${i}">Virar flashcard</button></div>`:''}`:''}</div>`).join('')+
  (!rev?`<div class="box"><div class="row"><span>${qs.filter(q=>q.resp!==null).length} de ${qs.length} marcadas. Dá para trocar a resposta até entregar.</span><button class="pri" id="qEntregar">Entregar simulado</button></div></div>`:'')+
  (rev&&qs.every(q=>q.resp!==null)?`<div class="box"><b>Resultado: ${qs.filter(q=>q.resp===q.correta).length}/${qs.length}</b>${qAlvo?` · tempo ${mmss(qs.reduce((a,q)=>a+(q.ms||0),0))}, média ${mmss(qs.reduce((a,q)=>a+(q.ms||0),0)/qs.length)} por questão; nas erradas, ${qs.some(q=>q.resp!==q.correta)?mmss(qs.filter(q=>q.resp!==q.correta).reduce((a,q)=>a+(q.ms||0),0)/qs.filter(q=>q.resp!==q.correta).length):'—'}`:''} — registrado no painel. Os erros foram para o <a href="#erros">caderno de erros</a>.</div>`:'')}
 function answer(b){const [i,j]=b.dataset.ans.split('|').map(Number),q=qs[i];
@@ -593,6 +619,104 @@ $('#qOut').addEventListener('click',e=>{if(e.target.id==='qEntregar'){const br=q
  const b=e.target.closest('[data-tofc]');if(!b)return;const q=qs[+b.dataset.tofc];
  S.cards.push({id:uid(),mat:q.mat,f:q.enunciado,v:q.alternativas[q.correta]+' — '+q.comentario,due:day(),ef:2.5,rep:0,int:0});b.disabled=true;b.textContent='Virou flashcard';save()});
 
+/* ---------- professor (conversa) ---------- */
+let profSt='pending',busy=false,ctrl=null,chat=[];const CK='goru-chat';
+try{chat=JSON.parse(localStorage.getItem(CK)||'[]')}catch(e){chat=[]}
+const saveChat=()=>{try{localStorage.setItem(CK,JSON.stringify(chat.filter(m=>!m.local).slice(-60)))}catch(e){}};
+function findT(id){for(const m of S.mats){const t=m.topicos.find(x=>x.id===id);if(t)return {m,t}}return null}
+function pendentes(n){const hoje=day(),dt=k=>k===2?S.prova2:S.prova,ord={p:0,'':1,l:2},c=[];
+ S.mats.forEach(m=>{const d=dt(m.prova||1)||'9999';if(d<hoje)return;m.topicos.forEach((t,i)=>{if(!t.feito)c.push({m,t,d,i})})});
+ return c.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:ord[a.t.nivel||'']-ord[b.t.nivel||'']||(b.m.peso||1)-(a.m.peso||1)||a.i-b.i).slice(0,n)}
+function contexto(){const hoje=day(),{fracos,semM}=analise(hoje),dd=x=>Math.round((new Date(x+'T12:00')-new Date(hoje+'T12:00'))/864e5);
+ const L=[`Hoje: ${hoje}. Banca: FURB (concurso IMA/SC).`];
+ [[1,S.prova],[2,S.prova2]].forEach(([k,d])=>{if(d&&dd(d)>=0)L.push(`${k}ª prova em ${d} (faltam ${dd(d)} dias).`)});
+ L.push(`Meta diária: ${S.meta||3}h. Estudado hoje: ${hm(S.sessoes.filter(x=>x.dia===hoje).reduce((a,x)=>a+x.min,0))}.`);
+ L.push('Matérias (peso, progresso, acerto):');
+ S.mats.forEach(m=>{const ss=S.sessoes.filter(x=>x.mat===m.id),q=ss.reduce((a,x)=>a+(+x.q||0),0),a=ss.reduce((a,x)=>a+(+x.a||0),0);
+  L.push(`- ${m.nome} [${m.prova||1}ª prova, peso ${m.peso||1}]: ${m.topicos.filter(t=>t.feito).length}/${m.topicos.length} tópicos${q?', acerto '+Math.round(a/q*100)+'% em '+q+' questões':''}`)});
+ const pl=pendentes(6);if(pl.length)L.push('Próximos tópicos do plano: '+pl.map(x=>`${x.t.nome} (${x.m.nome}) [top:${x.t.id}]`).join('; '));
+ if(fracos.length)L.push('PONTOS FRACOS: '+fracos.map(x=>`${x.t.nome} (${x.m.nome}): ${x.why.join(', ')} [top:${x.t.id}]`).join('; '));
+ const rv=S.revisoes.filter(r=>!r.feita&&r.data<=hoje).map(r=>findT(r.top)).filter(Boolean);if(rv.length)L.push('Revisões vencidas: '+rv.map(x=>`${x.t.nome} [top:${x.t.id}]`).join('; '));
+ if(semM.length)L.push('Estudou e não marcou como concluído: '+semM.map(x=>`${x.t.nome} [top:${x.t.id}]`).join('; '));
+ const er=S.erros.filter(e=>!e.revisto).slice(-5);if(er.length)L.push('Últimos erros abertos no caderno:\n'+er.map(e=>{const f=findT(e.top);return `- ${matById(e.mat)?.nome||''}${f?' / '+f.t.nome:''}: "${String(e.q).slice(0,160)}" → certo: "${String(e.r).slice(0,160)}" (motivo: ${e.motivo})`}).join('\n'));
+ return L.join('\n')}
+const INSTR=`Você é o PROFESSOR dentro de um app de estudos para concurso público brasileiro (banca FURB, concurso do IMA/SC). Fale português do Brasil, como um professor de cursinho experiente, direto e sem bajulação: se o aluno errar ou raciocinar mal, diga claramente onde e por quê.
+Como ensinar:
+- Explique por partes curtas (no máximo ~120 palavras por resposta), com exemplo concreto e o dispositivo de lei quando houver (cite artigo e lei). Use só legislação vigente; se não tiver certeza de um detalhe, diga.
+- Termine TODA resposta com uma pergunta ao aluno: de verificação ("então, o que acontece se…?") ou de escolha do próximo passo.
+- Quando o aluno pedir para ser testado: faça UMA questão por vez no estilo FURB (enunciado + alternativas A a E, uma correta), espere a resposta, corrija com fundamento e só então passe à próxima. Depois de cada resposta use a ferramenta registrar_questoes (feitas=1, acertos 0 ou 1). Se ele errar, use anotar_erro com o motivo mais provável.
+- Aponte pegadinhas típicas da banca (exceções, prazos, "sempre/nunca", troca de competência).
+- Quando o aluno disser que entendeu bem um tópico do plano, ofereça marcá-lo como concluído (concluir_topico) — só marque com o "sim" dele. Ofereça criar flashcards dos pontos-chave (criar_flashcards) ao fim de uma explicação.
+- Use os dados do aluno abaixo para orientar: priorize pontos fracos e revisões vencidas; quando ele perguntar o que estudar, decida e justifique em 2 frases.
+- Tópicos têm ids no formato [top:ID]; use-os nas ferramentas. Se não tiver o id, use buscar_topicos. Nunca mostre ids ao aluno.
+Formato: parágrafos curtos, **negrito** para termos-chave, listas com "- ". Sem títulos com #, sem tabelas.`;
+function addAcao(txt){const m=chat[chat.length-1];if(m&&m.r==='p'){(m.acoes??=[]).push(txt);drawChat()}}
+const NIV={prioridade:'p',normal:'',"por cima":'l'};
+const TOOLS=[
+ {name:'buscar_topicos',description:'Procura tópicos do edital do aluno pelo nome ou matéria. Retorna ids para as outras ferramentas.',inputSchema:{type:'object',properties:{texto:{type:'string'}},required:['texto']},
+  execute:({texto})=>{const q=nk(texto),r=[];S.mats.forEach(m=>m.topicos.forEach(t=>{if(nk(t.nome).includes(q)||nk(m.nome).includes(q))r.push({top_id:t.id,topico:t.nome,materia:m.nome,concluido:!!t.feito})}));return r.slice(0,12)}},
+ {name:'concluir_topico',description:'Marca um tópico como concluído e agenda revisões de 1, 7 e 30 dias. Só use depois que o aluno confirmar.',inputSchema:{type:'object',properties:{top_id:{type:'string'}},required:['top_id']},
+  execute:({top_id})=>{const f=findT(top_id);if(!f)throw new Error('tópico não encontrado; use buscar_topicos');setFeito(f.m.id,f.t,true);save();addAcao('✓ Concluído: '+f.t.nome+' (revisões agendadas)');return 'ok'}},
+ {name:'criar_flashcards',description:'Cria flashcards para o aluno revisar (máx. 8 por vez). Frente curta (pergunta), verso com a resposta e o fundamento.',inputSchema:{type:'object',properties:{top_id:{type:'string'},cards:{type:'array',items:{type:'object',properties:{frente:{type:'string'},verso:{type:'string'}},required:['frente','verso']}}},required:['cards']},
+  execute:({top_id,cards})=>{const f=top_id?findT(top_id):null,mat=f?f.m.id:(S.mats[0]?.id||'');const ok=(cards||[]).slice(0,8).filter(c=>c&&c.frente&&c.verso);
+   ok.forEach(c=>S.cards.push({id:uid(),mat,top:f?f.t.id:'',f:String(c.frente),v:String(c.verso),due:day(),ef:2.5,rep:0,int:0}));save();addAcao('✓ '+ok.length+' flashcard(s) criados');return ok.length+' criados'}},
+ {name:'anotar_erro',description:'Anota um erro do aluno no caderno de erros.',inputSchema:{type:'object',properties:{top_id:{type:'string'},enunciado:{type:'string'},resposta_certa:{type:'string'},motivo:{type:'string',enum:MOTIVOS}},required:['enunciado','resposta_certa']},
+  execute:({top_id,enunciado,resposta_certa,motivo})=>{const f=top_id?findT(top_id):null;S.erros.push({id:uid(),mat:f?f.m.id:'',top:f?f.t.id:'',q:String(enunciado),r:String(resposta_certa),motivo:MOTIVOS.includes(motivo)?motivo:MOTIVOS[0],dia:day(),revisto:false});save();addAcao('✓ Erro anotado no caderno');return 'ok'}},
+ {name:'registrar_questoes',description:'Registra questões respondidas pelo aluno nesta conversa (para a taxa de acerto do painel).',inputSchema:{type:'object',properties:{top_id:{type:'string'},feitas:{type:'integer'},acertos:{type:'integer'}},required:['feitas','acertos']},
+  execute:({top_id,feitas,acertos})=>{const f=top_id?findT(top_id):null,q=Math.max(0,Math.min(50,+feitas||0)),a=Math.max(0,Math.min(q,+acertos||0));if(!q)return 'nada';
+   S.sessoes.push({id:uid(),dia:day(),mat:f?f.m.id:'',top:f?f.t.id:'',min:0,q,a});save();addAcao('✓ Registrado: '+a+'/'+q+' acerto'+(q>1?'s':''));return 'ok'}},
+ {name:'definir_nivel',description:'Define a profundidade de um tópico no plano: prioridade, normal ou por cima.',inputSchema:{type:'object',properties:{top_id:{type:'string'},nivel:{type:'string',enum:['prioridade','normal','por cima']}},required:['top_id','nivel']},
+  execute:({top_id,nivel})=>{const f=findT(top_id);if(!f)throw new Error('tópico não encontrado');f.t.nivel=NIV[nivel]??'';save();addAcao('✓ '+f.t.nome+': '+nivel);return 'ok'}}];
+function md(t){const e=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\[top:[^\]]*\]/g,'');
+ return e.split(/\n{2,}/).map(b=>{const ls=b.split('\n').filter(x=>x.trim());if(!ls.length)return '';
+  if(ls.every(x=>/^\s*[-*•] /.test(x)))return '<ul>'+ls.map(x=>'<li>'+x.replace(/^\s*[-*•] /,'')+'</li>').join('')+'</ul>';
+  if(ls.every(x=>/^\s*\d+[.)] /.test(x)))return '<ol>'+ls.map(x=>'<li>'+x.replace(/^\s*\d+[.)] /,'')+'</li>').join('')+'</ol>';
+  return '<p>'+ls.map(x=>x.replace(/^#+\s*/,'')).join('<br>')+'</p>'}).join('')}
+function saudacao(){const hoje=day(),h=new Date().getHours(),{fracos}=analise(hoje),dd=x=>Math.round((new Date(x+'T12:00')-new Date(hoje+'T12:00'))/864e5);
+ const pv=[S.prova,S.prova2].filter(x=>x&&dd(x)>=0).sort(),rv=S.revisoes.filter(r=>!r.feita&&r.data<=hoje).length,pl=pendentes(1)[0];
+ let t=(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+'! ';
+ if(pv.length)t+=`Faltam **${dd(pv[0])} dias** para a ${pv[0]===S.prova?'1ª':'2ª'} prova. `;
+ const it=[];if(rv)it.push(`**${rv} revis${rv>1?'ões vencidas':'ão vencida'}**`);if(fracos.length)it.push(`um ponto fraco em **${esc(fracos[0].t.nome)}**`);
+ if(it.length)t+='Você tem '+it.join(' e ')+'. ';if(pl)t+=`O próximo tópico do plano é **${esc(pl.t.nome)}**.`;t+='\n\n';
+ t+=profSt==='off'?'O professor só conversa quando o app é aberto pelo link do Claude. Aberto assim, as outras abas continuam funcionando.':'Me diga o que quer: eu explico, tiro dúvida ou te testo com questões no estilo FURB. Ou escolha uma opção abaixo.';
+ return t}
+function chips(){const last=chat[chat.length-1],c=[];
+ if(!chat.length||!last||last.local){const {fracos}=analise(day()),pl=pendentes(1)[0],f=fracos[0];
+  c.push(['O que eu estudo agora?','O que eu devo estudar agora? Decide por mim com base no meu plano, pontos fracos e revisões.']);
+  if(pl)c.push(['Me explica: '+pl.t.nome,`Me explica "${pl.t.nome}" (${pl.m.nome}) desde o começo, por partes, no recorte da FURB. [top:${pl.t.id}]`]);
+  if(f)c.push(['Me testa em '+f.t.nome,`Me testa em "${f.t.nome}" (${f.m.nome}): uma questão por vez no estilo FURB. [top:${f.t.id}]`]);
+  else if(pl)c.push(['Me testa em '+pl.t.nome,`Me testa em "${pl.t.nome}" (${pl.m.nome}): uma questão por vez no estilo FURB. [top:${pl.t.id}]`]);
+  if(S.erros.some(e=>!e.revisto))c.push(['Revisar meus erros','Vamos revisar meus erros abertos do caderno, um por vez: me pergunte de novo cada um sem mostrar a resposta.']);
+  c.push(['Monta meu dia','Monta meu dia de estudo de hoje com horários, considerando minha meta, revisões e plano.'])}
+ else if(last.r==='p'&&!busy)c.push(['Explica mais simples','Não entendi. Explica de um jeito mais simples, com um exemplo do dia a dia.'],['Me dá um exemplo','Me dá um exemplo prático de como isso cai na prova.'],['Me testa nisso','Me testa nisso: uma questão estilo FURB.'],['Cria flashcards disso','Cria flashcards com os pontos-chave do que vimos.'],['Entendi, próximo','Entendi. Pode seguir para a próxima parte.']);
+ return c}
+let chipList=[];
+function drawChat(rolar){const log=$('#cLog');if(!log)return;const perto=rolar||log.scrollHeight-log.scrollTop-log.clientHeight<90;
+ if(!chat.length||(chat.length===1&&chat[0].local))chat=[{r:'p',t:saudacao(),local:true}];
+ log.innerHTML=chat.map(m=>m.r==='u'?`<div class="msg u">${esc(m.t).replace(/\[top:[^\]]*\]/g,'')}</div>`:`<div class="msg p${m.err?' err':''}">${m.t&&m.t!=='Thinking...'?md(m.t):'<span class="pens">Pensando…</span>'}${(m.acoes||[]).map(a=>`<span class="acao">${esc(a)}</span>`).join('')}</div>`).join('');
+ if(perto)log.scrollTop=log.scrollHeight;
+ chipList=profSt==='on'?chips():[];$('#cChips').innerHTML=chipList.map((c,i)=>`<button type="button" data-chip="${i}">${esc(c[0])}</button>`).join('');
+ const off=profSt!=='on';$('#cIn').disabled=off;$('#cSend').disabled=off||busy;$('#cSend').hidden=busy;$('#cStop').hidden=!busy;
+ $('#cIn').placeholder=profSt==='pending'?'Conectando ao professor…':off?'Disponível só pelo link do Claude':'Escreva sua dúvida ou sua resposta…'}
+async function enviar(txt){txt=String(txt||'').trim();if(!txt||busy||!sample)return;
+ chat=chat.filter(m=>!m.local);chat.push({r:'u',t:txt});const msg={r:'p',t:'',acoes:[]};chat.push(msg);busy=true;drawChat(true);ctrl=new AbortController();
+ const hist=[];chat.slice(0,-1).slice(-16).forEach(m=>{if(!m.t||m.err)return;const role=m.r==='u'?'user':'assistant',content=m.t;const l=hist[hist.length-1];if(l&&l.role===role)l.content+='\n\n'+content;else hist.push({role,content})});
+ while(hist.length&&hist[0].role!=='user')hist.shift();
+ if(hist.length)hist[0]={role:'user',content:INSTR+'\n\nDADOS DO ALUNO (atualizados agora):\n'+contexto()+'\n\n---\nMensagem do aluno:\n'+hist[0].content};
+ try{const r=await sample(hist,{modelTier:'default',cache:false,signal:ctrl.signal,tools:TOOLS,onText:({text})=>{msg.t=text;drawChat()}});
+  msg.t=(r&&r.text)||msg.t||'(sem resposta)';if(r&&r.truncated)msg.t+='\n\n_(Resposta cortada. Escreva "continua".)_'}
+ catch(e){if(ctrl.signal.aborted){msg.t=(msg.t&&msg.t!=='Thinking...'?msg.t+'\n\n':'')+'(interrompido)'}
+  else{msg.err=true;msg.t=e?.code==='not_granted'?'Você não autorizou o uso da IA. Para conversar, permita quando o Claude pedir.':e?.code==='rate_limited'?'Limite de uso atingido. Tente de novo em alguns minutos.':'Não consegui responder agora. Tente de novo.'}}
+ busy=false;ctrl=null;saveChat();drawChat()}
+function abrirProf(txt){location.hash='#professor';setTimeout(()=>{if(profSt==='on')enviar(txt);else{$('#cIn').value=txt.replace(/\s*\[top:[^\]]*\]/g,'');toast('O professor só conversa pelo link do Claude.')}},0)}
+$('#cForm').onsubmit=e=>{e.preventDefault();const v=$('#cIn').value;$('#cIn').value='';$('#cIn').style.height='';enviar(v)};
+$('#cIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#cForm').requestSubmit()}});
+$('#cIn').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(180,t.scrollHeight)+'px'});
+$('#cStop').onclick=()=>ctrl?.abort();
+$('#cChips').addEventListener('click',e=>{const b=e.target.closest('[data-chip]');if(b)enviar(chipList[+b.dataset.chip][1])});
+$('#cNova').onclick=e=>{const b=e.target;if(busy)return;if(chat.some(m=>!m.local)&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Apagar a conversa?';setTimeout(()=>{delete b.dataset.sure;b.textContent='Nova conversa'},3000);return}
+ delete b.dataset.sure;b.textContent='Nova conversa';chat=[];saveChat();drawChat(true)};
+
 /* ---------- backup ---------- */
 const BK='goru-bkp',bkDia=()=>{try{return localStorage.getItem(BK)||''}catch(e){return ''}},bkOk=()=>{try{localStorage.setItem(BK,day())}catch(e){}render()};
 const bkJSON=()=>JSON.stringify({...S,exportadoEm:day()});
@@ -617,7 +741,7 @@ try{const T=JSON.parse(localStorage.getItem(TK)||'null');if(T&&(T.acc||T.run)){(
  $('#tPomo').textContent=pomo?'Cronômetro livre':'Modo pomodoro 25/5';$('#tStart').textContent=run?'Pausar':'Continuar';if(run)tick=setInterval(showClock,250);toast('Sessão em andamento recuperada')}}catch(e){}
 showClock();
 if(window.claude?.use){
- claude.use('sample').then(s=>{sample=s;if(!s){$('#qGen').disabled=$('#qAulaBtn').disabled=true;$('#qAvail').textContent='A geração de questões por IA só funciona quando o app está aberto dentro do Claude.'}}).catch(()=>{});
+ claude.use('sample').then(s=>{sample=s;profSt=s?'on':'off';drawChat();if(!s){$('#qGen').disabled=$('#qAulaBtn').disabled=true;$('#qAvail').textContent='A geração de questões por IA só funciona quando o app está aberto dentro do Claude.'}}).catch(()=>{profSt='off';drawChat()});
  Promise.all([claude.use('db'),claude.use('user')]).then(async([d,u])=>{if(!d||!u){syncSt='off';$('#sync').textContent='Salvo só neste navegador';render();return}db=d;const id=await u.id();docRef=db.collection('data/users/'+id).doc('estado');
   $('#sync').textContent='Conectando à sua conta…';const off=()=>{syncSt='off';$('#sync').textContent='Salvo só neste navegador';render()};const to=setTimeout(off,10000);
   try{const snap=await docRef.get();clearTimeout(to);
@@ -625,7 +749,7 @@ if(window.claude?.use){
      try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}remoteReady=true;if(JSON.stringify(S)!==antes){push();toast('Dados deste aparelho unidos aos da sua conta')}}}
    else if(!snap.metadata?.fromCache){remoteReady=true;if(!seeded)push()}
    if(remoteReady){syncSt='on';$('#sync').textContent='Sincronizado na sua conta';render()}else off()}catch(e){clearTimeout(to);off()}}).catch(()=>{syncSt='off';render()});
-}else{syncSt='off';$('#sync').textContent='Salvo só neste navegador';render();$('#qGen').disabled=$('#qAulaBtn').disabled=true;$('#qAvail').textContent='A geração de questões por IA só funciona quando o app está aberto dentro do Claude. O resto funciona offline neste navegador.'}
+}else{profSt='off';syncSt='off';$('#sync').textContent='Salvo só neste navegador';render();$('#qGen').disabled=$('#qAulaBtn').disabled=true;$('#qAvail').textContent='A geração de questões por IA só funciona quando o app está aberto dentro do Claude. O resto funciona offline neste navegador.'}
 }
 </script>
 </body>

@@ -2,6 +2,7 @@
 
 App web de um arquivo só (`index.html`), sem instalação. Abra no navegador.
 
+- **Professor** (tela inicial): conversa com um professor de IA que conhece seu edital, pontos fracos, erros e plano. Explica por partes e sempre devolve uma pergunta, testa uma questão por vez no estilo FURB e corrige com fundamento, e age por você: registra acertos, anota erros, cria flashcards e conclui tópicos (com sua confirmação). Botões "Aula", "Perguntar ao professor" e "Discutir com o professor" levam a conversa para o tópico ou erro certo. Só funciona aberto pelo link do Claude.
 - **Painel**: horas do dia vs. meta, sequência de dias, revisões pendentes, % de acerto, edital por matéria, últimos 14 dias.
 - **Prazos e plano da semana**: ritmo de tópicos/semana por prova (cada matéria pertence à 1ª ou 2ª prova), progresso da semana e lista do que estudar, ordenada por prazo, prioridade e peso.
 - **Profundidade por tópico**: Prioridade / Normal / Por cima.
