@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Armaduras elementais</title>
+<meta name="claude:search" content="Visualizador 3D de vinte armaduras de fantasia, cinco para cada elemento: água, fogo, raio e espaço. A pessoa escolhe o elemento e a armadura, gira, aproxima, separa as peças e liga ou desliga os efeitos animados. Tela cheia em cor escura do elemento. Também serve como galeria de personagens ou seletor de skins.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Germania+One&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#06303a;--ac:#5ff2ff;--ink:#f3f6f7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;transition:background-color .5s}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+canvas:focus-visible{outline:3px solid var(--ac);outline-offset:-3px}
+main{position:relative;height:100%;max-width:1240px;margin:auto;padding:20px 20px 16px;display:grid;grid-template:auto 1fr auto/minmax(0,300px) 1fr;gap:12px;pointer-events:none}
+main>*{pointer-events:auto}
+h1{font:400 20px/1.1 "Germania One",Georgia,serif;margin:0;align-self:center}
+nav,.op{display:flex;gap:6px;flex-wrap:wrap}
+nav{justify-content:flex-end}
+button{font:600 16px/1.2 Barlow,system-ui,sans-serif;color:inherit;background:none;border:0;border-radius:6px;min-height:44px;padding:8px 14px;cursor:pointer;text-align:left}
+button:hover{background:#ffffff1a}
+button:focus-visible{outline:3px solid var(--ac);outline-offset:1px}
+nav button[aria-pressed=true],.op button[aria-pressed=true]{background:var(--ac);color:#0b0b12}
+.op button{background:#0000004d}
+#lista{align-self:center;display:grid;gap:2px;margin:0;padding:0;list-style:none}
+#lista button{width:100%;font-weight:400;font-size:17px}
+#lista button[aria-pressed=true]{font:400 32px/1.05 "Germania One",Georgia,serif;color:var(--ac)}
+.info{grid-row:3;grid-column:1/-1;display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.info p{margin:0;max-width:44ch}
+#classe{font-weight:600}
+#erro{position:fixed;inset:0;place-content:center;padding:24px;text-align:center;display:none}
+@media(max-width:700px){main{grid-template:auto auto 1fr auto auto/1fr;padding:12px;gap:8px}
+ nav{justify-content:space-between;flex-wrap:nowrap}nav button{padding:8px 12px}
+ #lista{grid-row:4;display:flex;overflow-x:auto;scroll-snap-type:x proximity}#lista li{flex:none;scroll-snap-align:start}
+ #lista button,#lista button[aria-pressed=true]{font:600 16px/1.2 Barlow,system-ui,sans-serif;width:auto;background:#0000004d;margin-right:6px}
+ .info{grid-row:5}.op{flex-wrap:nowrap;width:100%}.op button{flex:1;padding:8px 6px;font-size:14px;text-align:center}}
+@media(prefers-reduced-motion:reduce){body{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="tela" tabindex="0" role="img" aria-label="Armadura em 3D. Arraste para girar."></canvas>
+<main>
+  <h1>Armaduras elementais</h1>
+  <nav id="elementos" aria-label="Elemento"></nav>
+  <ul id="lista" aria-label="Armaduras do elemento"></ul>
+  <div class="info">
+    <p aria-live="polite"><span id="classe"></span> <span id="texto">Carregando as armaduras…</span></p>
+    <div class="op">
+      <button id="girar" aria-pressed="true">Girar</button>
+      <button id="efeitos" aria-pressed="true">Efeitos</button>
+      <button id="corpo" aria-pressed="true">Manequim</button>
+      <button id="separar" aria-pressed="false">Separar peças</button>
+    </div>
+  </div>
+</main>
+<div id="erro">Não foi possível abrir o 3D neste navegador. Ative a aceleração gráfica (WebGL) ou tente em outro navegador.</div>
+<script type="module">
+const falha = e => { console.error(e); document.getElementById('erro').style.display = 'grid'; document.querySelector('main').hidden = true; };
+try {
+const THREE = await import('three');
+const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+const { EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js');
+const { RenderPass } = await import('three/addons/postprocessing/RenderPass.js');
+const { UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js');
+const { OutputPass } = await import('three/addons/postprocessing/OutputPass.js');
+const { ELEMENTOS, CLASSES, criarArmadura, criarManequim, id } = await import('./armaduras.js');
+
+const $ = i => document.getElementById(i), tela = $('tela');
+const COR = { agua: ['#06303a', '#5ff2ff'], fogo: ['#3a0d08', '#ffa04a'], raio: ['#17206b', '#ffe94a'], espaco: ['#160d2b', '#cda4ff'] };
+const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const est = { el: 'agua', i: 4, girar: !calmo, efeitos: true, corpo: true, separar: false };
+
+const r = new THREE.WebGLRenderer({ canvas: tela, antialias: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+const cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 40);
+cena.background = new THREE.Color();
+cena.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture; cena.environmentIntensity = .75;
+const sol = new THREE.DirectionalLight('#fff4e6', 2.6); sol.position.set(2.2, 3.6, 3); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -.0006; sol.shadow.normalBias = .012;
+Object.assign(sol.shadow.camera, { left: -1.4, right: 1.4, top: 1.6, bottom: -1.6, near: .5, far: 9 }); sol.target.position.y = 1;
+const contraE = new THREE.SpotLight('#fff', 60, 9, .7, .8), contraD = contraE.clone(); contraE.position.set(-2.4, 2.4, -2.2); contraD.position.set(2.6, 1.4, -2.2);
+for (const l of [contraE, contraD]) { l.target.position.set(0, 1.1, 0); cena.add(l, l.target); }
+const chao = new THREE.Mesh(new THREE.CylinderGeometry(.85, .95, .08, 72), new THREE.MeshStandardMaterial({ roughness: .55, metalness: .4 })); chao.position.y = -.041; chao.receiveShadow = true;
+const aro = new THREE.Mesh(new THREE.TorusGeometry(.85, .006, 8, 96).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial());
+const boneco = criarManequim(); cena.add(sol, sol.target, chao, aro, boneco);
+
+// Partículas do elemento: bolhas sobem, brasas ondulam, faíscas piscam, estrelas orbitam.
+const N = 260, sem = new Float32Array(N * 3); for (let k = 0; k < N * 3; k++) sem[k] = Math.random();
+const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(sem, 3));
+const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, k: { value: 0 }, c: { value: new THREE.Color() }, px: { value: 1 } },
+  vertexShader: `uniform float t,k,px;varying float a;void main(){vec3 s=position;float an=s.x*6.2832,R=.35+s.y*.9,h=fract(s.z+t*(.05+s.y*.06));vec3 p;
+    if(k<.5){p=vec3(sin(an+sin(t+s.x*9.)*.15)*R,h*2.3,cos(an)*R);a=sin(h*3.14);}
+    else if(k<1.5){h=fract(s.z+t*(.12+s.y*.16));R*=1.-h*.35;p=vec3(sin(an+h*2.)*R+sin(t*2.+s.x*30.)*.05,h*2.4,cos(an+h*2.)*R);a=(1.-h)*1.2;}
+    else if(k<2.5){float q=floor(t*7.+s.x*7.);vec3 z=fract(sin(vec3(q*1.3+s.y*91.,q*2.1+s.z*57.,q*3.7+s.x*33.))*4375.5);an=z.x*6.28;R=.35+z.z*.7;p=vec3(sin(an)*R,z.y*2.2,cos(an)*R);a=step(.62,fract(s.y*13.+q*.37));}
+    else{an+=t*(.12+.25*(1.-s.y));R=.5+s.y*1.5;p=vec3(sin(an)*R,1.05+(s.z-.5)*1.9+sin(an)*.2,cos(an)*R);a=.5+.5*sin(t*2.+s.x*40.);}
+    vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=px*(k<.5?26.:k<1.5?17.:14.)*(.35+s.y)/-m.z;}`,
+  fragmentShader: `uniform vec3 c;uniform float k;varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float f=k<.5?smoothstep(.6,.92,d)*(1.-smoothstep(.92,1.,d))+.12:pow(1.-d,1.6);gl_FragColor=vec4(c,f*a*.9);}` });
+const pontos = new THREE.Points(pg, pm); pontos.frustumCulled = false; cena.add(pontos);
+
+const comp = new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .42, .55, .82); comp.addPass(new RenderPass(cena, cam)); comp.addPass(bloom); comp.addPass(new OutputPass());
+const ctl = new OrbitControls(cam, tela); Object.assign(ctl, { enableDamping: true, enablePan: false, minDistance: 1.6, maxDistance: 9, minPolarAngle: .5, maxPolarAngle: 1.75, autoRotateSpeed: 1.4 });
+
+let atual, mix, abre = 0, pecas = [];
+const cache = new Map();
+function soltar(a) { a.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+function mostrar() {
+  const { el, i } = est, k = id(el, i), [fundo, ac] = COR[el], dados = ELEMENTOS[el].itens[i];
+  if (atual) cena.remove(atual);
+  if (!cache.has(k)) { cache.set(k, criarArmadura(el, i)); if (cache.size > 6) { const v = cache.keys().next().value; soltar(cache.get(v)); cache.delete(v); } }
+  atual = cache.get(k); cena.add(atual);
+  mix = new THREE.AnimationMixer(atual); mix.clipAction(atual.animations[0]).play();
+  pecas = atual.children.filter(o => !o.name.startsWith('FX_')); pecas.forEach(o => { o.userData.p0 ||= o.position.clone(); });
+  document.documentElement.style.setProperty('--bg', fundo); document.documentElement.style.setProperty('--ac', ac);
+  cena.background.set(fundo); chao.material.color.set(fundo).multiplyScalar(1.6); aro.material.color.set(dados[6]); contraE.color.set(dados[6]); contraD.color.set(dados[4]);
+  pm.uniforms.k.value = Object.keys(ELEMENTOS).indexOf(el); pm.uniforms.c.value.set(dados[6]);
+  $('classe').textContent = CLASSES[i] + '.'; $('texto').textContent = dados[1];
+  tela.setAttribute('aria-label', `${dados[0]} em 3D. Arraste para girar.`);
+  $('elementos').innerHTML = Object.entries(ELEMENTOS).map(([e, d]) => `<button id="el-${e}" aria-pressed="${e === el}">${d.nome}</button>`).join('');
+  $('lista').innerHTML = ELEMENTOS[el].itens.map((d, j) => `<li><button id="it-${j}" aria-pressed="${j === i}">${d[0]}</button></li>`).join('');
+  opcoes();
+}
+function opcoes() {
+  for (const o of ['girar', 'efeitos', 'corpo', 'separar']) $(o).setAttribute('aria-pressed', est[o]);
+  ctl.autoRotate = est.girar; pontos.visible = est.efeitos; boneco.visible = est.corpo && !est.separar;
+  atual.children.forEach(o => { if (o.name.startsWith('FX_')) o.visible = est.efeitos && !est.separar; });
+}
+function ir(el, i, foco) { est.el = el; est.i = (i + 5) % 5; history.replaceState(null, '', '#' + id(el, est.i)); mostrar(); if (foco) $(foco)?.focus(); $('it-' + est.i).scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+function doHash() { const m = location.hash.match(/^#(agua|fogo|raio|espaco)-([1-5])$/); if (m) { est.el = m[1]; est.i = m[2] - 1; } mostrar(); }
+$('elementos').onclick = e => { const b = e.target.closest('button'); if (b) ir(b.id.slice(3), est.i, b.id); };
+$('lista').onclick = e => { const b = e.target.closest('button'); if (b) ir(est.el, +b.id.slice(3), b.id); };
+for (const o of ['girar', 'efeitos', 'corpo', 'separar']) $(o).onclick = () => { est[o] = !est[o]; opcoes(); };
+addEventListener('keydown', e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); ir(est.el, est.i + d, document.activeElement?.id.startsWith('it-') ? 'it-' + (est.i + d + 5) % 5 : ''); } });
+addEventListener('hashchange', doHash);
+
+function medir() {
+  const w = innerWidth, h = innerHeight, fino = w <= 700; r.setSize(w, h, false); comp.setPixelRatio(r.getPixelRatio()); comp.setSize(w, h); pm.uniforms.px.value = r.getPixelRatio() * h / 900;
+  cam.aspect = w / h; if (!fino) cam.setViewOffset(w, h, -Math.min(120, w * .08), 0, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix();
+  const d = Math.max(4.7, 3.7 / Math.max(.45, Math.min(cam.aspect, 1))); const v = cam.position.clone().sub(ctl.target); if (v.lengthSq() < .01) v.set(.42, .12, 1); ctl.target.set(0, .98, 0); cam.position.copy(ctl.target).add(v.setLength(d)); ctl.update();
+}
+cam.position.copy(ctl.target); medir(); addEventListener('resize', medir); doHash();
+const rel = new THREE.Clock(); let T = 0;
+r.setAnimationLoop(() => {
+  const dt = Math.min(.05, rel.getDelta()); if (!calmo) { mix.update(dt); T += dt; } pm.uniforms.t.value = T + 20;
+  abre += ((est.separar ? 1 : 0) - abre) * (calmo ? 1 : 1 - Math.exp(-dt * 7));
+  for (const o of pecas) { const p = o.userData.p0; o.position.set(p.x * (1 + abre * 1.1), 1 + (p.y - 1) * (1 + abre * .38), p.z + (o.name === 'Capa' ? -abre * .5 : 0)); }
+  ctl.update(); comp.render();
+});
+} catch (e) { falha(e); }
+</script>
+</body>
+</html>

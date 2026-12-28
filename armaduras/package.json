@@ -1,0 +1,13 @@
+{
+  "name": "goru-armaduras",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "exportar": "node exportar.mjs"
+  },
+  "devDependencies": {
+    "gltf-validator": "2.0.0-dev.3.10",
+    "meshoptimizer": "^0.22.0",
+    "three": "0.180.0"
+  }
+}
