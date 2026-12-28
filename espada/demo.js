@@ -12,7 +12,7 @@ import { escalaPontos, EfeitosCombate, ELEMENTOS, DURACAO, materialParticulas, p
 const V = (x, y, z) => new T.Vector3(x, y, z), aviso = document.getElementById('aviso');
 const r = new T.WebGLRenderer({ antialias: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2));
 r.toneMapping = T.ACESFilmicToneMapping; document.body.prepend(r.domElement);
-const cena = new T.Scene(); cena.background = new T.Color(0x0d1017);
+const cena = new T.Scene(); cena.fog = new T.Fog(new T.Color(.05, .024, .034), 5, 20);
 cena.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture; cena.environmentIntensity = .7;
 const sol = new T.DirectionalLight(0xffffff, 1.5); sol.position.set(-1, 3, 2); cena.add(sol);
 const cam = new T.PerspectiveCamera(38, 1, .05, 40), orb = new OrbitControls(cam, r.domElement);
@@ -22,10 +22,35 @@ comp.addPass(new RenderPass(cena, cam)); comp.addPass(bloom); comp.addPass(new O
 function ajustar() { const w = innerWidth, h = innerHeight; r.setSize(w, h); comp.setSize(w, h);
   escalaPontos.value = r.getDrawingBufferSize(new T.Vector2()).y / (2 * Math.tan(T.MathUtils.degToRad(cam.fov / 2)));
   cam.aspect = w / h; cam.updateProjectionMatrix();
-  const dist = Math.max(4, 3.6 / cam.aspect); cam.position.set(.7 - dist * .2, .95 + dist * .22, dist * .95); }
+  const dist = Math.min(9, Math.max(4, 3.6 / cam.aspect)); cam.position.set(.7 - dist * .2, .95 + dist * .22, dist * .95); }
 addEventListener('resize', ajustar); ajustar();
 
-const chao = new T.Mesh(new T.CircleGeometry(4, 64).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x1b202b, roughness: .9 }));
+// Cenario: arena de pedra ao anoitecer
+let semente = 7; const sorte = () => (semente = semente * 16807 % 2147483647) / 2147483647;
+const ceu = new T.Mesh(new T.SphereGeometry(30, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `varying vec3 d;void main(){float y=normalize(d).y;vec3 c=mix(vec3(.020,.014,.034),vec3(.003,.005,.016),smoothstep(-.02,.45,y));
+    c+=vec3(.030,.010,.0)*exp(-abs(y)*9.);vec3 g=floor(d*150.);float s=fract(sin(dot(g,vec3(12.9,78.2,37.7)))*43758.5);
+    c+=step(.9985,s)*smoothstep(.08,.3,y)*.6;gl_FragColor=vec4(c,1.);}` }));
+function lajes() { // textura das pedras do piso, em aneis
+  const L = 1024, c = document.createElement('canvas'); c.width = c.height = L; const x = c.getContext('2d');
+  x.fillStyle = '#15171d'; x.fillRect(0, 0, L, L);
+  for (let a = 0; a < 9; a++) { const n = 6 + a * 6, r0 = a * 57 + 3, r1 = a * 57 + 55;
+    for (let k = 0; k < n; k++) { const g = 2.2 / Math.max(r1, 20), i = (k + a % 2 / 2) * 2 * Math.PI / n, f = i + 2 * Math.PI / n, v = 52 + sorte() * 26;
+      x.fillStyle = `rgb(${v},${v + 3},${v + 11})`; x.beginPath(); x.arc(L / 2, L / 2, r1, i + g, f - g); x.arc(L / 2, L / 2, r0, f - g, i + g, true); x.fill(); } }
+  for (let k = 0; k < 9000; k++) { x.fillStyle = `rgba(${sorte() < .5 ? '0,0,0' : '255,255,255'},.05)`; x.fillRect(sorte() * L, sorte() * L, 1 + sorte() * 4, 1 + sorte() * 4); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
+const pedra = new T.MeshStandardMaterial({ color: 0x59606f, roughness: .95 });
+const chao = new T.Mesh(new T.CircleGeometry(5, 96).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: lajes(), roughness: .85 }));
+const terra = new T.Mesh(new T.CircleGeometry(30, 48).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x14161f, roughness: 1, envMapIntensity: .3 }));
+terra.position.y = -.03; cena.add(ceu, terra);
+for (let k = 0; k < 12; k++) { const a = (k + .5) * Math.PI / 6, alt = 1 + sorte() * 2.2, col = new T.Group();
+  const caixa = (l, h, y) => { const m = new T.Mesh(new T.BoxGeometry(l, h, l), pedra); m.position.y = y; col.add(m); };
+  caixa(.7, .25, .125); caixa(.6, .12, .3); if (alt > 2) caixa(.66, .2, alt + .35);
+  const f = new T.Mesh(new T.CylinderGeometry(.21, .25, alt, 10), pedra); f.position.y = .3 + alt / 2; col.add(f);
+  col.position.set(Math.cos(a) * 5.3, 0, Math.sin(a) * 5.3); if (Math.sin(a) < .7) cena.add(col); }
+for (const x of [-2.6, 3.6]) { const l = new T.PointLight(0xff7a30, 9, 7); l.position.set(x, 1.6, -3.2); cena.add(l); }
+
 const alvo = new T.Group(), mad = new T.MeshStandardMaterial({ color: 0x6b4526, roughness: .85 });
 const poste = new T.Mesh(new T.CylinderGeometry(.09, .11, 1.35, 12).translate(0, .675, 0), mad);
 const braco = new T.Mesh(new T.CylinderGeometry(.045, .045, .8, 8).rotateX(Math.PI / 2).translate(0, 1.02, 0), mad);
@@ -58,6 +83,7 @@ function desenhar(agora) {
   let t = fixo ?? (inicio < 0 ? DURACAO : (agora - inicio) / 1000); if (t >= DURACAO) { t = DURACAO; inicio = -1; }
   const { p, q } = pose(atual, t); mao.position.copy(p); mao.quaternion.copy(q); if (fx.golpe) fx.atualizar(t);
   const d = t - GOLPES[atual].hit; alvo.rotation.z = d > 0 && d < 1.3 ? -.13 * Math.exp(-d * 4) * Math.sin(d * 22) : 0;
+  braco.scale.z = 1 - .7 * (fx.golpe ? fx.succao(t) : 0); // engolido pelo buraco negro
   for (const e in auras) auras[e].material.uniforms.t.value = 10 + agora / 1000;
   orb.update(); comp.render();
 }
@@ -72,5 +98,5 @@ Promise.all(Object.keys(ELEMENTOS).map(async id => {
   equipar('agua'); botoes.forEach(b => { b.disabled = false; b.onclick = () => atacar(b.dataset.id); });
   addEventListener('keydown', e => { const id = Object.keys(ELEMENTOS)[e.key - 1]; if (id && !e.repeat) atacar(id); });
   r.setAnimationLoop(desenhar);
-  window.__demo = { atacar, r, fx, congelar(t) { fixo = t; r.setAnimationLoop(null); }, desenhar, ativo: () => inicio >= 0 };
+  window.__demo = { cam, orb, ajustar: () => { orb.target.set(.7, .95, 0); ajustar(); }, atacar, r, fx, congelar(t) { fixo = t; r.setAnimationLoop(null); }, desenhar, ativo: () => inicio >= 0 };
 }).catch(e => { aviso.textContent = 'Erro ao carregar a espada: ' + e.message; });

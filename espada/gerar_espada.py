@@ -1,4 +1,4 @@
-"""Gera a mesma espada em 4 elementos: espada_<elemento>.glb (sem dependencias). Unidade: metro.
+"""Gera 4 espadas, uma forma por elemento: espada_<elemento>.glb (sem dependencias). Unidade: metro.
 Origem = centro do punho | +Y = ponta da lamina | +X = guarda | Z = espessura.
 Uso: python3 gerar_espada.py"""
 import json, math, os, struct
@@ -11,11 +11,11 @@ MATS = {  # cor base RGB linear, metal, rugosidade, emissivo, forca
     "couro":   ((.075, .030, .022), 0, .80, None, 0),
     "energia": None,  # definido por elemento
 }
-ELEMENTOS = {  # emissivo da energia, forca, cor do fio
-    "agua":   ((.00, .45, 1.0), 2.6, (.62, .82, 1.0)),
-    "fogo":   ((1.0, .07, .00), 1.5, (1.0, .72, .52)),
-    "raio":   ((1.0, .72, .02), 1.4, (1.0, .95, .70)),
-    "espaco": ((.36, .03, 1.0), 1.8, (.76, .66, 1.0)),
+ELEMENTOS = {  # emissivo da energia, forca, cores do fio, do aco e da guarda
+    "agua":   ((.00, .45, 1.0), 2.6, (.62, .85, 1.0), (.16, .36, .52), (.62, .72, .78)),
+    "fogo":   ((1.0, .07, .00), 2.2, (1.0, .42, .16), (.10, .065, .06), (.62, .20, .07)),
+    "raio":   ((1.0, .60, .01), 1.2, (.80, .58, .16), (.17, .16, .19), (.90, .58, .12)),
+    "espaco": ((.36, .03, 1.0), 2.2, (.62, .45, 1.0), (.055, .035, .12), (.30, .26, .42)),
 }
 PARTES = []
 
@@ -67,54 +67,106 @@ PERFIL = [
     (.420, .034, .0085, .0060, .0038), (.600, .039, .0080, .0052, .0036),
     (.740, .045, .0075, .0036, .0036), (.830, .040, .0068, .0000, .0068),
     (.910, .025, .0055, .0000, .0055), (.985, .000, .0000, .0000, .0000)]
-ys = sorted({p[0] for p in PERFIL} | {.225, .34, .51, .67, .79, .87, .95})
-aneis = []
-for y in ys:
+DENTES = [.235 + .098*k for k in range(7)]                  # chamas do fogo
+ZIGUE = [(.125, 0), (.20, 0), (.35, .034), (.385, -.026), (.56, .032),
+         (.595, -.024), (.77, .024), (.80, -.014), (.985, 0)]  # quinas do raio
+CACOS = [(.125, .47, 0, 0), (.505, .615, .012, -.10), (.65, .735, -.013, .13), (.775, .985, .007, -.05)]
+
+def chama(y, fase):
+    """Quanto o fio avanca em cada lingua de fogo (0 a 1)."""
+    for d in DENTES:
+        t = (y - d - fase) / .098
+        if 0 <= t <= 1: return (t/.72 if t <= .72 else (1-t)/.28) * min(1, max(0, (.93-y)/.16))
+    return 0
+
+def anel_lamina(el, y):
     w, t, s, f = interp(PERFIL, y)
-    lado = [(w, 0), (.60*w, t), (s*1.7, t), (s, f), (-s, f), (-s*1.7, t), (-.60*w, t)]
-    aneis.append([(x, y, z) for x, z in lado + [(-x, -z) for x, z in lado]])
-loft("lamina", aneis, lambda i, j: {0: "fio", 6: "fio", 3: "energia"}.get(j % 7, "aco"))
+    cx = 0
+    if el == "agua":
+        cx = .017 * math.sin((y-.17)*17) * min(1, max(0, (y-.17)/.1)) * min(1, (.985-y)/.12)
+    elif el == "raio":
+        cx = interp(ZIGUE, y)[0]
+    pts = []
+    for sinal, fase in ((1, 0), (-1, .049)):
+        c = chama(y, fase) if el == "fogo" else 0
+        borda = w*(.80 if el == "fogo" else 1) + .030*c
+        for k, (x, z) in enumerate([(borda, 0), (.60*w, t), (s*1.7, t), (s, f), (-s, f), (-s*1.7, t), (-.60*w, t)]):
+            pts.append((cx + sinal*x, y + (.034*c if k == 0 else 0), sinal*z))
+    return pts
 
-# --- Guarda: duas asas curvas que sobem em direcao a lamina
-for lado in (1, -1):
-    aneis = []
-    for k in range(9):
-        t = k / 8
-        x, y = lado*(.018 + .125*t), .105 + .010*t + .058*t**3
-        h, e = .020*(1-t)**.7 + .0055*math.sin(math.pi*t) + .0008, .015*(1-t)**.6 + .0012
-        aneis.append([(x, y+h, 0), (x, y+h*.4, e), (x, y-h*.4, e),
-                      (x, y-h, 0), (x, y-h*.4, -e), (x, y+h*.4, -e)])
-    loft("asa_direita" if lado > 0 else "asa_esquerda", aneis, lambda i, j: "ouro")
-loft("bloco_guarda", [elipse(y, r, z, 8) for y, r, z in
-     ((.074, .020, .015), (.084, .030, .021), (.120, .034, .023), (.140, .024, .016))],
-     lambda i, j: "ouro")
+def faixa(i, j): return {0: "fio", 6: "fio", 3: "energia"}.get(j % 7, "aco")
 
-def gema(nome, c, rx, ry, rz, n=6):
+def lamina(el):
+    ys = {p[0] for p in PERFIL} | {.225, .34, .51, .67, .79, .87, .95}
+    if el == "agua": ys |= {.17 + .0163*k for k in range(50)}
+    if el == "raio": ys |= {p[0] for p in ZIGUE}
+    if el == "fogo": ys |= {round(d + g + .098*q, 5) for d in DENTES for g in (0, .049) for q in (0, .72, 1)}
+    if el != "espaco":
+        return loft("lamina", [anel_lamina(el, y) for y in sorted(ys)], faixa)
+    for n, (a, b, dx, ang) in enumerate(CACOS):  # lamina partida, cacos flutuando
+        zs = sorted({a, b} | {y for y in ys if a + .03 < y < b - .03})
+        aneis = [anel_lamina(el, y) for y in zs]
+        for k in (0, -1):
+            if zs[k] in (.125, .985): continue
+            aneis[k] = [(x, y + .017*math.sin(x*95 + n*2 + k), z) for x, y, z in aneis[k]]
+        m, co, se = (a+b)/2, math.cos(ang), math.sin(ang)
+        aneis = [[(dx + x*co - (y-m)*se, m + x*se + (y-m)*co, z) for x, y, z in an] for an in aneis]
+        loft(f"caco_{n}", aneis, faixa)
+    gema("nucleo", (0, .69, 0), .0035, .25, .0035)
+    for n, (x, y) in enumerate(((.062, .50), (-.058, .57), (.064, .67), (-.055, .76), (.050, .80))):
+        gema(f"lasca_{n}", (x, y, 0), .007, .019, .005, 4, "fio")
+
+# --- Guarda: duas asas, com curva propria por elemento
+CURVA = {
+    "agua":   lambda t: .034*math.sin(2*math.pi*t) + .020*t,
+    "fogo":   lambda t: .100*t**2.2,
+    "raio":   lambda t: interp([(0, 0), (.4, .036), (.58, -.006), (1, .062)], t)[0],
+    "espaco": lambda t: -.050*math.sin(math.pi*t*.9) + .105*t**4,
+}
+def guarda(el):
+    for lado in (1, -1):
+        aneis = []
+        for t in sorted({k/12 for k in range(13)} | {.4, .58}):
+            x, y = lado*(.018 + .118*t), .105 + CURVA[el](t)
+            h, e = .020*(1-t)**.7 + .0055*math.sin(math.pi*t) + .0008, .015*(1-t)**.6 + .0012
+            aneis.append([(x, y+h, 0), (x, y+h*.4, e), (x, y-h*.4, e),
+                          (x, y-h, 0), (x, y-h*.4, -e), (x, y+h*.4, -e)])
+        loft("asa_direita" if lado > 0 else "asa_esquerda", aneis, lambda i, j: "ouro")
+
+def gema(nome, c, rx, ry, rz, n=6, mat="energia"):
     x0, y0, z0 = c
     an = [(x0+rx*math.cos(2*math.pi*k/n+math.pi/2), y0+ry*math.sin(2*math.pi*k/n+math.pi/2), z0)
           for k in range(n)]
     f, b = (x0, y0, z0+rz), (x0, y0, z0-rz)
     parte(nome, [t for k in range(n) for t in
-          (((an[k], an[(k+1) % n], f), "energia"), ((an[(k+1) % n], an[k], b), "energia"))])
-gema("gema_frente", (0, .105, .021), .013, .019, .011)
-gema("gema_tras", (0, .105, -.021), .013, .019, .011)
+          (((an[k], an[(k+1) % n], f), mat), ((an[(k+1) % n], an[k], b), mat))])
 
-# --- Punho com gomos de couro, e pomo
-g = []
-for k in range(33):
-    t = k / 32
-    r = .0140 + .0022*math.sin(math.pi*t) + (.0016 if k % 4 in (1, 2) else 0)
-    g.append(elipse(-.085 + .165*t, r*1.12, r*.92))
-loft("punho", g, lambda i, j: "couro")
-loft("pomo", [elipse(y, r, r*.85, 8) for y, r in
-     ((-.128, .010), (-.118, .022), (-.102, .025), (-.090, .017), (-.080, .019))],
-     lambda i, j: "ouro")
-gema("gema_pomo", (0, -.130, 0), .009, .018, .009)
+def cabo():
+    loft("bloco_guarda", [elipse(y, r, z, 8) for y, r, z in
+         ((.074, .020, .015), (.084, .030, .021), (.120, .034, .023), (.140, .024, .016))],
+         lambda i, j: "ouro")
+
+    gema("gema_frente", (0, .105, .021), .013, .019, .011)
+    gema("gema_tras", (0, .105, -.021), .013, .019, .011)
+
+    # --- Punho com gomos de couro, e pomo
+    g = []
+    for k in range(33):
+        t = k / 32
+        r = .0140 + .0022*math.sin(math.pi*t) + (.0016 if k % 4 in (1, 2) else 0)
+        g.append(elipse(-.085 + .165*t, r*1.12, r*.92))
+    loft("punho", g, lambda i, j: "couro")
+    loft("pomo", [elipse(y, r, r*.85, 8) for y, r in
+         ((-.128, .010), (-.118, .022), (-.102, .025), (-.090, .017), (-.080, .019))],
+         lambda i, j: "ouro")
+    gema("gema_pomo", (0, -.130, 0), .009, .018, .009)
 
 # --- GLB: normais planas, uma primitiva por material
 def exportar(elemento):
-    emissivo, brilho, fio = ELEMENTOS[elemento]
-    materiais = {**MATS, "fio": (fio, 1, .16, None, 0),
+    PARTES.clear(); lamina(elemento); guarda(elemento); cabo()
+    emissivo, brilho, fio, aco, metal_guarda = ELEMENTOS[elemento]
+    materiais = {**MATS, "fio": (fio, 1, .16, None, 0), "aco": (aco, 1, .32, None, 0),
+                 "ouro": (metal_guarda, 1, .30, None, 0),
                  "energia": (tuple(c * .3 for c in emissivo), 0, .35, emissivo, brilho)}
     buf, views, acc, prims, mats = b"", [], [], [], []
     for m, (cor, metal, rug, emi, forca) in materiais.items():
@@ -150,8 +202,7 @@ def exportar(elemento):
     glb = struct.pack("<4sII", b"glTF", 2, 28 + len(js) + len(buf)) + struct.pack("<I4s", len(js), b"JSON") \
           + js + struct.pack("<I4s", len(buf), b"BIN\0") + buf
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"espada_{elemento}.glb"), "wb") as fp: fp.write(glb)
-    print(f"espada_{elemento}.glb", len(glb), "bytes")
+    print(f"espada_{elemento}.glb  {len(PARTES)} partes fechadas,",
+          sum(len(t) for _, t, _ in PARTES), "tris,", len(glb), "bytes")
 
 for e in ELEMENTOS: exportar(e)
-for nome, tris, vol in PARTES: print(f"{nome:14} {len(tris):5} tris  {vol*1e6:7.1f} cm3  fechada")
-print("total", sum(len(t) for _, t, _ in PARTES), "tris")
