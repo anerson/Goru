@@ -6,6 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from body_common import *
 from mathutils import Matrix
+from faces import FACES, face_field
 
 SRC, OUT = f"{ROOT}/assets/source/HumanBasemesh.blend", f"{ROOT}/assets/bodies"
 
@@ -164,7 +165,7 @@ def make_rig(src, shift, name):
     bpy.ops.object.mode_set(mode="OBJECT")
     return o
 
-def make_mesh(src, X, name, rig):
+def make_mesh(src, X, name, rig, keys=None):
     me = src.data.copy(); me.name = name
     if np.linalg.det(np.array(src.matrix_world)[:3, :3]) < 0: me.flip_normals()
     me.vertices.foreach_set("co", X.ravel()); 
@@ -172,16 +173,19 @@ def make_mesh(src, X, name, rig):
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.update()
     o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
     for g in src.vertex_groups: o.vertex_groups.new(name=g.name)
+    if keys:
+        o.shape_key_add(name="oval", from_mix=False)
+        for k, D in keys.items(): o.shape_key_add(name="face_" + k, from_mix=False).data.foreach_set("co", (X + D).ravel())
     o.parent = rig; o.modifiers.new("Armature", "ARMATURE").object = rig
     return o
 
 def main():
     open_base(SRC); os.makedirs(OUT, exist_ok=True); info = {}
     for sex in SEXES:
-        b = Body(sex); Ve = world_co(b.eyes) - b.shift
+        b = Body(sex); Ve = world_co(b.eyes) - b.shift; faces = {k: face_field(b.V, sex, k) for k in FACES}
         for name in NAMES[sex]:
             X, g = b.fit(V_[name]); n = f"{sex}_{name}"
-            rig = make_rig(b.rig, b.shift, "Armature"); m = make_mesh(b.o, X, n, rig); e = make_mesh(b.eyes, Ve, n + "_eyes", rig)
+            rig = make_rig(b.rig, b.shift, "Armature"); m = make_mesh(b.o, X, n, rig, faces); e = make_mesh(b.eyes, Ve, n + "_eyes", rig)
             bpy.ops.object.select_all(action="DESELECT")
             for o in (rig, m, e): o.select_set(True)
             bpy.ops.export_scene.gltf(filepath=f"{OUT}/{n}.glb", export_format="GLB", use_selection=True, export_animations=False, export_yup=True,

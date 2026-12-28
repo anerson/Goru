@@ -20,6 +20,11 @@ Dentro do mesmo sexo, malha, UV e juntas são idênticas: roupas podem usar os m
 
 Regerar: `pip install bpy` e `python tools/build_bodies.py`. Os parâmetros ficam em `V_`.
 
+## Rosto
+
+Cada GLB tem 5 morph targets (valor 0 a 1): `face_round`, `face_square`, `face_heart`, `face_long`, `face_diamond`.
+Tudo em 0 é o rosto original, `oval`. Use um por vez. Olhos e crânio não se movem, então olhos e cabelos servem em todos.
+
 ## Crédito (obrigatório)
 
 Obra derivada de "Human Male/Female Basemesh Rigged", de **niclas.schoepe**
