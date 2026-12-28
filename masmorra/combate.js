@@ -53,7 +53,7 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
   const vista = new THREE.Group(), apoio = new THREE.Group(), mao = new THREE.Group(); cena.add(vista); vista.add(apoio); apoio.add(mao);
   apoio.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, -1), V(0, 1, 0), V(1, 0, 0))); apoio.position.set(.3, -.42, -.62);
   let heroi = null; const fora = () => heroi?.grupo.visible, forca = t => { const fim = MOV[atual.mov].k.at(-1)[0]; return THREE.MathUtils.smoothstep(t, 0, .13) * (1 - THREE.MathUtils.smoothstep(t, fim - .35, fim)); };
-  const espadas = {}, auras = {}, cargas = {}; let el = 'fogo', atual = null, t = 99, trava = 0, vida = VIDA, folga = 0, calma = 0, alvoHud = null, tHud = 0, relogio = 0, vivo = true, defesa = 0;
+  const espadas = {}, auras = {}, cargas = {}; let vidaMax = VIDA, el = 'fogo', atual = null, t = 99, trava = 0, vida = VIDA, folga = 0, calma = 0, alvoHud = null, tHud = 0, relogio = 0, vivo = true, defesa = 0;
   const carregador = new GLTFLoader(), falhas = [];
   for (const e in ESPADAS) {
     const l = Array.from({ length: 40 }, () => [V(Math.random() * .08 - .04, .2 + Math.random() * .75, Math.random() * .03 - .015), V().randomDirection().multiplyScalar(.09), Math.random() * 2, .5 + Math.random() * .8, .005 + Math.random() * .008]);
@@ -73,18 +73,18 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
   }
   function abrir(id) { const b = barreiras[id]; if (!b || b.aberta) return; b.aberta = true; b.caixa.y0 = b.caixa.y1 = 0; }
   const vivos = a => mobs.lista.filter(m => m.area === a && !m.morto).length;
-  function mobMorreu(m) { const n = vivos(m.area); if (n) return; abrir(m.area.id); vida = VIDA; aoLimpar?.(m.area); }
+  function mobMorreu(m) { const n = vivos(m.area); if (n) return; abrir(m.area.id); vida = vidaMax; aoLimpar?.(m.area); }
 
   /* painel */
-  $('golpes').innerHTML = TECLAS.map((k, i) => `<button data-i="${i}"><i></i><b></b><kbd>${k}</kbd></button>`).join('');
-  $('espadas').innerHTML = Object.keys(ESPADAS).map((e, i) => `<button data-e="${e}" style="--c:${CORES[e]}"><kbd>${i + 1}</kbd> ${ELEMENTOS[e].nome}</button>`).join('');
+  $('golpes').innerHTML = TECLAS.map((k, i) => `<button data-i="${i}"><i></i><b></b><kbd>${k}</kbd><em></em></button>`).join('');
+  $('espadas').innerHTML = Object.keys(ESPADAS).map((e, i) => `<button data-e="${e}" style="--c:${CORES[e]}"><kbd>${i + 1}</kbd><span>${ELEMENTOS[e].nome}</span></button>`).join('');
   const botoes = [...$('golpes').children], ids = () => Object.keys(ESPADAS[el]);
   function equipar(e) { if (trava > 0 || !ESPADAS[e]) return; atual = null; el = e; for (const k in ESPADAS) { if (espadas[k]) espadas[k].visible = k === e; auras[k].visible = k === e; }
     $('golpes').style.setProperty('--c', CORES[e]); ids().forEach((id, i) => { botoes[i].children[1].textContent = EFEITOS[id].nome; }); for (const b of $('espadas').children) b.setAttribute('aria-pressed', b.dataset.e === e); }
   const tocar = (sel, f) => $(sel).addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); f(b); } });
   tocar('golpes', b => atacar(+b.dataset.i)); tocar('espadas', b => equipar(b.dataset.e));
   const numeros = Array.from({ length: 12 }, () => { const s = document.createElement('span'); $('danos').append(s); return { s, t: 9, p: V() }; }); let nN = 0;
-  function numero(v, p, meu) { const n = numeros[nN++ % 12]; n.t = 0; n.p.copy(p); n.s.textContent = Math.round(v); n.s.className = meu ? 'meu' : ''; }
+  function numero(v, p, meu) { const n = numeros[nN++ % 12]; n.t = 0; n.p.copy(p); n.s.textContent = typeof v === 'string' ? v : Math.round(v); n.s.className = meu ? 'meu' : ''; }
 
   /* golpes */
   const frente = () => V(-Math.sin(j.yaw), 0, -Math.cos(j.yaw));
@@ -104,21 +104,21 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
   }
   function acertar() {
     const a = atual, l = a.alc >= LONGE ? mobs.lista.filter(m => !m.morto && m.area === areaJ).map(m => perto(m, a.p.x, a.p.z)).filter(q => q.d < 1.6 * a.esc) : alvos(areaJ, a.alc, a.mov === 'giro');
-    l.forEach((q, i) => { const v = a.dano * (i ? .6 : 1) * (.9 + Math.random() * .2); mobs.ferir(q.m, v, ATORDOA[a.id]); numero(v, V(q.p.x, Math.min(q.m.h * .75, 3.2), q.p.z)); alvoHud = q.m; tHud = 5; });
+    l.forEach((q, i) => { const v = a.dano * (i ? .6 : 1) * (.9 + Math.random() * .2); const entrou = mobs.ferir(q.m, v, ATORDOA[a.id]); numero(entrou ? v : 'Imune', V(q.p.x, Math.min(q.m.h * .75, 3.2), q.p.z)); alvoHud = q.m; tHud = 5; });
     if (l.length) som?.('acerto'); return l.length;
   }
   function ferir(dano, m) { if (!vivo || folga > 0) return; dano *= recebido(defesa); vida -= dano; folga = .35; calma = 4; $('ferida').style.opacity = Math.min(1, .45 + dano / 40); som?.('dor'); if (vida <= 0) { vida = 0; vivo = false; parar(); aoCair?.(m); } }
   function parar() { atual = null; t = 99; trava = 0; fx.parar(); fx.luz.intensity = 0; }
-  function renascer() { vida = VIDA; vivo = true; folga = 1.5; parar(); for (const k in cargas) cargas[k] = 0; mobs.reiniciar(); }
+  function renascer() { vida = vidaMax; vivo = true; folga = 1.5; parar(); for (const k in cargas) cargas[k] = 0; mobs.reiniciar(); }
 
   function recomecar() { mobs.lista.forEach(mobs.voltar); for (const id in barreiras) { const b = barreiras[id]; b.aberta = false; b.caixa.y0 = 0; b.caixa.y1 = 4; b.veu.visible = true; b.veu.material.uniforms.f.value = 1; } renascer(); }
 
-  const ve = V();
+  const ve = V(); let mostrada = '', alvoNome = '';
   function quadro(dt, area, ativo) {
     relogio += dt; tempo.value = relogio; areaJ = area; escalaPontos.value = altura.value / (2 * Math.tan(cam.fov * Math.PI / 360));
     for (const id in barreiras) { const b = barreiras[id]; if (b.aberta && b.veu.visible) { b.veu.material.uniforms.f.value -= dt * .8; if (b.veu.material.uniforms.f.value <= 0) b.veu.visible = false; } }
     vista.position.copy(cam.position); vista.quaternion.copy(cam.quaternion); vista.visible = ativo;
-    if (ativo) { folga -= dt; calma -= dt; trava -= dt; for (const k in cargas) cargas[k] = Math.max(0, cargas[k] - dt); if (vivo && calma <= 0) vida = Math.min(VIDA, vida + dt * 6); if (atual || t < DURACAO) t += dt; }
+    if (ativo) { folga -= dt; calma -= dt; trava -= dt; for (const k in cargas) cargas[k] = Math.max(0, cargas[k] - dt); if (vivo && calma <= 0) vida = Math.min(vidaMax, vida + dt * 6); if (atual || t < DURACAO) t += dt; }
     if (atual) { if (!atual.bateu && t >= atual.hit) { atual.bateu = true; acertar(); } if (trava <= 0) atual.solto = true; }
     if (fora()) heroi.quadro(dt, mao, atual && { v: chave(atual.mov, t), mov: atual.mov, forca: forca(t) });
     else { if (mao.parent !== apoio) apoio.add(mao); const g = pose(atual?.mov || 'horizontal', atual ? t : 0); mao.position.copy(g.p); mao.quaternion.copy(g.q); mao.position.y += Math.sin(relogio * 1.8) * .006 - Math.abs(Math.sin(j.passo / 2.1 * Math.PI)) * .012; } vista.updateMatrixWorld(true);
@@ -126,11 +126,11 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
     if (atual && t >= DURACAO) atual = null; if (atual?.solto && t > MOV[atual.mov].k.at(-1)[0]) atual = null;
     for (const k in auras) if (auras[k].visible) auras[k].material.uniforms.t.value = 10 + relogio;
     // painel
-    $('vida').firstElementChild.style.width = vida / VIDA * 100 + '%'; $('vida').setAttribute('aria-valuenow', Math.round(vida)); $('ferida').style.opacity = Math.max(0, $('ferida').style.opacity - dt * 1.6);
-    ids().forEach((id, i) => { const r = ESPADAS[el][id][2], c = cargas[id] || 0; botoes[i].firstElementChild.style.height = (r ? c / r * 100 : 0) + '%'; });
-    if (areaJ?.id === 'chefe') { const b = mobs.lista.find(m => m.tipo === 'draevyra'); if (!b.morto) { alvoHud = b; tHud = 1; } } tHud -= dt; const on = alvoHud && tHud > 0; $('alvo').style.visibility = on ? 'visible' : 'hidden'; if (on) { $('alvo').firstElementChild.textContent = alvoHud.nome; $('alvo').lastElementChild.firstElementChild.style.width = alvoHud.vida / alvoHud.vidaMax * 100 + '%'; }
+    { const n = Math.ceil(vida) + '/' + vidaMax; if (n !== mostrada) { mostrada = n; const f = vida / vidaMax; $('vida').firstElementChild.style.width = f * 100 + '%'; $('vida').lastElementChild.textContent = n; $('vida').setAttribute('aria-valuenow', Math.round(vida)); $('vida').setAttribute('aria-valuemax', vidaMax); $('vida').classList.toggle('baixa', f < .3); } } $('ferida').style.opacity = Math.max(0, $('ferida').style.opacity - dt * 1.6);
+    ids().forEach((id, i) => { const r = ESPADAS[el][id][2], c = cargas[id] || 0; const b = botoes[i], n = c > .05 ? c < 1 ? c.toFixed(1).replace('.', ',') : String(Math.ceil(c)) : ''; if (b.dataset.n !== n) { if (b.dataset.n && !n) { b.classList.remove('pronta'); void b.offsetWidth; b.classList.add('pronta'); } b.dataset.n = n; b.lastElementChild.textContent = n; } b.firstElementChild.style.height = (r ? c / r * 100 : 0) + '%'; });
+    if (areaJ?.id === 'chefe') { const b = mobs.lista.find(m => m.tipo === 'draevyra'); if (!b.morto) { alvoHud = b; tHud = 1; } } tHud -= dt; const on = alvoHud && tHud > 0; $('alvo').style.visibility = on ? 'visible' : 'hidden'; if (on) { const F = alvoHud.fases, nome = alvoHud.nome + (F ? `|${alvoHud.etapa + 1}ª fase: ${F[alvoHud.etapa].nome}` : ''); if (nome !== alvoNome) { alvoNome = nome; const [a, b = ''] = nome.split('|'), l = $('alvo').children; l[0].textContent = a; l[1].textContent = b; $('alvo').classList.toggle('chefe', !!F); l[2].lastElementChild.innerHTML = F ? F.slice(1).map(f => `<s style="left:${f.de * 100}%"></s>`).join('') : ''; } $('alvo').lastElementChild.firstElementChild.style.width = alvoHud.vida / alvoHud.vidaMax * 100 + '%'; }
     for (const n of numeros) { if (n.t > 1) { if (n.s.style.display !== 'none') n.s.style.display = 'none'; continue; } n.t += dt; ve.copy(n.p); ve.y += n.t * .8; ve.project(cam); n.s.style.display = ve.z < 1 ? 'block' : 'none'; n.s.style.opacity = Math.min(1, 2 - n.t * 2); n.s.style.transform = `translate(${(ve.x + 1) / 2 * innerWidth}px,${(1 - ve.y) / 2 * innerHeight}px)`; }
   }
   equipar(el);
-  return { quadro, atacar, equipar, ferir, renascer, recomecar, mobMorreu, abrir, barreiras, falhas, fx, mao, alvos, set heroi(h) { heroi = h; }, get defesa() { return defesa; }, set defesa(v) { defesa = v; }, get vida() { return vida; }, set vida(v) { vida = v; }, get vivo() { return vivo; }, get el() { return el; }, get ocupado() { return trava > 0; }, cargas };
+  return { quadro, atacar, equipar, ferir, renascer, recomecar, mobMorreu, abrir, barreiras, falhas, fx, mao, alvos, set heroi(h) { heroi = h; }, get defesa() { return defesa; }, set defesa(v) { defesa = v; }, get vidaMax() { return vidaMax; }, set vidaMax(v) { vidaMax = v; vida = Math.min(vida, v); }, get vida() { return vida; }, set vida(v) { vida = v; }, get vivo() { return vivo; }, get el() { return el; }, get ocupado() { return trava > 0; }, cargas };
 }

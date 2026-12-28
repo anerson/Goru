@@ -2,7 +2,7 @@
 
 ## Masmorra gótica
 
-Masmorra 3D em primeira pessoa (three.js): 4 salas de mobs e 1 de chefe. Salas, corredores e spawns ficam em `masmorra/planta.js`.
+Masmorra 3D em terceira pessoa (three.js): 4 salas de mobs e 1 de chefe. Salas, corredores e spawns ficam em `masmorra/planta.js`.
 
 Os modelos vêm do Gothic Interior Kit (zver3d), licenciado só para uso pessoal, e por isso não estão neste repositório. Para gerar `masmorra/kit.bin` a partir do `.blend`:
 
@@ -18,7 +18,7 @@ O arco e o cristal do portal também são de terceiros. Coloque `portal.glb` e `
 
     NORMAL_DIRECTX=1 node tools/converter_portal.mjs PortalThing.fbx pasta-texturas-portal spiralART1.dae shell2.jpg masmorra/portal
 
-Os mobs são carregados por `masmorra/mobs.js`, com modelos em `mobs/modelos/leve/` (veja `mobs/README.md`). Eles atacam, mas ainda não existe vida nem dano.
+Os mobs são carregados por `masmorra/mobs.js`, com modelos em `mobs/modelos/leve/` (veja `mobs/README.md`).
 
 Para jogar, sirva a raiz do repositório e abra http://localhost:8000/masmorra/:
 
@@ -26,8 +26,9 @@ Para jogar, sirva a raiz do repositório e abra http://localhost:8000/masmorra/:
 
 ### Armadura por sala
 
-Vencer a sala n, em ordem, entrega o nível n + 1 nos quatro elementos (defesa 0, 15, 35, 60, 90; dano recebido = 100 / (100 + defesa)).
-Os mobs das salas seguintes batem mais forte (`REFORCO` em `mobs.js`). O menu só abre salas já alcançadas; o progresso fica no navegador.
+Vencer a sala faz surgir um baú (`masmorra/bau.js`; G abre). O da sala n entrega o nível n + 1 nos quatro elementos (defesa 0, 15, 35, 60, 90; dano recebido = 100 / (100 + defesa)).
+Os mobs das salas seguintes batem mais forte (`REFORCO` em `mobs.js`). O baú da chefe aumenta a vida máxima para 125.
+O menu só abre salas já alcançadas; o progresso fica no navegador, e "Começar do zero", na aba Salas, apaga.
 
 ### Criador de personagem
 
@@ -55,11 +56,17 @@ Controles: clique golpeia, Q, E, R e F são habilidades, 1 a 4 troca de espada. 
 A tecla V (ou o botão Câmera) alterna entre ver o personagem e a primeira pessoa.
 Cada sala só libera a próxima quando todos os mobs dela caem.
 
+### Movimento dos mobs e fases da chefe
+
+Os mobs não têm clipes: `mobs/src/moves.js` guarda as poses de cada ataque e o que dá peso a elas. O mob arma o golpe durante o aviso,
+solta de uma vez e recolhe devagar; cada osso segue por uma mola, e fora de golpe os pés ficam presos ao chão.
+A chefe tem três fases (`FASES`, em `masmorra/mobs.js`), com viradas em 66% e 33% da vida. Na virada ela não recebe dano e solta uma onda.
+
 ### Personagem e armaduras
 
 `masmorra/heroi.js` cuida do corpo animado, da mão que segura a espada e da câmera. As vinte armaduras (quatro elementos, cinco níveis)
 ficam em `armaduras/glb/leve/` e são vestidas por `armaduras/vestir.js`; modelos e código são originais do projeto.
-A armadura é escolhida no menu e, por enquanto, muda só a aparência.
+`masmorra/passo.js` refaz quadril e pernas dos clipes de andar e correr e avança os dois pela distância percorrida; vale para a masmorra e a ilha.
 
 ## Skills para agentes
 

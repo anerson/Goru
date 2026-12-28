@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { A } from 'mobs/src/attacks.js';
-import { MV, AMP, pose, idle } from 'mobs/src/moves.js';
+import { AMP, MARCHA, golpe, grito, ceder, vivo, marcha, pisar, molas } from 'mobs/src/moves.js';
 import { C, MOBS } from './planta.js';
 
 const ORDEM = ['thaldric', 'zugveil', 'elyndra', 'stoneguard', 'draevyra', 'bear', 'wolf']; // mesma ordem de attacks.js
@@ -15,7 +15,16 @@ const TRONCO = .4; // parte do corpo que barra o jogador; com mais que isso os l
 // vida, dano por golpe e passo (m/s); os lobos menores que 4 m usam a ficha 'lobinho'
 const FICHA = { lobinho: [90, 6, 3.9], wolf: [200, 10, 3.6], bear: [260, 12, 3], stoneguard: [420, 16, 2], elyndra: [240, 10, 2.8], zugveil: [320, 12, 2.5], thaldric: [650, 18, 2.5], draevyra: [1600, 22, 2.9] };
 const NOMES = { wolf: 'Lobo negro', bear: 'Urso', stoneguard: 'Stonebound Sentinel', elyndra: 'Elyndra', zugveil: 'Zugveil', thaldric: 'Thaldric', draevyra: 'Draevyra' };
-const AVISO = .7; // segundos de marca no chão antes do golpe
+// segundos de marca no chão, com o mob armando o golpe: os maiores demoram mais
+const AVISO = { lobinho: .6, wolf: .65, bear: .8, stoneguard: .95, elyndra: .75, zugveil: .75, thaldric: .9 };
+/* fases da chefe: começa em `de` da vida; golpes = ordem dos ataques de attacks.js; seguidos = golpes sem pausa, depois dos quais
+   ela fica aberta por `pausa` segundos; poças = [segundos entre levas, quantas] de sangue sob o jogador */
+export const FASES = [
+  { nome: 'O Pacto', de: 1, golpes: [0, 3, 1], aviso: 1, vel: .9, seguidos: 1, pausa: 1.5, dano: 1 },
+  { nome: 'Sangue Derramado', de: .66, golpes: [2, 0, 1, 3], aviso: .85, vel: 1.2, seguidos: 2, pausa: 2, dano: 1.05, pocas: [6.5, 2] },
+  { nome: 'Execução', de: .33, golpes: [4, 0, 2, 4, 3, 1], aviso: .72, vel: 1.4, seguidos: 3, pausa: 2.4, dano: 1.1, pocas: [4.5, 3] },
+];
+const TRANSE = 2.6, ONDA = 1.25, POCA = 1.15, RAIO_POCA = 1.7;
 const limita = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), volta = a => Math.atan2(Math.sin(a), Math.cos(a)), tmp = new THREE.Vector3();
 
 // pontos do corpo no chão, para colisão: [x, z, raio]
@@ -47,7 +56,7 @@ function suavizar(o, h) {
 // cada sala bate mais forte, na conta da armadura que a sala anterior entrega
 const REFORCO = { 1: 1, 2: 1.15, 3: 1.6, 4: 1.6, 5: 1.9 };
 
-export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMorrer }) {
+export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMorrer, aoFase }) {
   const env = new THREE.PMREMGenerator(rend).fromScene(new RoomEnvironment(), .04).texture, LIMITE = toque ? 1 : 2;
   const carregador = new GLTFLoader().register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'imagem-simples' }; }); // sem fetch de blob
   const sombra = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 4, 32, 32, 32); q.addColorStop(0, 'rgba(0,0,0,.75)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
@@ -60,11 +69,21 @@ export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMo
     raiz.position.set(x, 0, z); raiz.rotation.y = yaw; raiz.scale.setScalar(h); raiz.name = tipo; a.grupo.add(raiz);
     const s = new THREE.Mesh(new THREE.PlaneGeometry(CORPO[tipo][0] * 1.25, CORPO[tipo][1] * 1.4).rotateX(-Math.PI / 2), sombra); s.position.y = .06 / h; raiz.add(s);
     m.circ = corpo(m).map(([x, z, r]) => ({ x, z, r: r * TRONCO, y1: 99, mob: true })); mundo.circulos.push(...m.circ);
-    const [vida, dano, vel] = FICHA[tipo === 'wolf' && h < 4 ? 'lobinho' : tipo]; Object.assign(m, { nome: NOMES[tipo], vida, vidaMax: vida, dano: dano * (REFORCO[m.area?.sala] || 1), vel, casa: [x, z, yaw], morto: false, tMorte: 0, aviso: 0, anda: 0, passada: 0, atordoado: 0, clarao: 0 });
+    const ficha = tipo === 'wolf' && h < 4 ? 'lobinho' : tipo, [vida, dano, vel] = FICHA[ficha]; Object.assign(m, { nome: NOMES[tipo], vida, vidaMax: vida, dano: dano * (REFORCO[m.area?.sala] || 1), vel, casa: [x, z, yaw], morto: false, tMorte: 0, aviso: 0, anda: 0, passada: 0, atordoado: 0, clarao: 0, tAviso: AVISO[ficha] || 1, fases: tipo === 'draevyra' ? FASES : null, etapa: 0, transe: 0, seguidos: 0, tPocas: 3, vg: 0, olha: [0, 0], est: {} });
     m.marca = new THREE.Group(); const cor = { color: 0xff3a1e, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     m.marca.add(new THREE.Mesh(aro, new THREE.MeshBasicMaterial({ ...cor, opacity: .9 })), new THREE.Mesh(disco, new THREE.MeshBasicMaterial({ ...cor, opacity: .22 }))); m.marca.visible = false; m.marca.position.y = .07; a.grupo.add(m.marca);
     lista.push(m);
   }
+
+  /* poças de sangue da chefe: marca no chão, depois uma coluna que fere quem ficou */
+  const pocas = []; { const m = lista.find(q => q.fases); if (m) for (let i = 0; i < 3; i++) {
+    const g = new THREE.Group(), cor = { color: 0xff1f3d, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, col = new THREE.CylinderGeometry(.75, 1, 1, 24, 1, true).translate(0, .5, 0);
+    g.add(new THREE.Mesh(aro, new THREE.MeshBasicMaterial({ ...cor, opacity: .9 })), new THREE.Mesh(disco, new THREE.MeshBasicMaterial({ ...cor, opacity: .25 })), new THREE.Mesh(col, new THREE.MeshBasicMaterial({ ...cor, opacity: .5, side: THREE.DoubleSide })));
+    g.scale.setScalar(RAIO_POCA); g.visible = false; m.area.grupo.add(g); pocas.push({ g, t: -1, x: 0, z: 0 }); } }
+  const secar = () => pocas.forEach(p => { p.t = -1; p.g.visible = false; });
+  function derramar(m, j, n) { const a = m.area; pocas.slice(0, n).forEach((p, i) => { const q = i ? relogio * 2.4 + i * 2.6 : 0, d = i ? 2.6 : 0; p.t = 0; p.x = limita(j.x + Math.cos(q) * d, a.x0 + 1.5, a.x1 - 1.5); p.z = limita(j.z + Math.sin(q) * d, a.z0 + 1.5, a.z1 - 1.5); p.g.position.set(p.x, .08, p.z); }); }
+  function correrPocas(m, j, dt) { for (const p of pocas) { if (p.t < 0) continue; const antes = p.t; p.t += dt; const [, d, c] = p.g.children, k = limita(p.t / POCA), v = (p.t - POCA) / .55; p.g.visible = v < 1; d.scale.setScalar(.15 + .85 * k); c.visible = v > 0;
+    if (v > 0) { c.scale.set(1, 3.4 * Math.min(1, v * 5) / RAIO_POCA * (1 + v), 1); c.material.opacity = .6 * (1 - v); } if (antes < POCA && p.t >= POCA && Math.hypot(j.x - p.x, j.z - p.z) < RAIO_POCA) ferirJogador?.(m.dano * .6, m); if (v >= 1) p.t = -1; } }
 
   const modelo = tipo => modelos[tipo] ||= carregador.loadAsync(import.meta.resolve(`mobs/modelos/leve/${tipo}.rig.glb`)).then(g => {
     g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material.envMap = env; o.material.envMapIntensity = .4; } }); return g.scene;
@@ -74,7 +93,9 @@ export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMo
     m.pronto = modelo(m.tipo).then(async g => {
       const c = clone(g), b = new THREE.Group(), ossos = {}, pes = []; b.add(c); c.updateMatrixWorld(true);
       c.traverse(o => { if (o.isBone) ossos[o.name] = o; if (o.isMesh) { o.material = o.material.clone(); m.pele = o.material; m.cor0 = o.material.color.clone(); } if (o.name.startsWith('foot')) pes.push([o, o.getWorldPosition(new THREE.Vector3()).y]); });
-      Object.assign(b.userData, { ossos, pes }); b.visible = false; m.raiz.add(b); m.corpo = b;
+      Object.assign(b.userData, { ossos, pes, nomes: Object.keys(ossos) }); const coxa = ossos.thighN || ossos.thighHN, [ab, ap] = MARCHA[m.i], perna = coxa ? coxa.getWorldPosition(new THREE.Vector3()).y : .45; m.ciclo = 2 * Math.sin(ab) * perna / ap; m.passo = Math.sin(ab) * perna; m.agacha = (1 - Math.cos(ab)) * perna;
+      m.pernas = Object.keys(ossos).filter(k => k.startsWith('thigh')).map(k => { const l = k.slice(5), P = o => o.getWorldPosition(new THREE.Vector3()), T = ossos[k], S = ossos['shin' + l], F = pes.map(q => q[0]).find(o => { for (let q = o; q; q = q.parent) if (q === S) return true; }); if (!F) return null; const a = P(T), b2 = P(S), c = P(F); return { l, T, S, F, raiz: m.raiz, casa: c, l1: a.distanceTo(b2), l2: b2.distanceTo(c) }; }).filter(Boolean); // chão coberto por ciclo, em alturas do mob
+      b.visible = false; m.raiz.add(b); m.corpo = b;
     }).catch(e => { falhas.push(m.tipo); console.warn('Mob sem modelo:', m.tipo, e?.message || e); });
   }
 
@@ -111,29 +132,42 @@ export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMo
     else if (k === 'treme') { b.position.x = .012 * Math.sin(T * 70) * u; b.rotation.z = .07 * u * g; }
     else if (k === 'some') b.visible = !(p > .15 && p < .85);
   }
-  // pernas em marcha: alterna os lados e dobra o joelho na volta
-  function passada(ps, m) {
-    for (const k in m.corpo.userData.ossos) { const c = /^(thigh|shin)(.*)$/.exec(k); if (!c) continue;
-      const f = m.passada + ({ N: 0, F: Math.PI, HN: 0, HF: Math.PI, FN: Math.PI, FF: 0 }[c[2]] || 0), v = c[1] === 'thigh' ? Math.sin(f) * .42 : -Math.max(0, Math.cos(f)) * .5, o = ps[k] || [0, 0, 0]; ps[k] = [o[0], o[1], o[2] + v * m.anda]; }
-  }
-  function animar(m, cam, px) {
-    const b = m.corpo, q = m.atual, T = m.t, mv = q?.m;
+  function animar(m, cam, px, dt = 1 / 60) {
+    m.dt = dt; const b = m.corpo, q = m.atual, T = m.t, mv = q?.m, arma = !q && m.aviso > 0 && m.preparo, carga = arma ? 1 - Math.max(0, m.aviso) / m.tAviso : 0;
     if (q) for (const f of q.p) { f.tick?.(T, cam); const p = (T - f.s) / f.d; f.o.visible = p >= 0 && p < 1; if (f.o.visible) { f.f(p); if (f.o.material?.uniforms?.px) f.o.material.uniforms.px.value = px * m.h; } }
-    const ps = idle(relogio + m.fase, mv ? pose(MV[m.i][q.n], (T - mv[1] + .1) / (mv[2] - mv[1] + .45), AMP[m.i]) : {});
-    if (m.anda > .01) passada(ps, m);
-    for (const k in b.userData.ossos) b.userData.ossos[k].rotation.set(...(ps[k] || [0, 0, 0]));
-    mover(b, mv, T); if (mv) b.position.x = Math.min(b.position.x, m.folga ?? 9); // a investida para antes de atravessar o jogador
-    if (b.userData.pes.length) { // pé mais baixo encosta no chão
-      const y = b.position.y; b.position.y = 0; m.raiz.updateMatrixWorld(true); let k = 9;
-      for (const [f, base] of b.userData.pes) k = Math.min(k, (f.getWorldPosition(tmp).y - m.raiz.position.y) / m.h - base);
-      b.position.y = (mv && ['empina', 'avanca', 'investe'].includes(mv[0]) ? 0 : y) - k;
-    }
+    const ps = m.transe > 0 ? grito(1 - m.transe / TRANSE, AMP[m.i]) : q ? golpe(m.i, q.n, T, mv, 1, q.fim) : arma ? golpe(m.i, arma.n, -1, arma.m, carga) : {}, livre = q ? .35 : 1;
+    if (m.atordoado > 0) ceder(ps, .7); if (m.anda > .01) marcha(ps, m.passada, m.anda, m.i);
+    vivo(relogio + m.fase, ps, m.h, m.atordoado > 0 ? null : m.olha.map(v => v * livre), livre * (1 - .6 * m.anda));
+    mover(b, mv, T); const alvo = [b.position.x, b.position.y, b.rotation.z];
+    if (arma) { const e = 1 - (1 - limita(carga * 1.7)) ** 3; alvo[0] -= .05 * e; alvo[2] += .035 * e; if (carga > .75) alvo[0] += Math.sin(relogio * 60) * .002; } // recua antes de soltar
+    if (m.anda > .01) alvo[2] -= .05 * m.anda; if (m.transe > 0) alvo[0] += Math.sin(relogio * 55) * .004;
+    ps.raiz = alvo; const tam = limita((5 / m.h) ** .25, .78, 1.1); molas(m.est, ps, [...b.userData.nomes, 'raiz'], Math.min(dt, .1), tam * (q ? 1.75 : 1));
+    for (const k of b.userData.nomes) { const e = m.est[k]; b.userData.ossos[k].rotation.set(e[0], e[1], e[2]); }
+    const [x, y, rz] = m.est.raiz; b.position.x = mv ? Math.min(x, m.folga ?? 9) : x; b.position.y = Math.max(0, y); b.rotation.z = rz; // a investida para antes de atravessar o jogador
+    apoiar(m, mv && ['empina', 'avanca', 'investe'].includes(mv[0]) ? 0 : b.position.y);
+  }
+  function apoiar(m, y) { // pé mais baixo encosta no chão
+    const b = m.corpo; if (!b.userData.pes.length) { b.position.y = y; return; } b.position.y = 0; m.raiz.updateMatrixWorld(true); let k = 9;
+    for (const [f, base] of b.userData.pes) k = Math.min(k, (f.getWorldPosition(tmp).y - m.raiz.position.y) / m.h - base); b.position.y = y - k;
+    const w = m.planta = m.planta === undefined ? 1 : m.planta + ((m.atual || m.aviso > 0 || m.transe > 0 || m.atordoado > 0 || m.morto ? 0 : 1) - m.planta) * Math.min(1, (m.dt || .016) * 6); if (w < .01 || !m.pernas.length) return;
+    // fora de golpe os pés ficam plantados: o corpo balança por cima deles, e na marcha cada pé recua junto com o chão
+    b.position.y += (-m.agacha * (.12 + (.75 - .22 * Math.cos(4 * Math.PI * (m.passada - MARCHA[m.i][1] / 2))) * m.anda) - .004 * Math.sin(relogio * 1.7 + m.fase) - b.position.y) * w; m.raiz.updateMatrixWorld(true);
+    for (const q of m.pernas) { const [fx, fy] = pisar(q.l, m.passada, m.i); alvo.set(q.casa.x + fx * m.passo * m.anda, q.casa.y + fy * m.passo * .5 * m.anda, q.casa.z); m.raiz.localToWorld(alvo); dobrar(q, alvo, m.h, w); }
+  }
+  const alvo = new THREE.Vector3(), H = new THREE.Vector3(), K = new THREE.Vector3(), P = new THREE.Vector3(), u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), frente = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
+  const girar = (o, de, para, w) => { o.getWorldQuaternion(q1); q2.setFromUnitVectors(de.normalize(), para.normalize()); q3.copy(o.quaternion); q1.premultiply(q2); o.parent.getWorldQuaternion(q2).invert(); o.quaternion.copy(q3).slerp(q2.multiply(q1), w); o.updateMatrixWorld(true); };
+  function dobrar(q, alvo, h, w) { // coxa e canela alcançam o alvo, joelho para a frente
+    q.T.getWorldPosition(H); q.S.getWorldPosition(K); q.F.getWorldPosition(P); const l1 = q.l1 * h, l2 = q.l2 * h; u1.copy(alvo).sub(H); const D = limita(u1.length(), Math.abs(l1 - l2) + .01 * h, (l1 + l2) * .999); u1.normalize();
+    const c = (l1 * l1 + D * D - l2 * l2) / (2 * D), s = Math.sqrt(Math.max(0, l1 * l1 - c * c)); frente.set(1, 0, 0).transformDirection(q.raiz.matrixWorld).addScaledVector(u1, -frente.dot(u1)).normalize();
+    const joelho = u2.copy(u1).multiplyScalar(c).addScaledVector(frente, s).add(H).clone(), fim = H.clone().addScaledVector(u1, D); girar(q.T, K.clone().sub(H), joelho.sub(H), w);
+    q.S.getWorldPosition(K); q.F.getWorldPosition(P); girar(q.S, P.clone().sub(K), fim.sub(K), w);
   }
   function virar(m, j, dt) {
-    const quer = Math.atan2(-(j.z - m.z), j.x - m.x), falta = volta(quer - m.yaw), passo = Math.sign(falta) * Math.min(Math.abs(falta), dt * 1.6);
+    const quer = Math.atan2(-(j.z - m.z), j.x - m.x), falta = volta(quer - m.yaw), resto = Math.abs(falta); m.vg = resto < .03 ? 0 : Math.min(1.6, m.vg + dt * 4); const passo = Math.sign(falta) * Math.min(resto, dt * Math.min(m.vg, .25 + resto * 4)); // ganha giro e freia, em vez de girar como peão
+    m.girou = 0;
     if (Math.abs(passo) > 1e-4) {
       const novo = m.yaw + passo, livre = !corpo(m, novo).some(([x, z, r]) => Math.hypot(x - j.x, z - j.z) < r * TRONCO + .34);
-      if (livre && invasao(mundo, m, lista, novo) <= Math.max(.02, invasao(mundo, m, lista))) { m.yaw = novo; m.raiz.rotation.y = novo; corpo(m).forEach(([x, z], i) => { m.circ[i].x = x; m.circ[i].z = z; }); }
+      if (livre && invasao(mundo, m, lista, novo) <= Math.max(.02, invasao(mundo, m, lista))) { m.yaw = novo; m.girou = Math.abs(passo) / dt; m.passada = (m.passada + Math.abs(passo) * .3 / (m.ciclo || .6)) % 1; m.raiz.rotation.y = novo; corpo(m).forEach(([x, z], i) => { m.circ[i].x = x; m.circ[i].z = z; }); }
     }
     return Math.abs(volta(quer - m.yaw));
   }
@@ -141,26 +175,38 @@ export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMo
   const largura = m => CORPO[m.tipo][0] * m.h / 2, situar = m => { m.raiz.position.set(m.x, 0, m.z); m.raiz.rotation.y = m.yaw; corpo(m).forEach(([x, z], i) => { m.circ[i].x = x; m.circ[i].z = z; }); };
   // anda em direção ao jogador; se algo barra, tenta desviar para os lados
   function andar(m, j, dt) {
-    const rumo = Math.atan2(-(j.z - m.z), j.x - m.x), passo = m.vel * dt, x = m.x, z = m.z, antes = Math.max(.02, invasao(mundo, m, lista));
+    const rumo = Math.atan2(-(j.z - m.z), j.x - m.x), passo = m.vel * (m.fases ? m.fases[m.etapa].vel : 1) * (.3 + .7 * m.anda) * dt, x = m.x, z = m.z, antes = Math.max(.02, invasao(mundo, m, lista));
     for (const d of m.lado > 0 ? [0, .5, 1, 1.5, -.5, -1, -1.5] : [0, -.5, -1, -1.5, .5, 1, 1.5]) {
       m.x = x + Math.cos(rumo + d) * passo; m.z = z - Math.sin(rumo + d) * passo;
-      if (invasao(mundo, m, lista) <= antes && !corpo(m).some(([a, b, r]) => Math.hypot(a - j.x, b - j.z) < r * TRONCO + .34)) { if (d) m.lado = Math.sign(d); situar(m); m.passada += passo / m.h * 5.5; return true; }
+      if (invasao(mundo, m, lista) <= antes && !corpo(m).some(([a, b, r]) => Math.hypot(a - j.x, b - j.z) < r * TRONCO + .34)) { if (d) m.lado = Math.sign(d); situar(m); m.passada = (m.passada + passo / m.h / (m.ciclo || .6)) % 1; return true; }
     }
     m.x = x; m.z = z; return false;
   }
   function esconder(m) { if (m.atual) for (const f of m.atual.p) f.o.visible = false; m.atual = null; m.aviso = 0; m.marca.visible = false; }
   function voltar(m) { // de volta ao posto, com a vida cheia
-    esconder(m); [m.x, m.z, m.yaw] = m.casa; m.vida = m.vidaMax; m.espera = 1.2 + m.fase % 1.6; m.atordoado = m.anda = 0;
+    esconder(m); [m.x, m.z, m.yaw] = m.casa; m.vida = m.vidaMax; m.espera = 1.2 + m.fase % 1.6; m.atordoado = m.anda = m.transe = m.etapa = m.seguidos = m.vg = 0; m.est = {}; m.planta = undefined; if (m.fases) { secar(); m.n = 0; m.tPocas = 3; tingir(m); }
     if (m.morto) { m.morto = false; mundo.circulos.push(...m.circ); m.raiz.visible = true; if (m.corpo) { m.corpo.rotation.set(0, 0, 0); m.corpo.position.set(0, 0, 0); } } situar(m);
   }
-  function ferir(m, dano, atordoa = 0) {
-    if (m.morto) return 0; m.vida -= dano; m.clarao = 1; m.atordoado = Math.max(m.atordoado, atordoa); if (atordoa) esconder(m);
-    if (m.vida <= 0) { m.vida = 0; m.morto = true; m.tMorte = 0; esconder(m); mundo.circulos = mundo.circulos.filter(c => !m.circ.includes(c)); aoMorrer?.(m); }
+  const tingir = m => m.pele?.emissive?.setRGB(.11 * m.etapa, 0, .012 * m.etapa); // cada fase deixa a chefe mais rubra
+  function ferir(m, dano, atordoa = 0) { // devolve o dano que entrou; 0 enquanto a chefe muda de fase
+    if (m.morto || m.transe > 0) return 0; const f = m.fases?.[m.etapa + 1]; m.vida -= dano; m.clarao = 1;
+    if (f && m.vida <= f.de * m.vidaMax) { // não dá para pular fase, por mais forte que seja o golpe
+      m.vida = f.de * m.vidaMax; m.etapa++; esconder(m); m.atordoado = 0; m.transe = TRANSE; m.rugiu = false; m.seguidos = m.n = 0; m.tPocas = 2.5; m.golpe = [m.x, m.z, largura(m) + 3.5]; m.marca.position.set(m.x, .07, m.z); m.marca.scale.setScalar(m.golpe[2]); m.marca.visible = true; tingir(m); aoFase?.(m, m.etapa); return dano; }
+    if (m.fases) atordoa *= [1, .5, .3][m.etapa]; m.atordoado = Math.max(m.atordoado, atordoa); if (atordoa) esconder(m);
+    if (m.est.chest) { const k = limita(dano / m.vidaMax * 14, .35, 1.2), l = Math.random() < .5 ? -1 : 1; m.est.chest[5] += 4 * k; m.est.chest[4] += 2.5 * k * l; m.est.head[5] -= 4 * k; m.est.raiz[3] -= .7 * k; } // o corpo acusa o golpe
+    if (m.vida <= 0) { m.vida = 0; m.morto = true; m.tMorte = 0; if (m.fases) secar(); esconder(m); mundo.circulos = mundo.circulos.filter(c => !m.circ.includes(c)); aoMorrer?.(m); }
     return dano;
   }
-  function cair(m, dt) { // tomba de lado, afunda e some
-    m.tMorte += dt; const k = limita(m.tMorte / .9), b = m.corpo; if (m.tMorte > 3.2) { m.raiz.visible = false; if (m.ataques.length) soltar(m); return; }
-    if (b) { b.visible = true; b.rotation.set(1.45 * k * k, 0, 0); b.position.y = CORPO[m.tipo][1] * .3 * k - Math.max(0, m.tMorte - 1.8) * .5; }
+  function cair(m, dt) { // os joelhos cedem, tomba de lado com um quique, afunda e some
+    m.tMorte += dt; const t = m.tMorte, b = m.corpo; if (t > 4.2) { m.raiz.visible = false; if (m.ataques.length) soltar(m); return; } if (!b) return;
+    b.visible = true; const x = limita((t - .45) / .75), k = x < 1 ? x * x * x : 1 - .05 * Math.sin(limita((t - 1.2) / .35) * Math.PI), e = limita(t / .5);
+    const ps = ceder({ raiz: [-.04 * e, 0, 0] }, e * (1 - .5 * k)); molas(m.est, ps, [...b.userData.nomes, 'raiz'], Math.min(dt, .1), .8); for (const n of b.userData.nomes) b.userData.ossos[n].rotation.set(m.est[n][0], m.est[n][1], m.est[n][2]);
+    b.position.x = m.est.raiz[0]; b.rotation.set(0, 0, 0); m.planta = 0; apoiar(m, 0); const y = b.position.y; b.rotation.set(1.45 * k, 0, 0); b.position.y = y * (1 - k) + CORPO[m.tipo][1] * .3 * k - Math.max(0, t - 2.6) * .5;
+  }
+  function virada(m, j, dt, aqui) { // a chefe grita e solta uma onda em volta: dá tempo de se afastar
+    m.transe -= dt; const t = TRANSE - m.transe; m.marca.children[1].scale.setScalar(.15 + .85 * limita(t / ONDA));
+    if (!m.rugiu && t >= ONDA) { m.rugiu = true; m.marca.visible = false; if (aqui && Math.hypot(j.x - m.golpe[0], j.z - m.golpe[1]) < m.golpe[2]) ferirJogador?.(m.dano * .8, m); }
+    if (m.transe <= 0) { m.transe = 0; m.espera = .4; }
   }
 
   function quadro(dt, j, cam, area, ligado = true) {
@@ -172,28 +218,33 @@ export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMo
       if (ligado) vestir(m); if (!m.corpo) continue;
       if (m.clarao > 0 || m.pele.userData.aceso) { m.clarao = Math.max(0, m.clarao - dt * 5); m.pele.userData.aceso = m.clarao > 0; m.pele.color.copy(m.cor0).multiplyScalar(1 + 2.5 * m.clarao); }
       if (m.morto) { cair(m, dt); continue; }
-      let andou = false;
-      if (m.atordoado > 0) m.atordoado -= dt;
+      const F = m.fases?.[m.etapa]; if (F) { if (aqui && ligado && F.pocas && !m.transe) { m.tPocas -= dt; if (m.tPocas <= 0) { m.tPocas = F.pocas[0]; derramar(m, j, F.pocas[1]); } } if (ligado) correrPocas(m, j, dt); }
+      { const d = Math.hypot(j.x - m.x, j.z - m.z), l = volta(Math.atan2(-(j.z - m.z), j.x - m.x) - m.yaw), v = aqui && Math.abs(l) < 1.9; m.olha[0] += ((v ? limita(l, -.7, .7) : 0) - m.olha[0]) * Math.min(1, dt * 5); m.olha[1] += ((v ? -limita(Math.atan2(m.h * .85 - 1.6, d) * .45, -.1, .38) : 0) - m.olha[1]) * Math.min(1, dt * 5); }
+      let andou = false; m.girou = 0;
+      if (m.transe > 0) virada(m, j, dt, aqui);
+      else if (m.atordoado > 0) m.atordoado -= dt;
       else if (m.atual) {
         m.t += dt; const mv = m.atual.m;
-        if (!m.bateu && m.t >= mv[1] + (mv[2] - mv[1]) * .5) { m.bateu = true; if (aqui && Math.hypot(j.x - m.golpe[0], j.z - m.golpe[1]) < m.golpe[2]) ferirJogador?.(m.dano, m); }
-        if (m.t > m.atual.fim) { esconder(m); m.espera = 1 + Math.abs(Math.sin(relogio * 9 + m.fase)) * 1.3; m.n = (m.n + 1) % 5; }
+        if (!m.bateu && m.t >= mv[1] + (mv[2] - mv[1]) * .5) { m.bateu = true; if (aqui && Math.hypot(j.x - m.golpe[0], j.z - m.golpe[1]) < m.golpe[2]) ferirJogador?.(m.dano * (F?.dano || 1), m); }
+        if (m.t > m.atual.fim) { esconder(m); m.espera = 1 + Math.abs(Math.sin(relogio * 9 + m.fase)) * 1.3; if (!F) m.n = (m.n + 1) % 5; else { m.n = (m.n + 1) % F.golpes.length; if (++m.seguidos < F.seguidos) m.espera = .12; else { m.seguidos = 0; m.espera = F.pausa; } } }
       } else if (m.aviso > 0) {
-        m.aviso -= dt; const k = 1 - Math.max(0, m.aviso) / AVISO; m.marca.children[1].scale.setScalar(.15 + .85 * k);
+        m.aviso -= dt; const k = 1 - Math.max(0, m.aviso) / m.tAviso; m.marca.children[1].scale.setScalar(.15 + .85 * k);
         if (m.aviso <= 0) { if (m.preparo.pronto) { m.marca.visible = false; m.atual = m.preparo; m.t = 0; m.bateu = false; m.folga = Math.max(0, Math.hypot(j.x - m.x, j.z - m.z) / m.h - CORPO[m.tipo][0] / 2 - .12); } else m.aviso = .02; }
       } else if (aqui && ligado) {
         const erro = virar(m, j, dt), d = Math.hypot(j.x - m.x, j.z - m.z), X = (A[m.i][3] + .55) * m.h; m.espera -= dt;
         if (d > Math.max(largura(m) + 1.4, X * .75)) andou = andar(m, j, dt);
         if (m.espera <= 0 && ativos < LIMITE && erro < .5 && d - 1.5 < X * 1.05) {
-          const alvo = mira(m, d), q = m.preparo = montar(m, m.n, cam, alvo), proprio = q.m[0] === 'firma'; // 'firma' é golpe em volta do próprio corpo
+          const alvo = mira(m, d), q = m.preparo = montar(m, F ? F.golpes[m.n % F.golpes.length] : m.n, cam, alvo), proprio = q.m[0] === 'firma'; // 'firma' é golpe em volta do próprio corpo
           m.golpe = proprio ? [m.x, m.z, largura(m) + 1.8] : [m.x + Math.cos(m.yaw) * alvo * m.h, m.z - Math.sin(m.yaw) * alvo * m.h, 1.5 + .22 * m.h];
-          m.marca.position.set(m.golpe[0], .07, m.golpe[1]); m.marca.scale.setScalar(m.golpe[2]); m.marca.visible = true; m.aviso = AVISO; ativos++;
+          m.marca.position.set(m.golpe[0], .07, m.golpe[1]); m.marca.scale.setScalar(m.golpe[2]); m.marca.visible = true; if (F) m.tAviso = F.aviso; m.aviso = m.tAviso; ativos++;
         }
       }
-      m.anda += ((andou ? 1 : 0) - m.anda) * Math.min(1, dt * 8);
-      if (m.area.grupo.visible) animar(m, cam, px);
+      m.anda += ((andou ? 1 : m.girou > .3 ? .4 : 0) - m.anda) * Math.min(1, dt * 5);
+      if (m.area.grupo.visible) animar(m, cam, px, dt);
     }
   }
   const reiniciar = () => { for (const a of mundo.areas) { const l = lista.filter(m => m.area === a); if (l.some(m => !m.morto)) l.forEach(voltar); } }; // sala limpa continua limpa
-  return { lista, falhas, ferir, reiniciar, voltar, quadro, vestir, montar, animar, mira, virar, invasao: m => invasao(mundo, m, lista), corpo };
+  // sala já vencida antes de recarregar a página: os mobs não voltam
+  const limpar = sala => { for (const m of lista) if (m.area.sala === sala && !m.morto) { m.morto = true; m.vida = 0; m.tMorte = 9; m.raiz.visible = false; mundo.circulos = mundo.circulos.filter(c => !m.circ.includes(c)); } };
+  return { limpar, lista, falhas, ferir, reiniciar, voltar, quadro, vestir, montar, animar, mira, virar, invasao: m => invasao(mundo, m, lista), corpo };
 }

@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { vestir } from 'armaduras/vestir.js';
 import { criarCorpo, valida } from 'personagem/corpo.js';
+import { refazerPasso, criarPassada } from './passo.js';
 import { C } from './planta.js';
 
 export const ELEMENTOS = { fogo: 'Fogo', agua: 'Água', raio: 'Raio', espaco: 'Espaço' };
@@ -41,8 +42,8 @@ export async function criarHeroi({ cena, cam, mundo, rend, j, receita, elmo = tr
   const osso = {}; corpo.traverse(o => { if (o.isBone) osso[o.name.replace(/^mixamorig/, '')] = o; });
   // ombro e alcance do braço deste corpo; os golpes foram desenhados para um ombro a 1,44 m
   const juntas = ['RightArm', 'RightForeArm', 'RightHand'].map(n => { corpo.updateMatrixWorld(true); return corpo.worldToLocal(osso[n].getWorldPosition(V())); }), OMBRO = V(juntas[0].z, juntas[0].y, Math.abs(juntas[0].x)), ESC = OMBRO.y / 1.445, BRACO = juntas[0].distanceTo(juntas[1]) + juntas[1].distanceTo(juntas[2]) + PUNHO - .012;
-  const mixer = new THREE.AnimationMixer(corpo), acao = Object.fromEntries(g.animations.map(a => [a.name, mixer.clipAction(a).play()])), peso = { Parado: 1, Andar: 0, Correr: 0, Pular: 0 };
-  acao.Atacar.stop(); acao.Pular.timeScale = 0; acao.Pular.time = PULO;
+  const passos = refazerPasso(THREE, corpo, g.animations, osso), mixer = new THREE.AnimationMixer(corpo), acao = Object.fromEntries(passos.clipes.map(a => [a.name, mixer.clipAction(a).play()])), peso = { Parado: 1, Andar: 0, Correr: 0, Pular: 0 };
+  acao.Atacar.stop(); acao.Pular.timeScale = 0; acao.Pular.time = PULO; const passada = criarPassada(acao, passos.metros); let curva = 0, arranque = 0;
 
   /* armadura */
   const cache = {}; let eq = null, usando = null, pedido = 0;
@@ -76,13 +77,13 @@ export async function criarHeroi({ cena, cam, mundo, rend, j, receita, elmo = tr
   }
   function quadro(dt, mao, golpe) { // golpe: { v, mov, forca } ou null
     for (const [b, q] of guardado) b.quaternion.copy(q); guardado.clear();
-    const dx = j.x - ax, dz = j.z - az, passo = Math.hypot(dx, dz); ax = j.x; az = j.z; if (dt > 0) vel += ((passo > 1 ? 0 : passo / dt) - vel) * Math.min(1, dt * 12);
-    const quer = golpe ? j.yaw : passo > .004 && passo < 1 ? Math.atan2(-dx, -dz) : rumo; rumo += volta(quer - rumo) * Math.min(1, dt * (golpe ? 18 : 11)); if (passo > 1) rumo = j.yaw;
-    const nome = j.ar ? 'Pular' : vel < .35 ? 'Parado' : vel < 2.3 ? 'Andar' : 'Correr'; let soma = 0; for (const k in peso) { peso[k] += ((k === nome ? 1 : 0) - peso[k]) * Math.min(1, dt * 11); soma += peso[k]; } for (const k in peso) acao[k].setEffectiveWeight(peso[k] / soma);
-    acao.Andar.timeScale = limita(vel / 1.35, .6, 1.8); acao.Correr.timeScale = limita(vel / 3.9, .7, 1.7);
+    const dx = j.x - ax, dz = j.z - az, passo = Math.hypot(dx, dz); ax = j.x; az = j.z; const vel0 = vel; if (dt > 0) vel += ((passo > 1 ? 0 : passo / dt) - vel) * Math.min(1, dt * 12);
+    const rumo0 = rumo, quer = golpe ? j.yaw : passo > .004 && passo < 1 ? Math.atan2(-dx, -dz) : rumo; rumo += volta(quer - rumo) * Math.min(1, dt * (golpe ? 18 : 11)); if (passo > 1) rumo = j.yaw;
+    const solo = passada.quadro(vel, dt); let soma = 0; peso.Pular += ((j.ar ? 1 : 0) - peso.Pular) * Math.min(1, dt * 11); for (const k in solo) peso[k] = solo[k] * (1 - peso.Pular); for (const k in peso) { soma += peso[k]; acao[k].setEffectiveWeight(peso[k]); }
     mixer.update(dt);
     const e = golpe ? empunhar(golpe.v, golpe.mov) : null; forca = golpe ? golpe.forca : 0;
     grupo.position.set(j.x, j.y, j.z); grupo.rotation.y = rumo + Math.PI; corpo.rotation.y = e ? e.giro * forca : 0; corpo.position.y = -.34 * peso.Pular / soma;
+    if (dt > 0) { const k = Math.min(1, dt * 7); curva += (limita(volta(rumo - rumo0) / dt * vel * .012, -.13, .13) - curva) * k; arranque += (limita((vel - vel0) / dt * .012, -.09, .1) - arranque) * k; } corpo.rotation.z = golpe ? 0 : -curva; corpo.rotation.x = golpe ? 0 : arranque; // deita na curva, inclina ao arrancar e ao frear
     const guarda = b => { guardado.set(b, b.quaternion.clone()); };
     ['Spine1', 'RightArm', 'RightForeArm'].forEach(n => guarda(osso[n]));
     if (e && golpe.mov !== 'giro') osso.Spine1.quaternion.multiply(qa.setFromEuler(new THREE.Euler(limita(-golpe.v[5] * .12, -.15, .25) * forca, limita(golpe.v[4] * .22, -.4, .4) * forca, 0)));
@@ -118,5 +119,5 @@ export async function criarHeroi({ cena, cam, mundo, rend, j, receita, elmo = tr
     por(a + Math.sin(t * .35) * .25); corpo.visible = true;
   }
   function sair() { eq?.tirar(); grupo.removeFromParent(); env.dispose(); }
-  return { mostrarElmo, sair, feito, grupo, corpo, osso, quadro, camera, vitrine, trocar, lamina, livre, get usando() { return usando; }, get eq() { return eq; }, get rumo() { return rumo; }, get dist() { return dist; } };
+  return { passos, passada, mostrarElmo, sair, feito, grupo, corpo, osso, quadro, camera, vitrine, trocar, lamina, livre, get usando() { return usando; }, get eq() { return eq; }, get rumo() { return rumo; }, get dist() { return dist; } };
 }
