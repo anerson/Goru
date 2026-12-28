@@ -379,8 +379,8 @@ function startJourney(slot, profile = null) {
 }
 
 // ---------- the four character slots (with the five classes of the manual) ----------
-const CLASS_KEYS = ['guerreiro', 'mago', 'sabio', 'ladino', 'arqueiro'];
-const CLASS_COLOR = { guerreiro: '#ff8a5a', mago: '#9a8aff', sabio: '#7fe0b0', ladino: '#c0c0d0', arqueiro: '#b0e07a' };
+const CLASS_KEYS = ['fogo', 'guerreiro', 'mago', 'sabio', 'ladino', 'arqueiro'];
+const CLASS_COLOR = { fogo: '#ff8a2a', guerreiro: '#ff8a5a', mago: '#9a8aff', sabio: '#7fe0b0', ladino: '#c0c0d0', arqueiro: '#b0e07a' };
 let pickedClass = null;
 function renderSlots() {
   const grid = $('slotGrid');
@@ -405,7 +405,7 @@ function renderSlots() {
     grid.append(el);
   });
 }
-const CLASSES_NAME = { guerreiro: 'Guerreiro', mago: 'Mago', sabio: 'Sábio', ladino: 'Ladino', arqueiro: 'Arqueiro' };
+const CLASSES_NAME = { fogo: 'Fogo', guerreiro: 'Guerreiro', mago: 'Mago', sabio: 'Sábio', ladino: 'Ladino', arqueiro: 'Arqueiro' };
 let newSlot = 0;
 function openNewCharacter(n) {
   newSlot = n;
@@ -458,7 +458,7 @@ function showClassInfo(info, k) {
   for (const a of [...c.abilities, c.ultimate]) { const li = document.createElement('li'); li.textContent = `${a.name}${a === c.ultimate ? ' (R)' : ''}: ${a.text}`; ul.append(li); }
 }
 let pickedLook = { ...DEFAULT_APPEARANCE };
-const WEAPON_NAME = { espada: 'espada e escudo', cajado: 'cajado de seiva', livro: 'livro de campo', adagas: 'duas adagas', arco: 'arco e aljava' };
+const WEAPON_NAME = { espada_fogo: 'espada de fogo de duas mãos', espada: 'espada e escudo', cajado: 'cajado de seiva', livro: 'livro de campo', adagas: 'duas adagas', arco: 'arco e aljava' };
 
 // ---------- icons for the creation screen: small inline SVG silhouettes, 32×32 ----------
 // `f` paths are filled (a soft tint of the text colour), the rest are outlines.
@@ -501,6 +501,7 @@ const TAB_ICON = {
   face: '<circle class="f0" cx="16" cy="16" r="11"/><circle cx="12" cy="14" r="1.6"/><circle cx="20" cy="14" r="1.6"/><path d="M11 20q5 4 10 0"/>',
 };
 const CLASS_ICON = {
+  fogo: '<path class="f" d="M16 29c-6 0-9-4-9-8 0-7 7-8 7-18 6 3 11 10 11 18 0 4-3 8-9 8Z"/><path d="M16 29c-3 0-4-2-4-4 0-3 4-4 4-8 3 2 4 5 4 8 0 2-1 4-4 4Z"/>',
   guerreiro: '<path class="f" d="M22 4h4v4L12 22l-3-3Z"/><path d="m8 17 6 6m-6-2-3 3 2 2 3-3"/>',
   mago: '<path d="M9 28 21 10"/><path class="f" d="m22 3 1.5 4H28l-3.5 2.5L26 14l-4-3-4 3 1.5-4.5L16 7h4.5Z"/>',
   sabio: '<path class="f" d="M5 7q6-2 11 1 5-3 11-1v18q-6-2-11 1-5-3-11-1Z"/><path d="M16 8v18"/>',
@@ -743,6 +744,7 @@ window.__oliveira = {
   get game() { return world?.game; },
   get hud() { return world?.hud; },
   get combat() { return world?.combat; },
+  get fx() { return world?.fx; },
   get gm() { return world?.gm; },
   campaign: { STAGES, RECIPES },
   layout: { RAMP, GALLERY, BIOMES, TOP_BRIDGES, LOOKOUT, ENTRANCES, APPROACH, ROUTES, DISK_R, rampStart, bridges: BIOMES.map((b) => levelBridges(b.level)), junctions: BIOMES.map((b) => junctionAngle(b.level)) },

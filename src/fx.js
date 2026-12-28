@@ -10,6 +10,7 @@
 // A tiny scheduler (`later`) staggers multi-beat effects (fissures, arrow rain, aftershocks).
 // Mobile budget: 900 + 320 particles, 90 debris chunks, a handful of short-lived meshes.
 import * as THREE from 'three';
+import { createFireFx } from './fx_fire.js';
 
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -613,7 +614,7 @@ export function createFx(scene, reduceMotion = false) {
     ring: (pos, color, radius = 4, life = 0.8) => shock(pos, color, radius, life),
     burst: (pos, o) => emit(pos, o),
     // building blocks for the combat effects
-    emit, star, flash, puffs, shock, vshock, crack, circle, runeDisc, pillar, streak, slash, debris, dome, shatter, spikes, later,
+    emit, star, flash, puffs, shock, vshock, crack, circle, runeDisc, pillar, streak, slash, debris, dome, shatter, spikes, later, spawn, arcGeo,
     shieldTexture: shieldTexture(),
     get count() { return glow.count + matter.count + debs.length + live.length; },
     update(dt) {
@@ -653,5 +654,6 @@ export function createFx(scene, reduceMotion = false) {
   // a camera-facing ring is approximated with a sprite-like hollow ring particle
   function vshockAtCam(pos, color, size, life) { emit(pos, { n: 1, shape: 'ring', color, size: size / 0.32, endSize: 2.2, speed: 0, up: 0, gravity: 0, life }); }
   fx.ringPop = vshockAtCam;
+  fx.fire = createFireFx(fx, reduceMotion);
   return fx;
 }

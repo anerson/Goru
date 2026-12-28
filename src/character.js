@@ -10,6 +10,7 @@
 //      tilt out of the way of the legs every frame (so a stride never pierces the hem)
 //   3. belts, straps, the pack and long hair, laid over the layer below
 import * as THREE from 'three';
+import { bladeFlame, fireStage, FIRE } from './fx_fire.js';
 
 // ---------------------------------------------------------------- geometry helpers
 // a grid surface: fn(u, v) -> [x, y, z]; closedU wraps u round (no seam)
@@ -440,8 +441,9 @@ export function createCharacter({ name = 'player', skin: skinC = '#c99674', shir
   body.add(cape);
   const staffMat = staffMesh ? staffMesh.material.clone() : null;
   if (staffMesh) staffMesh.material = staffMat;
-  let blade = null;
+  let blade = null, gearTier = 0;
   function setWeaponLook(look, tier = 0) {
+    if (tier !== gearTier) { gearTier = tier; if (gearKind === 'fogo') buildGear('fogo'); }   // the fire sword grows with each floor
     if (!staffMesh) return;
     staffMat.color.set(look?.color ?? hat);
     const tip = staffMesh.children[0];
@@ -490,7 +492,23 @@ export function createCharacter({ name = 'player', skin: skinC = '#c99674', shir
     };
     // Every piece sits in the fist or on the outer side of the forearm, and the arms hang out
     // from the body: nothing crosses the torso in idle, walk, run or the swing.
-    if (kind === 'guerreiro') {
+    if (kind === 'fogo') {
+      // a two-handed greatsword of dark steel with a glowing groove, wrapped in flames. Every floor's
+      // weapon makes it longer and hotter; at tiers 2 and 4 the fire changes colour (fx_fire.js)
+      const stage = fireStage(gearTier), F = FIRE[stage], L = 0.86 + gearTier * 0.045, W = 0.105 + gearTier * 0.006;
+      const sw = grip(foreR, 0.02, -0.29, -0.01, 0, -0.18, 0);
+      const dark = gearMat(['#3a3236', '#4a3634', '#6a4a3a'][stage]), trim = gearMat(['#7a5a3a', '#b07a34', '#f0c860'][stage], '#4a1a04');
+      const hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(F.body).multiplyScalar(1.5 + stage * 0.4) });
+      put(sw, new THREE.CylinderGeometry(0.024, 0.024, 0.3, 8), gearMat('#3a1c14'), 0, 0, 0.05, Math.PI / 2);   // long grip
+      put(sw, new THREE.OctahedronGeometry(0.05, 0), hot, 0, 0, 0.23).userData.hasOutline = true;                // ember pommel
+      for (const s of [-1, 1]) put(sw, new THREE.ConeGeometry(0.035, 0.2, 5), trim, s * 0.11, 0, -0.13, 0, s * 0.45, s * -Math.PI / 2);   // swept guard
+      put(sw, new THREE.BoxGeometry(W, 0.026, L), dark, 0, 0, -0.1 - L / 2);                                      // blade
+      put(sw, new THREE.ConeGeometry(W * 0.71, 0.17, 4), dark, 0, 0, -0.185 - L, -Math.PI / 2, Math.PI / 4).scale.set(1, 1, 0.28);
+      put(sw, new THREE.BoxGeometry(W * 0.32, 0.032, L * 0.94), hot, 0, 0, -0.12 - L / 2).userData.hasOutline = true;   // glowing groove
+      const flame = bladeFlame(L + 0.34, stage, 0.6 + gearTier * 0.07);
+      flame.position.z = -0.08;
+      sw.add(flame);
+    } else if (kind === 'guerreiro') {
       // sword in the right fist, pointing forward and a little out, away from the body
       const sw = grip(foreR, 0.02, -0.29, -0.01, 0, -0.18, 0);
       const steelG = gearMat('#c9ced6', '#3a4a5a'), hilt = gearMat('#7a5a2a'), gold = gearMat('#c9a24a', '#5a3a08');

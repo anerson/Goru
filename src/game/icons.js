@@ -1,6 +1,12 @@
 // Ability icons: small line drawings (24×24, stroked in the class colour) so the skill bar shows
 // a picture instead of a name. The name, cost and description live in a tooltip.
 const P = {
+  // Espada de Fogo
+  corte_brasa: '<path d="M3 20C5 10 12 4 21 4c-7 3-9 8-10 16"/><path d="M13 20c0-4 2-7 6-9-1 3 1 4 1 6a3.5 3.5 0 0 1-7 3z"/>',
+  arrancada: '<path d="M10 14L20 4l1 0 0 1-10 10z"/><path d="M8 12l5 5"/><path d="M9 16c-2 0-3 2-6 1 1 1 1 2 3 2-1 1-3 1-4 1 3 2 8 1 9-2"/>',
+  erupcao: '<path d="M3 21l5-7h8l5 7z"/><path d="M12 14c-3-3-2-6 0-8 0 2 3 2 3 5 0 2-1 3-3 3z"/><path d="M6 8l1 2M18 8l-1 2M12 2v1"/>',
+  sangue_quente: '<path d="M12 21c-5 0-7-3-7-6 0-5 5-6 5-12 4 2 9 7 9 12 0 3-2 6-7 6z"/><path d="M12 21c-2 0-3-1-3-3 0-2 3-3 3-5 2 1 3 3 3 5s-1 3-3 3z"/>',
+  mar_chamas: '<path d="M2 20c0-4 3-4 3-9 3 2 3 5 3 6 0-5 4-7 4-13 4 3 5 8 5 12 1-1 1-3 1-5 3 2 4 6 4 9z"/><path d="M2 23h20"/>',
   // Guerreiro
   investida: '<path d="M3 15l11-11 3 3-11 11z"/><path d="M14 4l3-1-1 3"/><path d="M2 20h5M4 17H1M6 22H3"/>',
   sismico: '<path d="M4 20l4-6 3 3 3-5 3 4 3-2"/><path d="M9 9l2-5 4 1 1 4-3 2z"/><path d="M2 22h20"/>',

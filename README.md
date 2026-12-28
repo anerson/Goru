@@ -19,13 +19,17 @@ Rei do Inverno, que decide o destino do coração da árvore.
 
 ## Personagem e combate
 
-- Login com 4 vagas e 5 classes: Guerreiro, Mago, Sábio, Ladino e Arqueiro.
+- Login com 4 vagas e 6 opções: Espada de Fogo (a primeira das 4 espadas que vão substituir as classes),
+  Guerreiro, Mago, Sábio, Ladino e Arqueiro.
 - **Vida e Mana.** As habilidades gastam mana; a mana volta sozinha e com cada golpe que acerta.
   A vida volta alguns segundos depois do último dano. Q bebe uma poção (35% de vida e mana); a
   fonte de cada acampamento enche tudo.
 - **Guerreiro:** ataque básico em 3 cortes (o terceiro mais forte); 1 Investida, 2 Golpe Sísmico
   (arremessa uma pedra), 3 Avanço de Escudo, 4 Muralha (escudo por cima da barra de vida), R Bastião
   Vivo (um guardião de pedra que sai do chão e luta por 10 s).
+- **Espada de Fogo:** lenta e pesada; todo golpe queima e o terceiro corte incendeia o chão. 1 Corte em
+  Brasa, 2 Arrancada Flamejante, 3 Erupção, 4 Sangue Quente, R Mar de Chamas. A lâmina cresce a cada
+  arma de andar, e o fogo muda de cor nas armas do 2º e do 4º andar.
 - Barra de habilidades em ícones; passe o mouse (ou segure o dedo) para ver o que cada uma faz.
 
 ## Controles
@@ -61,6 +65,7 @@ src/game/hud.js           interface: barras, objetivo, diálogos, mochila, barra
 src/game/icons.js         ícones das habilidades
 src/game/creatures.js     modelos das criaturas e chefes; fauna de cada andar
 src/game/props.js, looks.js  objetos do cenário, recursos e objetos de missão
+src/fx_fire.js            as chamas da Espada de Fogo, feitas por shader
 src/fx.js, src/audio.js   efeitos de partículas; sons e música sintetizados
 src/party.js              grupo com amigos (sala em tempo real)
 tests/smoke.mjs           teste de ponta a ponta: caminhos, combate e a campanha inteira
@@ -70,5 +75,6 @@ tests/smoke.mjs           teste de ponta a ponta: caminhos, combate e a campanha
 
 ```bash
 npm start                                   # serve em http://localhost:5173
+node tests/fire.mjs http://localhost:5173   # a Espada de Fogo: shaders, dano e queimadura
 node tests/smoke.mjs http://localhost:5173  # THREE_DIR=<three@0.186> para rodar sem internet
 ```

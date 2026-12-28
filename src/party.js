@@ -13,7 +13,7 @@ import { CLASSES } from './game/campaign_data.js';
 
 const CODE = /^[a-z0-9]{4,12}$/;
 const TOPICS = { boss: 'interact', ping: 'interact' };    // members may send these; the platform checks
-const CLASS_TINT = { guerreiro: '#7a3a2a', mago: '#3a3a8a', sabio: '#2a6a5a', ladino: '#2a2a2a', arqueiro: '#4a6a2a' };
+const CLASS_TINT = { fogo: '#6a2418', guerreiro: '#7a3a2a', mago: '#3a3a8a', sabio: '#2a6a5a', ladino: '#2a2a2a', arqueiro: '#4a6a2a' };
 const NEAR = 30;
 
 export async function createParty({ scene, getState, onBoss, onMembers, onPing, walker }) {

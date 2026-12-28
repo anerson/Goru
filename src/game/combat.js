@@ -16,6 +16,7 @@ import { BIOMES, DISK_R, APPROACH } from '../tree/layout.js';
 import { CREATURES, FAUNA } from './creatures.js';
 import { UNDER_TIER } from './campaign_data.js';
 import { sfx, setBattle } from '../audio.js';
+import { fireStage, FIRE } from '../fx_fire.js';
 import { toonify } from '../toon.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -272,6 +273,35 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     const bonus = (boss && c.bossBonus ? 1 + c.bossBonus : 1) * buff.dmg * ready * chainMult;
     game.gainMana?.(NEEDS_MANA_HIT);
     hurtMob(m, rollDamage(w) * game.power() * (1 + Math.min(combo - 1, 10) * 0.05) * (crit ? 1.8 : 1) * bonus, from, crit);
+    ignite(m);
+  }
+  // ---- fire (the Espada de Fogo) ----
+  // A creature set ablaze takes a quiet tick every half second. Guardians burn too, but only from a
+  // weapon of their floor's tier: under it the blade barely scratches them, and so would the fire.
+  const onFire = () => !gmOn && game.cls.element === 'fire';
+  const stageNow = () => fireStage(cur().tier);
+  const canBurn = (m) => t0ok(m) && (!m.boss || m.boss === 'gm' || cur().tier >= game.bossTier(m.boss));
+  function ignite(m, time = 3) { if (onFire() && canBurn(m)) m.burnT = Math.max(m.burnT ?? 0, time); }
+  const burnTick = (m, dps, from) => hurtMob(m, dps * 0.5 * game.power() * (1 + 0.28 * cur().tier), from, false, { quiet: true, skill: '#ffa040' });
+  // burning ground. A wide fire is several patches, each on its own bit of floor, lit from the
+  // centre outwards; the damage is one zone in `traps`
+  function inferno(c, radius, time, dps) {
+    const stage = stageNow();
+    const lit = (x, z, r, delay) => {
+      const y = walker.floorAt(x, z, c.y + 1);
+      if (Math.abs(y - c.y) > 2.5) return;                        // off a ledge: no fire in the air
+      fx?.later(delay, () => fx.fire.burn(V(x, y, z), { radius: r, life: time - delay, stage, height: radius > 3.5 ? 1 + stage * 0.1 : 0.9 + r * 0.18 + stage * 0.12 }));
+    };
+    if (radius <= 3.5) lit(c.x, c.z, radius, 0);
+    else {
+      const r = radius * 0.36;
+      lit(c.x, c.z, r, 0);
+      for (const [n, at, d] of [[5, 0.42, 0.12], [9, 0.8, 0.26]]) for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.283 + at;
+        lit(c.x + Math.cos(a) * radius * at, c.z + Math.sin(a) * radius * at, r * (0.85 + Math.random() * 0.25), d + Math.random() * 0.1);
+      }
+    }
+    traps.push({ pos: c.clone(), r: radius, t: time, dps, slow: 0, fire: true });
   }
   // ---- class abilities: four active (keys 1-4) and the supreme one (R). Each is data (campaign_data
   // CLASSES): effects the engine plays in order. Cooldowns run on the game clock.
@@ -396,6 +426,22 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     const from = V(me.x, me.feet + 1.5, me.z), aimAt = V(center.x, center.y + 1, center.z);
     const g = V(center.x, center.y + 0.1, center.z);
     switch (castId) {
+      case 'erupcao':
+        fx?.fire.eruption(V(center.x, center.y, center.z), { radius: R, stage: stageNow() });
+        feedback('large');
+        return;
+      case 'mar_chamas': {
+        const st = stageNow(), F = FIRE[st];
+        fx?.fire.column(V(center.x, center.y, center.z), { radius: 2.4, height: 9 + st * 2, life: 1.3, stage: st });
+        fx?.crack(center, 5, F.body, 3);
+        for (let k = 0; k < 3; k++) fx?.later(k * 0.12, () => fx?.shock(g, k === 1 ? F.core : F.body, R * (0.7 + k * 0.2), 0.65, 0.35));
+        for (let k = 0; k < 6; k++) {
+          const a = k * 1.047, x = center.x + Math.cos(a) * R * 0.62, z = center.z + Math.sin(a) * R * 0.62, y = walker.floorAt(x, z, center.y + 1);
+          if (Math.abs(y - center.y) < 2.5) fx?.later(0.22 + k * 0.05, () => fx?.fire.column(V(x, y, z), { radius: 0.9, height: 4 + st, life: 0.8, stage: st }));
+        }
+        feedback('large');
+        return;
+      }
       case 'projetil':
         launch('orb', from, aimAt, col, R, { speed: 30 });
         return;
@@ -490,9 +536,15 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
           if (e.mult) hurtMob(m, rollDamage(cur()) * game.power() * e.mult * buff.dmg, center, false, { skill: game.cls.color });
           if (m.state !== 'dead') {
             if (e.stun && m.state !== 'yield') { if (m.boss) lane.visible = ring.visible = false; m.state = 'recover'; m.timer = e.stun; m.knock.set(0, 0, 0); }
+            if (e.mult) ignite(m);
             if (e.mark) { m.markT = e.mark; m.markMore = e.markMore ?? 1.15; }
             if (e.knock) { const d = m.pos.clone().sub(center).setY(0).normalize(); m.knock.copy(d).multiplyScalar(e.knock); }
           }
+        }
+        if (e.internal && onFire()) {
+          fx?.fire.slash({ pos: V(me.x, me.feet + 1.1, me.z), yaw: me.yaw, roll: 0.1, from: 2.2, to: -2.4, r0: 0.4, r1: 3.3, dur: 0.14, fade: 0.34, stage: stageNow() });
+          fx?.fire.burst(V(me.x - Math.sin(me.yaw) * 1.6, me.feet, me.z - Math.cos(me.yaw) * 1.6), { radius: 2.4, stage: stageNow() });
+          break;
         }
         if (e.internal) {                                     // the strike at the end of a charge
           fx?.slash({ pos: V(me.x, me.feet + 1.1, me.z), yaw: me.yaw, roll: 0.1, from: 2.2, to: -2.4, r0: 0.4, r1: 3.1, color: clsColor(), dur: 0.12, fade: 0.2 });
@@ -527,6 +579,7 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
         buff = { t: e.time, dmg: e.dmg ?? 1, plan: !!e.plan };
         aura?.material.color.copy(new THREE.Color(clsColor()).multiplyScalar(2));
         const g = V(me.x, me.feet + 0.05, me.z);
+        if (onFire()) { fx?.fire.column(g, { radius: 1.1, height: 3.6, life: 0.8, stage: stageNow() }); fx?.fire.burst(g, { radius: 1.6, stage: stageNow() }); break; }
         fx?.pillar(g, clsColor(), 1, 7, 0.9);
         fx?.shock(g, clsColor(), 3.5, 0.5);
         fx?.emit(V(me.x, me.feet + 0.4, me.z), { n: 26, color: clsColor(), ring: 1, speed: 0.5, up: 1, rise: 3, gravity: -2, life: 1.1, size: 0.9 });
@@ -598,10 +651,41 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
         let nx, nz;
         if (t) { const d = V(t.pos.x - me.x, 0, t.pos.z - me.z); const L = Math.max(0, d.length() - 1.6); d.normalize(); nx = me.x + d.x * L; nz = me.z + d.z * L; }
         else { nx = me.x - Math.sin(me.yaw) * e.dist * 0.6; nz = me.z - Math.cos(me.yaw) * e.dist * 0.6; }
+        const sx = me.x, sz = me.z, sy = me.feet;
         dashTo(nx, nz, game.cls.color ?? '#ffb08a', 'charge');
+        if (e.trail) {
+          // fire springs up along the run, in the order it was run
+          const L = Math.hypot(me.x - sx, me.z - sz), n = Math.floor(L / 1.7);
+          for (let k = 0; k < n; k++) { const f = (k + 0.3) / n, x = sx + (me.x - sx) * f, z = sz + (me.z - sz) * f; inferno(V(x, walker.floorAt(x, z, sy + 1), z), 1.2, 2.6 + f * 0.4, 7); }
+        }
         character.setHeading(t ? Math.atan2(-(t.pos.x - nx), -(t.pos.z - nz)) : me.yaw);
         character.swing();
         runEffect({ v: 'hit', mult: e.mult, radius: 3, knock: e.knock, at: 'self', internal: true }, target);
+        break;
+      }
+      case 'inferno': inferno(e.at === 'self' ? self.clone() : aimPoint(target).clone(), e.radius, e.time, e.dps); break;
+      case 'flamewave': {
+        // the front follows the floor and stops at a ledge or a wall; what it passes is hit as it passes
+        const dx = -Math.sin(me.yaw), dz = -Math.cos(me.yaw), path = [], life = 0.6, stage = stageNow();
+        for (let d = 1.2; d <= e.dist; d += 1) {
+          const x = me.x + dx * d, z = me.z + dz * d, y = walker.floorAt(x, z, (path.at(-1)?.y ?? me.feet) + 0.8);
+          if (Math.abs(y - (path.at(-1)?.y ?? me.feet)) > 1.5 || biomes.noGo.some((f) => f(x, z, y))) break;
+          path.push(V(x, y, z));
+        }
+        character.setHeading(me.yaw);
+        character.swing();
+        fx?.fire.slash({ pos: V(me.x, me.feet + 1.1, me.z), yaw: me.yaw, roll: 0.14, from: 2.2, to: -2.4, r0: 0.5, r1: 3, dur: 0.14, fade: 0.32, stage });
+        fx?.fire.wave(path, { width: e.width, life, stage });
+        for (let k = 3; k < path.length; k += 4) fx?.later(life * k / path.length, () => fx.fire.burn(path[k], { radius: 1, life: 1.4, stage, height: 0.8 }));
+        const reach = path.length + 0.2;
+        for (const m of mobs) {
+          if (!t0ok(m) || Math.abs(m.pos.y - me.feet) > 4) continue;
+          const rx = m.pos.x - me.x, rz = m.pos.z - me.z, along = rx * dx + rz * dz;
+          if (along < 0 || along > reach + m.model.radius || Math.abs(rx * dz - rz * dx) > e.width + m.model.radius) continue;
+          hurtMob(m, rollDamage(cur()) * game.power() * e.mult * buff.dmg, self, false, { skill: game.cls.color });
+          ignite(m);
+        }
+        feedback('heavy');
         break;
       }
       case 'rock': {
@@ -870,7 +954,8 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     for (const s of summons) { scene.remove(s.root); disposeTree(s.root); }
     summons.length = 0;
     cds.fill(0); shield = { t: 0, red: 0 }; buff = { t: 0, dmg: 1, plan: false }; invul = 0; readyCrit = 0; readyMult = 1;
-    for (const t of traps) scene.remove(t.mesh);
+    for (const t of traps) if (t.mesh) scene.remove(t.mesh);
+    for (const m of mobs) m.burnT = 0;
     traps = [];
     dropCombo();
   }
@@ -916,6 +1001,7 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
       // plane of the view would be a line); the other two sweep around the explorer
       const at = V(me.x, me.feet + cut.y, me.z).addScaledVector(fwd, (cut.ahead ?? 0) * sc).addScaledVector(V(-fwd.z, 0, fwd.x), -(cut.side ?? 0) * sc);
       fx?.slash({ pos: at, yaw: heading + (cut.tilt ?? 0), roll: cut.roll, face: cut.face, from: cut.from, to: cut.to, r0: cut.r0 * sc, r1: cut.r1 * sc, color: tint, core: PLAYER.color ?? '#fff2c8', dur: cut.dur, fade: chainStep === 2 ? 0.22 : 0.16 });
+      if (onFire()) fx?.fire.slash({ pos: at.clone(), yaw: heading + (cut.tilt ?? 0), roll: cut.roll, face: cut.face, from: cut.from, to: cut.to, r0: cut.r0 * sc, r1: cut.r1 * sc, dur: cut.dur * 1.2, fade: chainStep === 2 ? 0.38 : 0.28, stage: stageNow() });
       // a faint second ribbon just behind the first gives the blade some thickness
       fx?.slash({ pos: at.clone().setY(at.y - 0.06), yaw: heading + (cut.tilt ?? 0), roll: cut.roll + 0.08, face: cut.face, from: cut.from + 0.1, to: cut.to + 0.1, r0: cut.r0 * sc, r1: cut.r1 * sc * 0.92, color: tint, core: tint, dur: cut.dur * 1.15, fade: 0.14, len: 0.45 });
     }
@@ -923,6 +1009,7 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
       // the finisher hits the ground: a shockwave, a crack, dust and sparks
       const tip = V(me.x - Math.sin(heading) * 1.8, me.feet + 1, me.z - Math.cos(heading) * 1.8);
       const g = V(tip.x, walker.floorAt(tip.x, tip.z, me.feet), tip.z);
+      if (onFire()) { const st = stageNow(); inferno(g, 1.7 + st * 0.2, 2.5 + st * 0.5, 7); fx?.later(cut.dur, () => fx.fire.burst(g, { radius: 2.2 + st * 0.3, stage: st })); }
       fx?.later(cut.dur * 0.8, () => {
         fx?.shock(V(g.x, g.y + 0.12, g.z), PLAYER.color ?? '#fff2c8', 2.8 * sc, 0.4, 0.35);
         fx?.crack(g, 1.6 * sc, tint, 1.1);
@@ -1240,6 +1327,7 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
     for (let i = 0; i < cds.length; i++) cds[i] = Math.max(0, cds[i] - dt);
     traps = traps.filter((t) => {
       t.t -= dt;
+      if (t.fire) return t.t > 0;                               // fx_fire.js draws and clears it
       if (t.t > 0) {
         // the runes turn and breathe; sparks crawl along the rim; they flicker out at the end
         t.mesh.rotation.y += dt * 0.6;
@@ -1309,7 +1397,22 @@ export function createCombat({ scene, camera, walker, character, biomes, game, h
       }
     }
     for (const m of mobs) { m.slowMul = 1; if (m.markT > 0) m.markT -= dt; }
+    for (const m of mobs) {
+      if (!(m.burnT > 0)) continue;
+      if (!canBurn(m)) { m.burnT = 0; continue; }
+      m.burnT -= dt; m.burnAcc = (m.burnAcc ?? 0) + dt;
+      if (Math.random() < dt * 14) fx?.fire.lick(m.pos, m.model.height, m.model.radius, stageNow());
+      if (m.burnAcc >= 0.5) { m.burnAcc = 0; burnTick(m, game.cls.burnDps ?? 5, m.pos); }
+    }
     for (const tr of traps) for (const m of mobs) {
+      if (tr.fire) {
+        if (canBurn(m) && Math.hypot(m.pos.x - tr.pos.x, m.pos.z - tr.pos.z) < tr.r + m.model.radius * 0.5 && Math.abs(m.pos.y - tr.pos.y) < 3 && now >= (m.floorBurnAt ?? 0)) {
+          m.floorBurnAt = now + 0.5;                              // overlapping fires do not add up
+          ignite(m, 1);
+          burnTick(m, tr.dps, tr.pos);
+        }
+        continue;
+      }
       if (['dead', 'dormant', 'rise', 'gone', 'retreat'].includes(m.state) || m.ally) continue;
       if (m.pos.distanceTo(tr.pos) < tr.r) {
         m.slowMul = 1 - tr.slow;

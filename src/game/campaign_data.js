@@ -417,7 +417,21 @@ export const STYLES = {
 //   knock {radius, dist}                                          push creatures away
 //   dash {dist, ready}                                            short dash; `ready` the next hit crits
 //   reveal {}                                                     show the aimed creature's health
+//   flamewave {dist, width, mult, burn}                           a front of fire that runs ahead
+//   inferno {radius, time, dps, at}                               fire on the ground that keeps burning
+// `element: 'fire'` sets what the weapon hits ablaze and gives the class the looks of fx_fire.js
 export const CLASSES = {
+  fogo: { name: 'Fogo', title: 'Espada de Fogo', role: 'Lâmina de duas mãos, lenta e pesada, que deixa tudo queimando', color: '#ff8a2a', element: 'fire',
+    hp: 1.1, dmg: 1.35, guard: 0.05, range: 3.4, cooldown: 0.72, crit: 0, dodgeCd: 0.9, weapon: 'espada_fogo', burnDps: 5,
+    passive: 'Brasa Viva: todo golpe põe a criatura em chamas por 3 s, e o terceiro corte incendeia o chão.',
+    abilities: [
+      { id: 'corte_brasa', name: 'Corte em Brasa', cd: 6, mana: 20, text: 'Uma onda de fogo corre 13 m à frente: 1,6× o dano em tudo que ela atravessa.', fx: [{ v: 'flamewave', dist: 13, width: 2, mult: 1.6 }] },
+      { id: 'arrancada', name: 'Arrancada Flamejante', cd: 9, mana: 20, text: 'Avança até 11 m contra a criatura da mira, golpeia com 1,5× o dano e deixa um rastro em chamas.', fx: [{ v: 'charge', dist: 11, mult: 1.5, knock: 3, trail: true }] },
+      { id: 'erupcao', name: 'Erupção', cd: 11, mana: 30, text: 'O chão explode sob a criatura da mira: 2,4× o dano, atordoa e continua queimando por 4 s.', fx: [{ v: 'hit', mult: 2.4, radius: 3.5, at: 'aim', stun: 1 }, { v: 'inferno', radius: 3, time: 4, dps: 10, at: 'aim' }] },
+      { id: 'sangue_quente', name: 'Sangue Quente', cd: 18, mana: 30, text: 'Por 8 s seus golpes causam 35% mais dano.', fx: [{ v: 'buff', time: 8, dmg: 1.35 }] },
+    ],
+    ultimate: { id: 'mar_chamas', name: 'Mar de Chamas', cd: 60, mana: 50, text: 'O chão num raio de 9 m vira fogo por 8 s. Tudo que pisar ali queima, inclusive guardiões.', fx: [{ v: 'hit', mult: 1.5, radius: 9, at: 'self' }, { v: 'inferno', radius: 9, time: 8, dps: 18, at: 'self' }] },
+    look: { shirt: '#6a2418', pants: '#2a2220', hat: '#8a2a1a' } },
   guerreiro: { name: 'Guerreiro', title: 'Vanguarda do Tronco', role: 'Tanque e dano corpo a corpo', color: '#ff8a5a',
     hp: 1.4, dmg: 1.0, guard: 0.15, range: 3.0, cooldown: 0.5, crit: 0, dodgeCd: 0.9, weapon: 'espada',
     passive: 'Postura Firme: −15% de dano físico recebido. Treino de Armas: +1 em armas de lâmina.',
