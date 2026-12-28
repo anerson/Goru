@@ -2,7 +2,7 @@
 // Os modelos das montarias ficam em masmorra/montarias/ (fora do git; veja o README).
 import { vestir } from 'armaduras/vestir.js';
 import { criarCorpo, valida } from 'personagem/corpo.js';
-import { refazerPasso, criarPassada } from '../passo.js';
+import { refazerPasso, criarPassada } from './passo.js';
 
 export const MONTARIAS = [ // [pasta, nome, comprimento para a câmera, assento quando o modelo não traz o osso 'ride']
   ['61037', 'Blue Stars Unicorn', 2.7], ['41076', 'Rena Sagrada', 1.8], ['61012', 'Otik Nars', 2.6], ['200846', 'Moto Corta-Vento', 2.9],
