@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_hair import *
 from faces import *
 BOUT = f"{ROOT}/assets/brows"
-FIELDS = {f"{p}_{k}": (fn, k) for p, S_, fn in (("face", FACES, face_field), ("nose", NOSES, nose_field)) for k in S_}
+FIELDS = {f"{p}_{k}": (fn, k) for p, S_, fn in (("face", FACES, face_field), ("nose", NOSES, nose_field), ("eye", EYES, eye_field)) for k in S_}
 T_ = [0, .3, .62, .82, 1]     # do nariz para a têmpora
 PLACE = dict(male=dict(up=.0190, x0=.0105, x1=.0455, fat=1.15), female=dict(up=.0215, x0=.0120, x1=.0450, fat=1.))
 BROWS = {  # z: altura da linha central (mm) | w: espessura (mm) | n: fios por lado | len: comprimento do fio (mm)

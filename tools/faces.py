@@ -63,3 +63,24 @@ def mouth_field(V, sex, name):
     hh = np.sign(h) * np.maximum(np.abs(h) - .002, 0)   # a linha onde os lábios se tocam não é comprimida
     D[:, 2] = hh * f["lips"] * lip * side + f["corner"] * lip * ss(.007, .020, ax) * (1 - ss(.022, .036, ax))
     return D
+
+# ---------- olhos: as pálpebras giram sobre o globo (raio constante), então não furam nem descolam ----------
+EB = {  # centro do globo, raio (m); pálpebra superior/inferior originais no centro do olho (graus)
+ "male": dict(c=(.0269, -.0469, 1.5970), r=.0145, up=3., lo=-23.5), "female": dict(c=(.0290, -.0512, 1.6175), r=.0144, up=17.5, lo=-21.)}
+EYES = {  # up/lo: abertura desejada no centro (graus) | out/inn: desvio do canto externo/interno (graus, + sobe)
+ "almond":   dict(up=17, lo=-20, out=6, inn=-2),
+ "round":    dict(up=26, lo=-28, out=0, inn=0),
+ "narrow":   dict(up=7, lo=-13, out=2, inn=0),
+ "upturned": dict(up=17, lo=-17, out=13, inn=-4),
+ "droopy":   dict(up=12, lo=-23, out=-7, inn=2),
+}
+def eye_field(V, sex, name):
+    f, m = EYES[name], EB[sex]; s = np.where(V[:, 0] < 0, -1., 1.); P = V * np.stack([s, s*0+1, s*0+1], 1) - np.array(m["c"])
+    d = np.linalg.norm(P, axis=1) + 1e-12; el = np.degrees(np.arcsin(np.clip(P[:, 2]/d, -1, 1))); az = np.degrees(np.arctan2(P[:, 0], -P[:, 1]))
+    w = np.clip(1 - ((az - 8) / 56)**2, 0, 1)**1.2; mid = -8.; U = mid + (m["up"] - mid)*w; L = mid + (m["lo"] - mid)*w
+    du, dl = (f["up"] - m["up"])*w, (f["lo"] - m["lo"])*w; t = np.clip((el - L) / np.maximum(U - L, 1e-6), 0, 1)
+    lid = np.where(el > U, du*(1 - ss(0, 48, el - U)), np.where(el < L, dl*(1 - ss(0, 40, L - el)), dl + (du - dl)*t))
+    cor = (f["out"]*ss(5, 58, az) + f["inn"]*ss(5, 45, -az)) * (1 - ss(12, 58, np.abs(el - mid)))
+    k = (1 - ss(1.25*m["r"], 1.95*m["r"], d)) * (1 - ss(72, 100, np.abs(az))); e = np.radians(el + (lid + cor)*k); a = np.radians(az)
+    Q = d[:, None] * np.stack([np.cos(e)*np.sin(a), -np.cos(e)*np.cos(a), np.sin(e)], 1); D = Q - P; D[:, 0] *= s
+    return np.where(k[:, None] > 0, D, 0.)

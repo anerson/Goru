@@ -1,7 +1,7 @@
 # Sobrancelhas
 
 `male_brows.glb` e `female_brows.glb`: uma malha por estilo (`{sexo}_brow_natural`, `straight`, `arched`, `thick`, `thin`). Mostre uma e esconda as outras.
-Servem em todos os corpos do mesmo sexo. Aplique os mesmos valores de `face_*` e `nose_*` do corpo, senão descolam da pele.
+Servem em todos os corpos do mesmo sexo. Aplique os mesmos valores de morph do corpo que existirem na malha, senão descolam da pele.
 Cor: material `Brow`. Regerar: `python tools/build_brows.py`.
 
 ## Crédito (obrigatório)

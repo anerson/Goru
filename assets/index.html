@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Montador de personagem</title>
-<meta name="claude:search" content="Montador 3D de personagem em português. A pessoa escolhe sexo, tipo de corpo, formato de rosto, sobrancelha, nariz, boca, cabelo e cores, gira o boneco e copia a receita da combinação. Fundo azul de estúdio com painel de controles ao lado. Também conhecido como criador de personagem, character creator ou editor de avatar.">
+<meta name="claude:search" content="Montador 3D de personagem em português. A pessoa escolhe sexo, tipo de corpo, formato de rosto, olhos, sobrancelha, nariz, boca, cabelo e cores, gira o boneco e copia a receita da combinação. Fundo azul de estúdio com painel de controles ao lado. Também conhecido como criador de personagem, character creator ou editor de avatar.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f131c);--ink:light-dark(#11151f,#f1f3f8);--soft:light-dark(#5a6172,#a5adbf);--line:light-dark(#c9cedb,#3a4256);--stage:light-dark(#2d62d3,#16346f);--hot:light-dark(#d92c1f,#ff6a55);--onhot:light-dark(#fff,#1a0805)}
@@ -67,6 +67,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const $ = i => document.getElementById(i);
 const BODY = {slim:'Magro',average:'Médio',athletic:'Atlético',muscular:'Musculoso',heavy:'Gordo'};
 const FACE = {oval:'Oval',round:'Redondo',square:'Quadrado',heart:'Coração',long:'Alongado',diamond:'Diamante'};
+const SHAPE = {original:'Original',almond:'Amendoado',round:'Redondo',narrow:'Estreito',upturned:'Felino',droopy:'Caído'};
 const NOSE = {original:'Original',narrow:'Fino',wide:'Largo',upturned:'Arrebitado',aquiline:'Aquilino',large:'Grande'};
 const MOUTH = {original:'Original',thin:'Lábios finos',full:'Lábios cheios',wide:'Larga',small:'Pequena',smile:'Sorriso leve'};
 const BROW = {none:'Sem',natural:'Natural',straight:'Reta',arched:'Arqueada',thick:'Grossa',thin:'Fina'};
@@ -78,13 +79,13 @@ const EYE = {'#4a2c18':'Castanhos','#7c5a2b':'Mel','#4c6b3c':'Verdes','#3f6f9e':
 // peito, cintura, quadril (cm), medidos na malha
 const SIZE = {male:{slim:[87,65,83],average:[97,85,93],athletic:[104,73,95],muscular:[109,77,103],heavy:[112,112,118]},
   female:{slim:[80,60,88],average:[88,74,98],athletic:[91,64,96],muscular:[98,66,101],heavy:[106,101,125]}};
-const START = {sex:'female',body:'athletic',face:'heart',power:100,nose:'original',mouth:'original',brow:'natural',hair:'bob',skin:'#c08a60',haircolor:'#3b2417',eyes:'#4c6b3c'};
+const START = {sex:'female',body:'athletic',face:'heart',power:100,eyeshape:'original',nose:'original',mouth:'original',brow:'natural',hair:'bob',skin:'#c08a60',haircolor:'#3b2417',eyes:'#4c6b3c'};
 const KEY = 'montador-v1', hex = v => /^#[0-9a-f]{6}$/i.test(v);
 function clean(o) {   // aceita só valores conhecidos
   const s = {...START, ...(o && typeof o === 'object' ? o : {})}, r = {};
   r.sex = s.sex in HAIR ? s.sex : START.sex; r.body = s.body in BODY ? s.body : START.body; r.face = s.face in FACE ? s.face : 'oval';
   r.power = Math.min(100, Math.max(0, Number.isFinite(+s.power) ? +s.power : 100)); r.hair = s.hair in HAIR[r.sex] ? s.hair : 'none';
-  r.nose = s.nose in NOSE ? s.nose : 'original'; r.mouth = s.mouth in MOUTH ? s.mouth : 'original'; r.brow = s.brow in BROW ? s.brow : 'natural';
+  r.eyeshape = s.eyeshape in SHAPE ? s.eyeshape : 'original'; r.nose = s.nose in NOSE ? s.nose : 'original'; r.mouth = s.mouth in MOUTH ? s.mouth : 'original'; r.brow = s.brow in BROW ? s.brow : 'natural';
   for (const k of ['skin','haircolor','eyes']) r[k] = hex(s[k]) ? s[k].toLowerCase() : START[k];
   return r;
 }
@@ -94,11 +95,11 @@ let S = clean(), past = [];
 const radios = (name, title, o) => `<fieldset><legend>${title}</legend><div class="opts">${Object.entries(o).map(([v,t]) => `<label><input type="radio" id="${name}-${v}" name="${name}" value="${v}"><span>${t}</span></label>`).join('')}</div></fieldset>`;
 const swatch = (name, title, o) => `<fieldset><legend>${title}</legend><div class="opts sw">${Object.entries(o).map(([v,t]) => `<label title="${t}"><input type="radio" id="${name}-${v.slice(1)}" name="${name}" value="${v}" aria-label="${t}"><span style="--c:${v}"></span></label>`).join('')}<input type="color" id="${name}-any" aria-label="Outra cor: ${title.toLowerCase()}" title="Outra cor"></div></fieldset>`;
 $('groups').innerHTML = radios('sex','Sexo',{female:'Mulher',male:'Homem'}) + radios('body','Corpo',BODY) + radios('face','Rosto',FACE).replace('</fieldset>','<div class="row"><label for="power">Intensidade</label><input type="range" id="power" min="0" max="100" step="5"><output id="pv" for="power"></output></div></fieldset>')
-  + radios('brow','Sobrancelha',BROW) + radios('nose','Nariz',NOSE) + radios('mouth','Boca',MOUTH) + '<div id="hairbox"></div>' + swatch('haircolor','Cor do cabelo',HCOL) + swatch('skin','Pele',SKIN) + swatch('eyes','Olhos',EYE);
+  + radios('eyeshape','Formato dos olhos',SHAPE) + radios('brow','Sobrancelha',BROW) + radios('nose','Nariz',NOSE) + radios('mouth','Boca',MOUTH) + '<div id="hairbox"></div>' + swatch('haircolor','Cor do cabelo',HCOL) + swatch('skin','Pele',SKIN) + swatch('eyes','Cor dos olhos',EYE);
 let hairSex;
 function paint() {
   if (hairSex !== S.sex) { $('hairbox').innerHTML = radios('hair','Cabelo',HAIR[S.sex]); hairSex = S.sex; }
-  for (const k of ['sex','body','face','brow','nose','mouth','hair','haircolor','skin','eyes']) document.querySelectorAll(`input[name=${k}]`).forEach(e => e.checked = e.value === S[k]);
+  for (const k of ['sex','body','face','eyeshape','brow','nose','mouth','hair','haircolor','skin','eyes']) document.querySelectorAll(`input[name=${k}]`).forEach(e => e.checked = e.value === S[k]);
   for (const k of ['haircolor','skin','eyes']) $(k+'-any').value = S[k];
   $('power').value = S.power; $('power').disabled = S.face === 'oval'; $('power').style.setProperty('--p', S.power+'%'); $('pv').value = S.power+'%'; $('undo').disabled = !past.length;
   const m = SIZE[S.sex][S.body]; $('sizes').innerHTML = ['Peito','Cintura','Quadril'].map((t,i) => `<dt>${t}</dt><dd>${m[i]} cm</dd>`).join('');
@@ -117,12 +118,12 @@ $('panel').addEventListener('input', e => {
   const t = e.target;
   if (t.type === 'color') set({[t.id.replace('-any','')]: t.value}, true);
   else if (t.id === 'power') set({power:+t.value}, true);
-  else if (t.type === 'radio') { set({[t.name]: t.value}); if (view === 'Corpo' && /^(brow|nose|mouth)$/.test(t.name)) look('Rosto'); }   // de longe não dá para ver
+  else if (t.type === 'radio') { set({[t.name]: t.value}); if (view === 'Corpo' && /^(eyeshape|brow|nose|mouth)$/.test(t.name)) look('Rosto'); }   // de longe não dá para ver
 });
 const pick = o => { const k = Object.keys(o); return k[Math.random()*k.length|0]; };
-$('dice').onclick = () => { const sex = pick(HAIR); set({sex, body:pick(BODY), face:pick(FACE), power:60+5*(Math.random()*9|0), nose:pick(NOSE), mouth:pick(MOUTH), brow:pick(BROW), hair:pick(HAIR[sex]), skin:pick(SKIN), haircolor:pick(HCOL), eyes:pick(EYE)}); };
+$('dice').onclick = () => { const sex = pick(HAIR); set({sex, body:pick(BODY), face:pick(FACE), power:60+5*(Math.random()*9|0), eyeshape:pick(SHAPE), nose:pick(NOSE), mouth:pick(MOUTH), brow:pick(BROW), hair:pick(HAIR[sex]), skin:pick(SKIN), haircolor:pick(HCOL), eyes:pick(EYE)}); };
 $('undo').onclick = () => { if (!past.length) return; S = past.pop(); lastKey = ''; save(); paint(); apply(); };
-const morphs = () => ({...(S.face !== 'oval' && {['face_'+S.face]:S.power/100}), ...(S.nose !== 'original' && {['nose_'+S.nose]:1}), ...(S.mouth !== 'original' && {['mouth_'+S.mouth]:1})});
+const morphs = () => ({...(S.face !== 'oval' && {['face_'+S.face]:S.power/100}), ...(S.eyeshape !== 'original' && {['eye_'+S.eyeshape]:1}), ...(S.nose !== 'original' && {['nose_'+S.nose]:1}), ...(S.mouth !== 'original' && {['mouth_'+S.mouth]:1})});
 const recipe = () => JSON.stringify({...S, bodyFile:`bodies/${S.sex}_${S.body}.glb`, hairFile:S.hair === 'none' ? null : `hair/${S.sex}_hair_${S.hair}.glb`, browFile:S.brow === 'none' ? null : `brows/${S.sex}_brows.glb`, browMesh:S.brow === 'none' ? null : `${S.sex}_brow_${S.brow}`, morphs:morphs()}, null, 2);
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(recipe()); $('say').textContent = 'Receita copiada.'; } catch { $('say').textContent = 'O navegador bloqueou a cópia. Tente clicar de novo.'; } };
 

@@ -22,12 +22,13 @@ Regerar: `pip install bpy` e `python tools/build_bodies.py`. Os parâmetros fica
 
 ## Rosto
 
-Cada GLB tem 15 morph targets (valor 0 a 1). Formato: `face_round`, `face_square`, `face_heart`, `face_long`, `face_diamond`.
+Cada GLB tem 20 morph targets (valor 0 a 1). Formato: `face_round`, `face_square`, `face_heart`, `face_long`, `face_diamond`.
 Tudo em 0 é o rosto original, `oval`. Use um por vez.
 
 Nariz: `nose_narrow`, `nose_wide`, `nose_upturned`, `nose_aquiline`, `nose_large`.
 Boca: `mouth_thin`, `mouth_full`, `mouth_wide`, `mouth_small`, `mouth_smile`.
-Um nariz e uma boca por vez, somáveis entre si e ao formato de rosto. Olhos e crânio não se movem, então olhos e cabelos servem em todos.
+Olhos: `eye_almond`, `eye_round`, `eye_narrow`, `eye_upturned`, `eye_droopy`.
+Um de cada grupo por vez, somáveis entre si e ao formato de rosto. Olhos e crânio não se movem, então olhos e cabelos servem em todos.
 
 ## Crédito (obrigatório)
 
