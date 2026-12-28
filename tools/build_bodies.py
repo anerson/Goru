@@ -6,6 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from body_common import *
 from mathutils import Matrix
+from mathutils.bvhtree import BVHTree
 from faces import FINE, fine_field, FACES, NOSES, MOUTHS, EYES, face_field, nose_field, mouth_field, eye_field
 
 SRC, OUT = f"{ROOT}/assets/source/HumanBasemesh.blend", f"{ROOT}/assets/bodies"
@@ -175,6 +176,24 @@ def under(b, o):
     f = np.where((x < .24) & (b.W["arm"] < .5), f, -.05); print("UNDER", b.sex, "virilha z", round(float(zc), 3), "verts", int((f > 0).sum()))
     a = o.data.attributes.new("_UNDER", "FLOAT", "POINT"); a.data.foreach_set("value", np.clip(.5 + f/.08, 0, 1).astype(np.float32))
 
+def skin_attrs(b, o, Ve):
+    """_BASE: posição na malha-base (mesmos marcos em todos os corpos), para pintar a pele por pixel. _AO: sombra de contato."""
+    a = o.data.attributes.new("_BASE", "FLOAT_VECTOR", "POINT"); a.data.foreach_set("vector", b.V.astype(np.float32).ravel())
+    if not hasattr(b, "ao"):
+        R, n = .12, 48; k = np.arange(n) + .5; r = np.sqrt(k/n); t = k*2.399963; L = np.stack([r*np.cos(t), r*np.sin(t), np.sqrt(1 - r*r)], 1)
+        bvh = BVHTree.FromPolygons(np.concatenate([b.V, Ve]).tolist(), b.T.tolist() + (tris(b.eyes) + len(b.V)).tolist()); me = o.data; N = np.zeros_like(b.V); F = np.cross(b.V[b.T[:, 1]] - b.V[b.T[:, 0]], b.V[b.T[:, 2]] - b.V[b.T[:, 0]])
+        for i in range(3): np.add.at(N, b.T[:, i], F)
+        N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12; b.ao = np.ones(len(b.V))
+        out = np.median(np.einsum("ij,ij->i", N, b.V - b.V.mean(0)) > 0); N = N if out > .5 else -N
+        for i, (p, q) in enumerate(zip(b.V, N)):
+            u = np.cross(q, [1, 0, 0] if abs(q[0]) < .8 else [0, 1, 0]); u /= np.linalg.norm(u); D = L[:, :1]*u + L[:, 1:2]*np.cross(q, u) + L[:, 2:]*q; o_ = (p + q*.0012).tolist(); s = 0
+            for d in D:
+                h = bvh.ray_cast(o_, d.tolist(), R)[3]
+                if h is not None: s += 1 - h/R
+            b.ao[i] = 1 - s/n
+        z = b.V[:, 2]; print("AO", b.sex, "min/med/max", b.ao.min().round(2), np.median(b.ao).round(2), b.ao.max().round(2))
+    a = o.data.attributes.new("_AO", "FLOAT", "POINT"); a.data.foreach_set("value", b.ao.astype(np.float32))
+
 def make_mesh(src, X, name, rig, keys=None):
     me = src.data.copy(); me.name = name
     if np.linalg.det(np.array(src.matrix_world)[:3, :3]) < 0: me.flip_normals()
@@ -195,7 +214,7 @@ def main():
         b = Body(sex); Ve = world_co(b.eyes) - b.shift; faces = {f"{p}_{k}": fn(b.V, sex, k) for p, S_, fn in (("face", FACES, face_field), ("nose", NOSES, nose_field), ("mouth", MOUTHS, mouth_field), ("eye", EYES, eye_field), ("fine", FINE, fine_field)) for k in S_}
         for name in NAMES[sex]:
             X, g = b.fit(V_[name]); n = f"{sex}_{name}"
-            rig = make_rig(b.rig, b.shift, "Armature"); m = make_mesh(b.o, X, n, rig, faces); under(b, m); e = make_mesh(b.eyes, Ve, n + "_eyes", rig)
+            rig = make_rig(b.rig, b.shift, "Armature"); m = make_mesh(b.o, X, n, rig, faces); under(b, m); skin_attrs(b, m, Ve); e = make_mesh(b.eyes, Ve, n + "_eyes", rig)
             bpy.ops.object.select_all(action="DESELECT")
             for o in (rig, m, e): o.select_set(True)
             bpy.ops.export_scene.gltf(filepath=f"{OUT}/{n}.glb", export_format="GLB", use_selection=True, export_animations=False, export_attributes=True, export_yup=True,

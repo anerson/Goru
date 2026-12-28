@@ -22,7 +22,7 @@ def face_field(V, sex, name):
     D[:, 0] = x * np.interp(u, U, f["width"]) * k
     D[:, 1] = f["dy"] * low * k
     D[:, 2] = f["dz"] * low * k
-    c = np.exp(-((np.abs(x) - .042)**2 + (y + .035)**2 + (z - (m["chin"] + .62*(m["eye"] - m["chin"])))**2) / (2*.018**2)) * k
+    c = np.exp(-((np.abs(x) - .042)**2 + (y + .035)**2 + (z - (m["chin"] + .62*(m["eye"] - m["chin"])))**2) / (2*.018**2)) * k * ss(.006, .022, np.abs(x))   # zero no centro: os lábios não podem saltar de lado
     D[:, 0] += np.sign(x) * .7 * f["full"] * c; D[:, 1] -= .7 * f["full"] * c
     return D
 
@@ -86,14 +86,30 @@ def eye_field(V, sex, name):
     return np.where(k[:, None] > 0, D, 0.)
 
 
+LID = {"male": (5.5, 15, .009, -25, .0026), "female": (18., 5, .0044, -23.5, .003)}   # borda das pálpebras originais, medida na malha
+def lid(sex, az, up):
+    a = LID[sex]; return a[0] - a[2]*(az - a[1])**2 if up else a[3] + a[4]*(az - 5)**2
+
+# ---------- ossos do rosto: relevos locais ----------
+def bone_field(V, sex, f):
+    m, n = LM[sex], NM[sex]; x, y, z = V.T; ax = np.abs(x); s = np.sign(x); D = np.zeros_like(V); front = 1 - ss(-.012, .030, y); eye = _eye(V, sex, .0165, .028)
+    c = np.exp(-(((ax - .050)/.015)**2 + ((z - (m["eye"] - .024))/.0105)**2)) * front * eye      # maçã do rosto
+    D[:, 0] += s * .75 * f.get("cheekbone", 0) * c; D[:, 1] -= .65 * f.get("cheekbone", 0) * c
+    r = np.exp(-((z - (m["eye"] + .0165))/.0105)**2) * (1 - ss(.034, .054, ax)) * front * eye     # arco acima dos olhos
+    D[:, 1] -= f.get("ridge", 0) * r
+    k = (1 - ss(m["chin"] + .012, m["chin"] + .024, z)) * ss(m["chin"] - .03, m["chin"] - .004, z) * (1 - ss(-.045, -.020, y)) * (1 - ss(.026, .046, ax))
+    D[:, 0] += x * f.get("chin", 0) * k
+    return D
+
 # ---------- ajustes finos: um morph por controle deslizante, usado de -1 a 1 ----------
 _f = dict(width=[0]*6, dz=0, dy=0, full=0); _n = dict(alar=0, bridge=0, tipy=0, tipz=0, hump=0); _m = dict(wide=0, lips=0, dy=0, corner=0); _e = dict(up=0, lo=0, dup=0, dlo=0, out=0, inn=0)
 FINE = {
- "eye_open":   (eye_field, _e | dict(dup=5, dlo=-4)),        "eye_angle":  (eye_field, _e | dict(out=6, inn=-2.5)), "eye_width": (eye_field, _e | dict(wid=5)),
+ "eye_open":   (eye_field, _e | dict(dup=5, dlo=-4)),        "eye_angle":  (eye_field, _e | dict(out=5, inn=-2)), "eye_width": (eye_field, _e | dict(wid=3.5)),
  "nose_length":(nose_field, _n | dict(tipz=-.0034)),         "nose_base":  (nose_field, _n | dict(alar=.22)),       "nose_ridge": (nose_field, _n | dict(bridge=.24)),
  "nose_bridge":(nose_field, _n | dict(hump=-.0034)),         "nose_tip":   (nose_field, _n | dict(tipy=-.0045)),
  "lip_upper":  (mouth_field, _m | dict(upper=.30, lower=0)), "lip_lower":  (mouth_field, _m | dict(upper=0, lower=.30)), "mouth_width": (mouth_field, _m | dict(wide=.16)),
  "chin_length":(face_field, _f | dict(dz=-.009)),            "chin_front": (face_field, _f | dict(dy=-.0055)),
+ "cheekbone": (bone_field, dict(cheekbone=.0045)), "brow_ridge": (bone_field, dict(ridge=.0027)), "chin_width": (bone_field, dict(chin=.24)), "lip_volume": (mouth_field, _m | dict(dy=-.0026)),
  "jaw_width":  (face_field, _f | dict(width=[.18, .18, .08, 0, 0, 0])), "cheeks": (face_field, _f | dict(width=[0, .04, .09, .07, 0, 0], full=.004)),
 }
 def fine_field(V, sex, k): return FINE[k][0](V, sex, FINE[k][1])

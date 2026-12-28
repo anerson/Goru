@@ -4,60 +4,68 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Montador de personagem</title>
-<meta name="claude:search" content="Criador 3D de personagem em português, em quatro etapas: corpo, cabeça, detalhes e final. A pessoa escolhe altura, físico, rosto pronto em miniatura, cabelo e cores, refina olhos, nariz, boca e queixo com controles deslizantes, dá um nome e copia a receita. Boneco girável em fundo azul de estúdio. Também conhecido como character creator ou editor de avatar.">
+<meta name="claude:search" content="Criador 3D de personagem em português, em quatro etapas: corpo, cabeça, detalhes e final. A pessoa escolhe altura, físico, rosto e cabelo por miniaturas do próprio boneco, refina olhos, nariz, boca e queixo com controles deslizantes, aplica sardas, barba e maquiagem, dá um nome e copia a receita. Boneco girável em estúdio azul, com painel claro ao lado. Também conhecido como character creator ou editor de avatar.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
 <link rel="stylesheet" href="ui/silhouettes.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f131c);--ink:light-dark(#11151f,#f1f3f8);--soft:light-dark(#5a6172,#a5adbf);--line:light-dark(#c9cedb,#3a4256);--stage:light-dark(#2d62d3,#16346f);--hot:light-dark(#d92c1f,#ff6a55);--onhot:light-dark(#fff,#1a0805)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+:root{--tile:light-dark(#eef1f7,#1c2230);--track:light-dark(#8b93a7,#6d7690)}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 "Familjen Grotesk",system-ui,sans-serif;accent-color:var(--hot);display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) clamp(320px,36vw,430px);overflow:hidden}
-#stage{position:relative;background:var(--stage);color:#fff;overflow:hidden}
+body{margin:0;background:radial-gradient(90% 75% at 34% 42%,light-dark(#5b8cf2,#2c56b8),var(--stage) 62%,light-dark(#1f4cb0,#0d2150));color:var(--ink);font:500 16px/1.4 "Familjen Grotesk",system-ui,sans-serif;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) clamp(330px,36vw,450px);overflow:hidden}
+#stage{position:relative;color:#fff;overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-canvas:active{cursor:grabbing}canvas:focus-visible{outline:3px solid #fff;outline-offset:-6px}
-h1{position:absolute;left:20px;top:16px;margin:0;font-size:clamp(24px,3.4vw,40px);line-height:1.05;max-width:7em;pointer-events:none}
-#foot{position:absolute;left:20px;right:20px;bottom:16px;display:grid;gap:12px;pointer-events:none}
-#sizes{margin:0;display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 12px;font-size:15px;pointer-events:none}
-#sizes dt{opacity:.85}#sizes dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
-#views{display:flex;gap:8px;flex-wrap:wrap}#views button{pointer-events:auto}
-#msg{position:absolute;left:20px;right:20px;top:45%;text-align:center;pointer-events:none;font-weight:700;margin:0}
-#msg button{pointer-events:auto}
-#panel{overflow-y:auto;overscroll-behavior:contain;padding:20px max(20px,env(safe-area-inset-right,0px)) 28px 20px;display:grid;gap:20px;align-content:start}
-fieldset{border:0;margin:0;padding:0}legend,.lab{font-weight:700;padding:0;margin:0 0 8px;display:block}
-.opts{display:flex;flex-wrap:wrap;gap:8px}
-.opts label{position:relative;display:block}
-.opts input[type=radio]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.opts span{display:grid;place-items:center;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:6px}
-.opts input:checked+span{background:var(--hot);border-color:var(--hot);color:var(--onhot);font-weight:700}
-.opts input:focus-visible+span,button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.sw span{width:44px;padding:0;background:var(--c)!important;border-radius:50%;border-color:var(--line)}
-.sw input:checked+span{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--hot);border-color:transparent}
-.sw{gap:12px;align-items:center}
-input[type=color]{width:44px;height:44px;padding:2px;border:1.5px solid var(--line);border-radius:6px;background:none;cursor:pointer}
-.row{display:flex;gap:12px;align-items:center;margin-top:12px}.row input{flex:1;height:44px;margin:0}.row output{width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
-button{font:inherit;color:inherit;min-height:44px;padding:0 14px;border:1.5px solid currentColor;border-radius:6px;background:none;cursor:pointer}
-button:disabled{opacity:.45;cursor:default}
-#views button{background:color-mix(in srgb,var(--stage) 80%,transparent)}
-#acts{display:flex;flex-wrap:wrap;gap:8px}#dice{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
-#nav{grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:center;padding:10px 16px max(10px,env(safe-area-inset-bottom,0px));border-top:1.5px solid var(--line)}
-#steps{display:flex;gap:6px;margin:0 8px;padding:0;list-style:none}#steps button{border-color:var(--line)}#steps [aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
-#next{background:var(--hot);border-color:var(--hot);color:var(--onhot);font-weight:700;min-width:7em}
-h2{margin:0;font-size:26px;line-height:1.1}
-[data-step]{display:grid;gap:20px}[data-step][hidden]{display:none}
+canvas:active{cursor:grabbing}canvas:focus-visible{outline:3px solid #fff;outline-offset:-6px;border-radius:12px}
+h1{position:absolute;left:24px;top:20px;margin:0;font-size:clamp(26px,3.4vw,42px);line-height:1.05;max-width:calc(100% - 270px);overflow-wrap:anywhere;pointer-events:none}
+#tools{position:absolute;right:16px;top:16px;display:flex;gap:6px}
+#foot{position:absolute;left:24px;right:16px;bottom:20px;display:grid;gap:12px;pointer-events:none}
+#sizes{margin:0;display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 12px;font-size:15px}#sizes[hidden]{display:none}
+#sizes dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+#views{display:flex;gap:2px;justify-self:start;padding:3px;border-radius:12px;background:rgb(8 20 60/.42)}#views button{pointer-events:auto;background:none;color:#fff;border-radius:9px}#views [aria-pressed=true]{background:#fff;color:#11151f;font-weight:700}
+#msg{position:absolute;left:20px;right:20px;top:45%;text-align:center;pointer-events:none;font-weight:700;margin:0}#msg button{pointer-events:auto}
+button{font:inherit;color:inherit;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--tile);cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+#tools button{background:rgb(8 20 60/.42);color:#fff}#tools button:not(#dice){width:44px;padding:0;display:grid;place-items:center}#tools #dice{background:#fff;color:#11151f;font-weight:700}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button:focus-visible,input:focus-visible,label>input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}#stage button:focus-visible{outline-color:#fff}
+#side{margin:12px 12px 12px 0;border-radius:18px;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#steps{display:grid;grid-template-columns:repeat(4,auto);margin:0;padding:8px 12px 0;list-style:none}
+#steps button{width:100%;padding:0 4px;background:none;border-radius:8px 8px 0 0;color:var(--soft);border-bottom:3px solid var(--line)}#steps .done button{border-color:var(--ink);color:var(--ink)}#steps [aria-current]{color:var(--ink);border-color:var(--hot)!important;font-weight:700}
+#panel{overflow-y:auto;overscroll-behavior:contain;padding:20px 18px 24px;display:grid;gap:20px;align-content:start;scrollbar-width:thin;scrollbar-color:var(--track) transparent}
+#nav{display:flex;gap:10px;padding:10px 18px max(12px,env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}#nav button{min-height:48px}#next{flex:1;background:var(--hot);color:var(--onhot);font-weight:700}
+fieldset{border:0;margin:0;padding:0}legend,.lab{font-weight:700;padding:0;margin:0 0 10px;display:block}
+.opts{display:flex;flex-wrap:wrap;gap:8px}.opts label,.grid label{position:relative;display:block}
+.opts input[type=radio],.grid input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.opts span{display:grid;place-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--tile)}
+.opts input:checked+span{background:var(--ink);color:var(--bg);font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr}
+.sw{gap:10px}.sw span{width:44px;padding:0;background:var(--c)!important;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(128 128 128/.45)}
+.sw input:checked+span{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--hot)}
+input[type=color]{appearance:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;cursor:pointer;background:conic-gradient(#e33,#ec3,#3b5,#3ce,#45e,#e3c,#e33)}
+input[type=color]::-webkit-color-swatch-wrapper{padding:11px}input[type=color]::-webkit-color-swatch{border:2px solid #fff;border-radius:50%}input[type=color]::-moz-color-swatch{border:2px solid #fff;border-radius:50%;width:22px;height:22px;margin:auto}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.grid span{display:grid;justify-items:center;align-content:end;min-height:44px;padding:0 4px 6px;font-size:14px;overflow:hidden;text-align:center}
-.grid canvas{position:static;width:100%;height:auto;aspect-ratio:1;touch-action:auto;cursor:pointer;background:var(--stage);margin:0 -4px 6px;width:calc(100% + 8px);max-width:none}
-.sil{width:100%;aspect-ratio:176/232;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat;margin:6px 0}
-.tall{display:flex;align-items:end;justify-content:space-between;height:120px;color:var(--soft);padding:0 8%}.tall i{display:block;height:100%;aspect-ratio:176/232;background:currentColor;-webkit-mask:var(--m) bottom/contain no-repeat;mask:var(--m) bottom/contain no-repeat}
-.fine{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 2.6em;gap:0 12px;align-items:center}.fine input{height:44px;margin:0;width:100%}.fine output{text-align:right;font-variant-numeric:tabular-nums;font-size:15px}
-details{border-top:1.5px solid var(--line);padding-top:4px}summary{font-weight:700;font-size:18px;min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:24px}details[open]>summary::after{content:"–"}summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}details>div{display:grid;gap:16px;padding:4px 0 12px}
-#name{font:inherit;width:100%;height:48px;padding:0 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
-#sum{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0}#sum dt{color:var(--soft)}#sum dd{margin:0;font-weight:700}
+.grid span{display:grid;align-content:start;height:100%;font-size:14px;line-height:1.2;padding:0 0 8px;overflow:hidden;text-align:center;border-radius:12px;background:var(--tile);transition:box-shadow .15s}
+.grid canvas{position:static;width:100%;height:auto;aspect-ratio:1;touch-action:auto;background:linear-gradient(light-dark(#6f9bf5,#2c56b8),light-dark(#2d62d3,#16346f));margin-bottom:7px}
+.grid label:hover span{box-shadow:0 0 0 2px var(--track)}.grid input:checked+span{box-shadow:0 0 0 3px var(--hot);font-weight:700}
+.sil{width:78%;justify-self:center;aspect-ratio:176/232;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat;margin:8px 0}
+.tall{display:flex;align-items:end;justify-content:space-between;height:104px;color:var(--track);padding:0 6%}.tall i{display:block;height:100%;aspect-ratio:176/232;background:currentColor;-webkit-mask:var(--m) bottom/contain no-repeat;mask:var(--m) bottom/contain no-repeat}
+#tabs{display:flex;flex-wrap:wrap;gap:6px}#tabs button{padding:0 13px;font-size:15px}#tabs [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+[data-step],[data-tab]{display:grid;gap:22px}[data-step][hidden],[data-tab][hidden]{display:none}
+.fine{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.7em;gap:0 12px;align-items:center}.fine[hidden]{display:none}output{text-align:right;font-variant-numeric:tabular-nums;font-size:15px}.lab output{font-size:inherit}
+.head{display:flex;justify-content:space-between;align-items:center;font-weight:700}.head button{font-weight:500;font-size:15px}
+input[type=range]{appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;border-radius:8px}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--track) var(--a,0%),var(--hot) var(--a,0%) var(--b,0%),var(--track) var(--b,0%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--track) var(--a,0%),var(--hot) var(--a,0%) var(--b,0%),var(--track) var(--b,0%))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-8px;border:3px solid var(--bg);border-radius:50%;background:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:3px solid var(--bg);border-radius:50%;background:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+input[type=range]:disabled{opacity:.4}
+#name{font:inherit;font-size:18px;width:100%;height:52px;padding:0 14px;border:1.5px solid var(--track);border-radius:10px;background:var(--bg);color:var(--ink)}
+#sum{display:grid;grid-template-columns:auto 1fr;margin:0}#sum dt,#sum dd{padding:9px 0;margin:0;border-bottom:1px solid var(--line)}#sum dt{color:var(--soft);padding-right:16px}#sum dd{font-weight:700;text-align:right}
 small{font-size:13px;color:var(--soft);line-height:1.45}small a{color:inherit}
-#say{min-height:1.4em;margin:0;font-size:15px}
-@supports not (accent-color:red){input[type=range]{-webkit-appearance:none;appearance:none;background:none}input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--hot) var(--p,100%),var(--line) var(--p,100%))}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--hot)}}
-@media(max-width:640px){body{grid-template:minmax(0,44%) minmax(0,1fr) auto/minmax(0,1fr)}#nav{gap:6px;padding:8px 10px}#nav button{padding:0 9px;font-size:15px}#steps{margin:0;gap:4px}#steps b{display:none}#steps button{min-width:38px;padding:0}#next{min-width:0}h1{font-size:22px;left:16px;top:12px}#foot{left:12px;right:12px;bottom:10px;gap:8px}#sizes{font-size:13px}#views{gap:6px}#views button{padding:0 10px;font-size:15px}#panel{padding:16px 16px 28px}}
+#say{min-height:1.4em;margin:0;font-size:15px}#say:empty{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:640px){body{grid-template:minmax(0,42%) minmax(0,1fr)/minmax(0,1fr)}#side{margin:0;border-radius:18px 18px 0 0}h1{font-size:22px;left:16px;top:18px;max-width:calc(100% - 220px)}#tools{right:10px;top:10px}#foot{left:12px;right:12px;bottom:10px;gap:8px}#sizes{font-size:13px;line-height:1.3}#views button{padding:0 10px;font-size:15px}#panel{padding:16px 16px 20px}#nav{padding-inline:16px}#steps{padding-inline:8px}#steps button{font-size:15px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -65,23 +73,24 @@ small{font-size:13px;color:var(--soft);line-height:1.45}small a{color:inherit}
 <main id="stage">
   <canvas id="cv" tabindex="0" role="img" aria-label="Personagem 3D. Use as setas para girar e mais ou menos para aproximar."></canvas>
   <h1 id="title">Corpo</h1>
+  <div id="tools"><button type="button" id="dice">Sortear</button><button type="button" id="undo" aria-label="Desfazer" title="Desfazer" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button type="button" id="redo" aria-label="Refazer" title="Refazer" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div>
   <p id="msg" role="status">Carregando o boneco…</p>
   <div id="foot"><dl id="sizes" aria-label="Medidas do corpo"></dl><div id="views"></div></div>
 </main>
+<div id="side"><ol id="steps" aria-label="Etapas"></ol>
 <form id="panel" aria-label="Opções do personagem">
-  <div id="acts"><button type="button" id="dice">Sortear</button><button type="button" id="undo" disabled>Desfazer</button></div>
   <section data-step="corpo"></section><section data-step="cabeca" hidden></section><section data-step="detalhes" hidden></section>
   <section data-step="final" hidden>
     <div><label class="lab" for="name">Nome do personagem</label><input id="name" maxlength="24" autocomplete="off" placeholder="Digite um nome"></div>
     <dl id="sum"></dl>
-    <div><button type="button" id="copy">Copiar receita</button></div>
     <small>Corpo base: “Human Male/Female Basemesh Rigged”, de <a href="https://sketchfab.com/3d-models/96fa14a5a3f0413e98b605e3f65e447c">niclas.schoepe</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, modificado. Medidas aproximadas.</small>
   </section>
   <p id="say" role="status"></p>
 </form>
-<nav id="nav" aria-label="Etapas"><button type="button" id="back">Voltar</button><ol id="steps"></ol><button type="button" id="next">Próximo</button></nav>
+<nav id="nav" aria-label="Avançar ou voltar"><button type="button" id="back">Voltar</button><button type="button" id="next">Próximo</button></nav></div>
 <script type="module">
 import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
@@ -102,53 +111,63 @@ const SIZE = {male:{slim:[87,65,83],average:[97,85,93],athletic:[104,73,95],musc
   female:{slim:[80,60,88],average:[88,74,98],athletic:[91,64,96],muscular:[98,66,101],heavy:[106,101,125]}};
 // rosto pronto = combinação dos formatos; os ajustes finos somam por cima
 const LOOKS = {
-  female:{Suave:['oval',100,'almond','natural','original','original'],Delicado:['heart',80,'round','thin','narrow','small'],Marcante:['square',70,'upturned','arched','aquiline','full'],Jovem:['round',80,'round','straight','upturned','smile'],Nobre:['long',70,'almond','arched','narrow','thin'],Intenso:['diamond',100,'upturned','thick','original','full'],Sereno:['oval',100,'narrow','natural','wide','full'],Sonhador:['heart',60,'droopy','natural','upturned','original'],Forte:['square',100,'almond','thick','wide','wide']},
-  male:{Suave:['oval',100,'almond','natural','original','original'],Forte:['square',100,'narrow','thick','large','wide'],Marcante:['diamond',90,'upturned','thick','aquiline','thin'],Jovem:['round',70,'round','natural','upturned','smile'],Nobre:['long',80,'almond','straight','narrow','thin'],Intenso:['square',60,'upturned','straight','original','full'],Sereno:['round',90,'narrow','natural','wide','full'],Cansado:['long',60,'droopy','thick','large','original'],Delicado:['heart',80,'almond','thin','narrow','small']}};
+  female:{Suave:['oval',100,'almond','natural','original','original',{}],Delicado:['heart',80,'round','thin','narrow','small',{chin_width:-40,cheekbone:30,lip_volume:20,nose_length:-30}],Marcante:['square',70,'upturned','arched','aquiline','full',{cheekbone:80,jaw_width:25,brow_ridge:20,chin_front:30}],Jovem:['round',80,'round','straight','upturned','smile',{cheeks:50,chin_length:-45,nose_length:-40,eye_open:25}],Nobre:['long',70,'almond','arched','narrow','thin',{cheekbone:60,cheeks:-30,nose_bridge:45,chin_width:-30}],Intenso:['diamond',100,'upturned','thick','original','full',{cheekbone:100,cheeks:-40,lip_volume:60,brow_angle:35}],Sereno:['round',70,'narrow','natural','wide','full',{cheeks:35,nose_bridge:-50,lip_volume:40,chin_length:-20}],Sonhador:['heart',60,'droopy','natural','upturned','original',{brow_height:45,cheeks:50,chin_length:-55,chin_width:-35,lip_upper:35}],Forte:['square',100,'almond','thick','wide','wide',{jaw_width:45,chin_width:50,brow_ridge:55,nose_bridge:25}]},
+  male:{Suave:['oval',100,'almond','natural','original','original',{}],Forte:['square',100,'narrow','thick','large','wide',{brow_ridge:80,chin_width:65,jaw_width:30,chin_front:45}],Marcante:['diamond',90,'upturned','thick','aquiline','thin',{cheekbone:90,cheeks:-40,nose_bridge:40,chin_front:30}],Jovem:['round',70,'round','natural','upturned','smile',{brow_ridge:-60,cheeks:45,chin_length:-40,nose_length:-35}],Nobre:['long',80,'almond','straight','narrow','thin',{cheekbone:45,chin_width:-25,nose_bridge:50,brow_height:20}],Intenso:['square',60,'upturned','straight','original','full',{brow_ridge:100,cheekbone:60,brow_height:-55,cheeks:-30}],Sereno:['round',90,'narrow','natural','wide','full',{cheeks:40,nose_bridge:-45,lip_volume:50,chin_length:-25}],Cansado:['square',45,'droopy','thick','wide','original',{cheeks:-40,cheekbone:40,brow_angle:-50,nose_length:45,chin_length:30}],Delicado:['heart',80,'almond','thin','narrow','small',{brow_ridge:-80,chin_width:-55,jaw_width:-30,lip_volume:35}]}};
 const LK = ['face','power','eyeshape','brow','nose','mouth'];
 const FINE = {Olhos:{eye_open:'Abertura',eye_angle:'Inclinação',eye_width:'Largura',iris:'Tamanho da íris'},Sobrancelhas:{brow_height:'Altura',brow_angle:'Inclinação',brow_thick:'Espessura'},
-  Nariz:{nose_length:'Comprimento',nose_base:'Largura da base',nose_ridge:'Largura do dorso',nose_bridge:'Altura do dorso',nose_tip:'Projeção da ponta'},Boca:{lip_upper:'Lábio superior',lip_lower:'Lábio inferior',mouth_width:'Largura'},
-  'Queixo e cabeça':{chin_length:'Comprimento do queixo',chin_front:'Avanço do queixo',jaw_width:'Largura da mandíbula',cheeks:'Bochechas',head_size:'Tamanho da cabeça',head_width:'Largura da cabeça'}};
+  Nariz:{nose_length:'Comprimento',nose_base:'Largura da base',nose_ridge:'Largura do dorso',nose_bridge:'Altura do dorso',nose_tip:'Projeção da ponta'},Boca:{lip_upper:'Lábio superior',lip_lower:'Lábio inferior',lip_volume:'Volume',mouth_width:'Largura'},
+  Rosto:{cheekbone:'Maçãs do rosto',brow_ridge:'Arco da testa',chin_length:'Comprimento do queixo',chin_front:'Avanço do queixo',chin_width:'Largura do queixo',jaw_width:'Largura da mandíbula',cheeks:'Bochechas',head_size:'Tamanho da cabeça',head_width:'Largura da cabeça'}};
+const PAINT = {Pele:{freckle:'Sardas',flush:'Corado',shine:'Brilho',beard:'Barba por fazer'},Maquiagem:{lipstick:'Batom',shade:'Sombra',liner:'Delineado',blush:'Blush'}}, PK = Object.values(PAINT).flatMap(Object.keys);
+const LIPC = {'#b3262e':'Vermelho','#8c1f3b':'Vinho','#c9566b':'Rosa','#a8574a':'Nude','#d8674f':'Coral','#4a1a2c':'Ameixa'}, SHC = {'#6b4a3a':'Marrom','#2b2a30':'Grafite','#a86a4f':'Cobre','#7a4a78':'Lilás','#3e6a8f':'Azul','#4f7355':'Verde'};
 const FK = Object.values(FINE).flatMap(Object.keys), BASEH = {male:170,female:172}, HMIN = -14, HMAX = 14;
-const START = {tall:0,name:'',fine:{},sex:'female',body:'athletic',face:'heart',power:80,eyeshape:'round',nose:'original',mouth:'original',brow:'arched',hair:'bob',skin:'#c08a60',haircolor:'#3b2417',eyes:'#4c6b3c'};
-const KEY = 'montador-v1', hex = v => /^#[0-9a-f]{6}$/i.test(v);
+const START = {paint:{},lipcolor:'#b3262e',shadecolor:'#6b4a3a',tall:0,name:'',fine:{},sex:'female',body:'athletic',face:'heart',power:80,eyeshape:'round',nose:'original',mouth:'original',brow:'arched',hair:'bob',skin:'#c08a60',haircolor:'#3b2417',eyes:'#4c6b3c'};
+const COL = ['skin','haircolor','eyes','lipcolor','shadecolor'], KEY = 'montador-v1', hex = v => /^#[0-9a-f]{6}$/i.test(v);
 function clean(o) {   // aceita só valores conhecidos
   const s = {...START, ...(o && typeof o === 'object' ? {eyeshape:'original', brow:'natural', ...o} : {})}, r = {};
   r.sex = s.sex in HAIR ? s.sex : START.sex; r.body = s.body in BODY ? s.body : START.body; r.face = s.face in FACE ? s.face : 'oval';
   r.power = Math.min(100, Math.max(0, Number.isFinite(+s.power) ? +s.power : 100)); r.hair = s.hair in HAIR[r.sex] ? s.hair : 'none';
   r.eyeshape = s.eyeshape in SHAPE ? s.eyeshape : 'original'; r.nose = s.nose in NOSE ? s.nose : 'original'; r.mouth = s.mouth in MOUTH ? s.mouth : 'original'; r.brow = s.brow in BROW ? s.brow : 'natural';
-  for (const k of ['skin','haircolor','eyes']) r[k] = hex(s[k]) ? s[k].toLowerCase() : START[k];
+  for (const k of COL) r[k] = hex(s[k]) ? s[k].toLowerCase() : START[k];
   r.tall = Math.min(HMAX, Math.max(HMIN, Math.round(+s.tall) || 0)); r.name = String(s.name ?? '').slice(0, 24); r.fine = {};
   for (const k of FK) { const v = Math.round(+s.fine?.[k]) || 0; if (v) r.fine[k] = Math.min(100, Math.max(k === 'cheeks' ? -40 : -100, v)); }
+  r.paint = {}; for (const k of PK) { const v = Math.min(100, Math.max(0, Math.round(+s.paint?.[k]) || 0)); if (v) r.paint[k] = v; }
   return r;
 }
-let S = clean(), past = [], at = 'corpo';
+let S = clean(), past = [], next = [], at = 'corpo', tab = 'Olhos';
 
 /* ---------- controles ---------- */
 const radios = (name, title, o) => `<fieldset><legend>${title}</legend><div class="opts">${Object.entries(o).map(([v,t]) => `<label><input type="radio" id="${name}-${v}" name="${name}" value="${v}"><span>${t}</span></label>`).join('')}</div></fieldset>`;
 const swatch = (name, title, o) => `<fieldset><legend>${title}</legend><div class="opts sw">${Object.entries(o).map(([v,t]) => `<label title="${t}"><input type="radio" id="${name}-${v.slice(1)}" name="${name}" value="${v}" aria-label="${t}"><span style="--c:${v}"></span></label>`).join('')}<input type="color" id="${name}-any" aria-label="Outra cor: ${title.toLowerCase()}" title="Outra cor"></div></fieldset>`;
 const slider = (g,k,t) => `<label for="f-${k}">${t}</label><input type="range" id="f-${k}" data-fine="${k}" min="${k === 'cheeks' ? -40 : -100}" max="100" step="5"><output id="o-${k}" for="f-${k}"></output>`;
-const base = {Olhos:() => radios('eyeshape','Formato',SHAPE) + swatch('eyes','Cor dos olhos',EYE), Sobrancelhas:() => radios('brow','Estilo',BROW), Nariz:() => radios('nose','Formato',NOSE), Boca:() => radios('mouth','Formato',MOUTH),
-  'Queixo e cabeça':() => radios('face','Formato do rosto',FACE).replace('</fieldset>','<div class="row"><label for="power">Intensidade</label><input type="range" id="power" min="0" max="100" step="5"><output id="pv" for="power"></output></div></fieldset>')};
-const step = n => document.querySelector(`[data-step=${n}]`);
-step('corpo').innerHTML = radios('sex','Sexo',{female:'Mulher',male:'Homem'}) + `<div><label class="lab" for="tall">Altura: <output id="tv" for="tall"></output></label><div class="tall" id="talls" aria-hidden="true"></div><input type="range" id="tall" min="${HMIN}" max="${HMAX}" step="1" style="width:100%;height:44px;margin:0"></div><fieldset><legend>Físico</legend><div class="grid" id="bodies"></div></fieldset>`;
-step('cabeca').innerHTML = '<fieldset><legend>Rosto pronto</legend><div class="grid" id="looks"></div></fieldset>' + swatch('skin','Pele',SKIN) + '<fieldset><legend>Cabelo</legend><div class="grid" id="hairs"></div></fieldset>' + swatch('haircolor','Cor do cabelo',HCOL);
-step('detalhes').innerHTML = Object.entries(FINE).map(([g,o],i) => `<details name="fine"${i ? '' : ' open'}><summary>${g}</summary><div>${base[g]()}<div class="fine">${Object.entries(o).map(([k,t]) => slider(g,k,t)).join('')}</div><div><button type="button" data-zero="${g}">Zerar ajustes</button></div></div></details>`).join('');
+const psl = (k,t) => `<div class="fine" id="r-${k}"><label for="p-${k}">${t}</label><input type="range" id="p-${k}" data-paint="${k}" min="0" max="100" step="5"><output id="q-${k}" for="p-${k}"></output></div>`;
+const GRID = {Olhos:['eyeshape',SHAPE,'Formato'], Sobrancelhas:['brow',BROW,'Estilo'], Nariz:['nose',NOSE,'Formato'], Boca:['mouth',MOUTH,'Formato'], Rosto:['face',FACE,'Formato']};
+const pics = (n,o,t) => `<fieldset><legend>${t}</legend><div class="grid">${Object.entries(o).map(([v,l]) => cell(n,v,l,PIC)).join('')}</div></fieldset>`, PIC = '<canvas width="168" height="168"></canvas>';
 const cell = (name,v,t,pic) => `<label><input type="radio" id="${name}-${v}" name="${name}" value="${v}"><span>${pic}${t}</span></label>`;
+const extra = {Olhos:() => swatch('eyes','Cor dos olhos',EYE), Rosto:() => `<div class="fine"><label for="power">Intensidade do formato</label><input type="range" id="power" min="0" max="100" step="5"><output id="pv" for="power"></output></div>`};
+const step = n => document.querySelector(`[data-step=${n}]`);
+step('corpo').innerHTML = radios('sex','Sexo',{female:'Mulher',male:'Homem'}).replace('"opts"','"opts two"') + `<div><label class="lab" for="tall">Altura: <output id="tv" for="tall"></output></label><div class="tall" id="talls" aria-hidden="true"></div><input type="range" id="tall" min="${HMIN}" max="${HMAX}" step="1"></div><fieldset><legend>Físico</legend><div class="grid" id="bodies"></div></fieldset>`;
+step('cabeca').innerHTML = '<fieldset><legend>Rosto pronto</legend><div class="grid" id="looks"></div></fieldset>' + swatch('skin','Pele',SKIN) + '<fieldset><legend>Cabelo</legend><div class="grid" id="hairs"></div></fieldset>' + swatch('haircolor','Cor do cabelo',HCOL);
+const TABS = [...Object.keys(GRID), ...Object.keys(PAINT)], zero = g => `<button type="button" data-zero="${g}">Zerar</button>`;
+step('detalhes').innerHTML = `<div id="tabs" role="group" aria-label="Parte do rosto">${TABS.map(t => `<button type="button" data-t="${t}">${t}</button>`).join('')}</div>` + TABS.map(g => `<div data-tab="${g}">` + (GRID[g]
+  ? pics(...[0,1,2].map(i => GRID[g][i])) + (extra[g]?.() ?? '') + `<div><div class="head">Ajuste fino${zero(g)}</div><div class="fine">${Object.entries(FINE[g]).map(([k,t]) => slider(g,k,t)).join('')}</div></div>`
+  : `<div><div class="head">${g}${zero(g)}</div>${Object.entries(PAINT[g]).map(([k,t]) => psl(k,t)).join('')}</div>` + (g === 'Maquiagem' ? swatch('lipcolor','Cor do batom',LIPC) + swatch('shadecolor','Cor da sombra',SHC) : swatch('skin2','Tom de pele',SKIN))) + '</div>').join('');
 const lookNow = () => Object.entries(LOOKS[S.sex]).find(([,a]) => LK.every((k,i) => S[k] === a[i]))?.[0];
 const label = (o,v) => o[v] ?? v, cm = () => Math.round(BASEH[S.sex] + S.tall);
 let gridSex;
 function paint() {
-  if (gridSex !== S.sex) { gridSex = S.sex; const c = '<canvas width="168" height="168"></canvas>';
+  if (gridSex !== S.sex) { gridSex = S.sex; const c = PIC;
     $('bodies').innerHTML = Object.entries(BODY).map(([v,t]) => cell('body',v,t,`<div class="sil sil-${S.sex}-${v}"></div>`)).join('');
     $('looks').innerHTML = Object.keys(LOOKS[S.sex]).map(v => cell('look',v,v,c)).join(''); $('hairs').innerHTML = Object.entries(HAIR[S.sex]).map(([v,t]) => cell('hair',v,t,c)).join(''); }
-  for (const k of ['sex','body','face','eyeshape','brow','nose','mouth','hair','haircolor','skin','eyes']) document.querySelectorAll(`input[name=${k}]`).forEach(e => e.checked = e.value === S[k]);
+  for (const k of ['sex','body','face','eyeshape','brow','nose','mouth','hair',...COL]) document.querySelectorAll(`input[name=${k}]`).forEach(e => e.checked = e.value === S[k]);
   const ln = lookNow(); document.querySelectorAll('input[name=look]').forEach(e => e.checked = e.value === ln);
-  for (const k of ['haircolor','skin','eyes']) $(k+'-any').value = S[k];
-  const range = (e,v) => { e.value = v; e.style.setProperty('--p', (v-e.min)/(e.max-e.min)*100+'%'); };
+  document.querySelectorAll('input[name=skin2]').forEach(e => e.checked = e.value === S.skin); $('skin2-any').value = S.skin;
+  for (const k of COL) $(k+'-any').value = S[k];
+  const range = (e,v) => { e.value = v; const f = x => (x-e.min)/(e.max-e.min)*100, z = f(Math.max(0, e.min)); e.style.setProperty('--a', Math.min(z,f(v))+'%'); e.style.setProperty('--b', Math.max(z,f(v))+'%'); };
   range($('power'), S.power); $('power').disabled = S.face === 'oval'; $('pv').value = S.power+'%'; range($('tall'), S.tall); $('tv').value = (cm()/100).toFixed(2).replace('.',',')+' m';
   for (const k of FK) { const v = S.fine[k] ?? 0; range($('f-'+k), v); $('o-'+k).value = v > 0 ? '+'+v : v; }
+  for (const k of PK) { const v = S.paint[k] ?? 0; range($('p-'+k), v); $('q-'+k).value = v; } $('r-beard').hidden = S.sex !== 'male';
   $('talls').innerHTML = [.80,.9,1].map(h => `<i class="sil-${S.sex}-${S.body}" style="height:${h*100}%"></i>`).join('');
-  $('undo').disabled = !past.length; if (document.activeElement !== $('name')) $('name').value = S.name;
+  $('undo').disabled = !past.length; $('redo').disabled = !next.length; if (at === 'final') $('title').textContent = S.name.trim() || 'Final'; if (document.activeElement !== $('name')) $('name').value = S.name;
   const m = SIZE[S.sex][S.body], q = 1 + S.tall/BASEH[S.sex]; $('sizes').innerHTML = [['Altura',cm()],...['Peito','Cintura','Quadril'].map((t,i) => [t,Math.round(m[i]*q)])].map(([t,v]) => `<dt>${t}</dt><dd>${v} cm</dd>`).join('');
   const n = Object.keys(S.fine).length; $('sum').replaceChildren(...[['Sexo',S.sex === 'male' ? 'Homem' : 'Mulher'],['Físico',BODY[S.body]],['Altura',cm()+' cm'],['Rosto',ln ?? FACE[S.face]+', personalizado'],['Cabelo',HAIR[S.sex][S.hair]],['Ajustes finos',n || 'Nenhum']].flatMap(([a,b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x,y]; }));
 }
@@ -156,7 +175,7 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
 let lastKey = '', lastAt = 0;
 function set(patch, live) {
   const k = Object.keys(patch).join() + (live === true ? '' : live || ''), now = performance.now();
-  if (!(live && k === lastKey && now - lastAt < 1200)) past = [...past.slice(-49), S];   // arrastar conta como uma mudança só
+  if (!(live && k === lastKey && now - lastAt < 1200)) past = [...past.slice(-49), S], next = [];   // arrastar conta como uma mudança só
   lastKey = live ? k : ''; lastAt = now;
   if (patch.sex && patch.sex !== S.sex && !patch.hair) patch.hair = S.hair === 'none' ? 'none' : S.hair in HAIR[patch.sex] ? S.hair : patch.sex === 'male' ? 'short' : 'bob';
   if (patch.sex === 'male' && S.sex !== 'male' && S.eyeshape === 'original' && !patch.eyeshape) patch.eyeshape = 'almond';   // a pálpebra original dele cobre a pupila
@@ -165,68 +184,132 @@ function set(patch, live) {
 $('panel').addEventListener('submit', e => e.preventDefault());
 $('panel').addEventListener('input', e => {
   const t = e.target;
-  if (t.type === 'color') set({[t.id.replace('-any','')]: t.value}, true);
+  if (t.type === 'color') set({[t.id.replace(/2?-any/,'')]: t.value}, true);
   else if (t.id === 'power' || t.id === 'tall') set({[t.id]:+t.value}, true);
   else if (t.dataset.fine) set({fine:{...S.fine, [t.dataset.fine]:+t.value}}, t.dataset.fine);
+  else if (t.dataset.paint) set({paint:{...S.paint, [t.dataset.paint]:+t.value}}, t.dataset.paint);
   else if (t.id === 'name') set({name:t.value}, true);
-  else if (t.name === 'look') set({...Object.fromEntries(LOOKS[S.sex][t.value].map((v,i) => [LK[i],v])), fine:{}});
-  else if (t.type === 'radio') set({[t.name]: t.value});
+  else if (t.name === 'look') set(dress(LOOKS[S.sex][t.value]));
+  else if (t.type === 'radio') set({[t.name.replace('skin2','skin')]: t.value});
 });
-$('panel').addEventListener('click', e => { const g = e.target.dataset?.zero; if (g) { const f = {...S.fine}; for (const k in FINE[g]) delete f[k]; set({fine:f}); } });
+$('panel').addEventListener('click', e => { const g = e.target.dataset?.zero, t = e.target.dataset?.t; if (t) openTab(t); if (!g) return; const p = PAINT[g] ? 'paint' : 'fine', f = {...S[p]}; for (const k in (PAINT[g] ?? FINE[g])) delete f[k]; set({[p]:f}); });
+$('panel').addEventListener('dblclick', e => { const k = e.target.dataset?.fine, q = e.target.dataset?.paint; if (k) set({fine:{...S.fine, [k]:0}}); if (q) set({paint:{...S.paint, [q]:0}}); });
+const dress = l => ({...Object.fromEntries(LK.map((k,i) => [k,l[i]])), fine:{...l[6]}});
 const pick = o => { const k = Object.keys(o); return k[Math.random()*k.length|0]; };
-$('dice').onclick = () => { const sex = pick(HAIR), l = LOOKS[sex][pick(LOOKS[sex])], fine = {}; for (const k of FK) if (Math.random() < .45) fine[k] = 5*Math.round((Math.random()+Math.random()-1)*12);
-  set({sex, body:pick(BODY), tall:Math.round((Math.random()+Math.random()-1)*HMAX), ...Object.fromEntries(l.map((v,i) => [LK[i],v])), fine, hair:pick(HAIR[sex]), skin:pick(SKIN), haircolor:pick(HCOL), eyes:pick(EYE)}); };
-$('undo').onclick = () => { if (!past.length) return; S = past.pop(); lastKey = ''; save(); paint(); apply(); };
+$('dice').onclick = () => { const sex = pick(HAIR), l = LOOKS[sex][pick(LOOKS[sex])], fine = {...l[6]}, paint = {}, up = (k,p,m) => { if (Math.random() < p) paint[k] = 5*Math.ceil(Math.random()*m/5); };
+  up('freckle',.25,80); if (sex === 'male') up('beard',.5,90); else { up('lipstick',.5,80); up('liner',.5,80); up('shade',.35,60); up('blush',.4,50); }
+  for (const k of FK) if (!fine[k] && Math.random() < .3) fine[k] = 5*Math.round((Math.random()+Math.random()-1)*12);
+  set({sex, body:pick(BODY), tall:Math.round((Math.random()+Math.random()-1)*HMAX), ...dress(l), fine, paint, lipcolor:pick(LIPC), shadecolor:pick(SHC), hair:pick(HAIR[sex]), skin:pick(SKIN), haircolor:pick(HCOL), eyes:pick(EYE)}); };
+$('undo').onclick = () => { if (!past.length) return; next.push(S); S = past.pop(); lastKey = ''; save(); paint(); apply(); };
+$('redo').onclick = () => { if (!next.length) return; past.push(S); S = next.pop(); lastKey = ''; save(); paint(); apply(); };
+addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.target.id === 'name') return; e.preventDefault(); $(e.shiftKey ? 'redo' : 'undo').click(); });
 const morphs = () => ({...(S.face !== 'oval' && {['face_'+S.face]:S.power/100}), ...(S.eyeshape !== 'original' && {['eye_'+S.eyeshape]:1}), ...(S.nose !== 'original' && {['nose_'+S.nose]:1}), ...(S.mouth !== 'original' && {['mouth_'+S.mouth]:1}), ...Object.fromEntries(Object.entries(S.fine).filter(([k]) => !/^(iris|head)/.test(k)).map(([k,v]) => ['fine_'+k, v/100]))});
 const heads = () => { const a = 1 + (S.fine.head_size ?? 0)*.0006, b = 1 + (S.fine.head_width ?? 0)*.0006; return {size:+a.toFixed(3), width:+(a*b).toFixed(3)}; };
 const recipe = () => JSON.stringify({...S, bodyFile:`bodies/${S.sex}_${S.body}.glb`, hairFile:S.hair === 'none' ? null : `hair/${S.sex}_hair_${S.hair}.glb`, browFile:S.brow === 'none' ? null : `brows/${S.sex}_brows.glb`, browMesh:S.brow === 'none' ? null : `${S.sex}_brow_${S.brow}`, heightScale:+(1 + S.tall/BASEH[S.sex]).toFixed(4), headScale:heads(), irisScale:+(1 + (S.fine.iris ?? 0)*.002).toFixed(2), morphs:morphs()}, null, 2);
-$('copy').onclick = async () => { try { await navigator.clipboard.writeText(recipe()); $('say').textContent = 'Receita copiada.'; } catch { $('say').textContent = 'O navegador bloqueou a cópia. Tente clicar de novo.'; } };
+const copy = async () => { try { await navigator.clipboard.writeText(recipe()); $('say').textContent = 'Receita copiada.'; } catch { $('say').textContent = 'O navegador bloqueou a cópia. Tente clicar de novo.'; } };
 
 /* ---------- cena ---------- */
 const cv = $('cv'), stage = $('stage'); let renderer;
 try { renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true, alpha:true}); }
 catch (e) { $('msg').textContent = 'Este navegador não conseguiu abrir o 3D (WebGL desativado).'; paint(); throw e; }
-renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, .05, 30), orbit = new OrbitControls(cam, cv);
-orbit.enablePan = false; orbit.minDistance = .55; orbit.maxDistance = 9; orbit.maxPolarAngle = 1.75; orbit.minPolarAngle = .5;
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8f9bbd, 1.5));
-for (const [c,i,p] of [[0xfff2e2,2.6,[2,3,3]],[0xbfd3ff,1.6,[-3,2,-2.5]],[0xffffff,.5,[-2,1,3]]]) { const l = new THREE.DirectionalLight(c,i); l.position.set(...p); scene.add(l); }
+orbit.enablePan = false; orbit.minDistance = .3; orbit.maxDistance = 9; orbit.maxPolarAngle = 1.75; orbit.minPolarAngle = .5;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9a97a8, .78));
+{ const g = new THREE.PMREMGenerator(renderer); scene.environment = g.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .34; g.dispose(); }
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; let key;
+for (const [c,i,p] of [[0xfff4e8,1.5,[2,3,3]],[0xbfd3ff,1.2,[-3,2,-2.5]],[0xffffff,.35,[-2,1,3]]]) { const l = new THREE.DirectionalLight(c,i); l.position.set(...p); scene.add(l);
+  if (!key) { key = l; l.castShadow = true; l.shadow.mapSize.set(1024,1024); l.shadow.radius = 3; l.shadow.intensity = .8; scene.add(l.target); } }
+function aim(head) {   // a sombra acompanha o enquadramento: nítida no rosto, larga no corpo
+  const y = head ? MARK().eye*rig.scale.y : .95*rig.scale.y, c = key.shadow.camera, h = head ? .26 : 1.15; key.target.position.set(0,y,0); key.position.set(1.6,y+1.45,2.9); c.left = c.bottom = -h; c.right = c.top = h; c.near = 1; c.far = 6; c.updateProjectionMatrix(); key.shadow.normalBias = head ? .0012 : .006; key.shadow.bias = -.0004;
+}
 { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64,64,4,64,64,62); r.addColorStop(0,'rgba(4,12,40,.6)'); r.addColorStop(1,'rgba(4,12,40,0)'); g.fillStyle = r; g.fillRect(0,0,128,128);
   const s = new THREE.Mesh(new THREE.PlaneGeometry(1.1,.8), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false})); s.rotation.x = -Math.PI/2; s.position.y = -.002; scene.add(s); }
-let queued = false; const draw = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; renderer.render(scene, cam); }); } };
+let queued = false; const draw = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); }); } };
+const MARK = (sex = S.sex) => sex === 'male' ? {eye:1.597, nose:1.566, mouth:1.533, chin:1.503} : {eye:1.618, nose:1.594, mouth:1.560, chin:1.530};
+const FOCUS = {Olhos:['eye',.052], Sobrancelhas:['eye',.058], Nariz:['nose',.056], Boca:['mouth',.052]};
 orbit.addEventListener('change', draw);
 const VIEW = {Corpo:['b',0], Rosto:['h',0], Perfil:['h',90], Costas:['b',180]}; let view = 'Corpo';
 const rig = new THREE.Group(); scene.add(rig);   // escala = altura; o chão fica parado
 function look(name) {
-  view = name; const [z,a] = VIEW[name], head = z === 'h', q = rig.scale.y, y = head ? (S.sex === 'male' ? 1.595 : 1.615)*q : .93, asp = cam.aspect, t = Math.tan(cam.fov*Math.PI/360);
-  const d = head ? Math.max(.25/t, .2/(t*asp)) : Math.max(1.12/t, .5/(t*asp)), r = a*Math.PI/180;
-  orbit.target.set(0,y,0); cam.position.set(Math.sin(r)*d, y + d*.03, Math.cos(r)*d); orbit.maxDistance = Math.max(9, d*1.2); orbit.update(); draw();
+  view = name; const [z,a] = VIEW[name], head = z === 'h', q = rig.scale.y, f = at === 'detalhes' && name === 'Rosto' && FOCUS[tab], asp = cam.aspect, t = Math.tan(cam.fov*Math.PI/360), y = f ? MARK()[f[0]]*q : head ? (S.sex === 'male' ? 1.595 : 1.615)*q : .93;
+  const d = f ? .06 + Math.max(f[1]*1.25/t, f[1]*1.1/(t*asp)) : head ? Math.max(.21/t, .17/(t*asp)) : Math.max(1.12/t, .5/(t*asp)), r = a*Math.PI/180; aim(head);
+  orbit.target.set(0,y,0); cam.position.set(Math.sin(r)*d, y + (f ? 0 : d*.03), Math.cos(r)*d); orbit.maxDistance = Math.max(9, d*1.2); orbit.update(); draw();
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === name));
 }
 $('views').innerHTML = Object.keys(VIEW).map(v => `<button type="button" data-v="${v}">${v}</button>`).join('');
 $('views').onclick = e => { const v = e.target.dataset.v; if (v) look(v); };
 cv.addEventListener('keydown', e => {
   const o = new THREE.Spherical().setFromVector3(cam.position.clone().sub(orbit.target)), k = e.key;
   if (k === 'ArrowLeft') o.theta -= .15; else if (k === 'ArrowRight') o.theta += .15; else if (k === 'ArrowUp') o.phi -= .1; else if (k === 'ArrowDown') o.phi += .1; else if (k === '+' || k === '=') o.radius *= .88; else if (k === '-') o.radius /= .88; else return;
-  e.preventDefault(); o.phi = Math.min(1.75, Math.max(.5, o.phi)); o.radius = Math.min(orbit.maxDistance, Math.max(.55, o.radius)); cam.position.setFromSpherical(o).add(orbit.target); orbit.update(); draw();
+  e.preventDefault(); o.phi = Math.min(1.75, Math.max(.5, o.phi)); o.radius = Math.min(orbit.maxDistance, Math.max(.3, o.radius)); cam.position.setFromSpherical(o).add(orbit.target); orbit.update(); draw();
 });
 let first = true;
 const fit = new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); look(view); });
 fit.observe(stage);
 
-const skinM = new THREE.MeshStandardMaterial({roughness:.62}), hairM = new THREE.MeshStandardMaterial({roughness:.5, vertexColors:true, side:THREE.DoubleSide}), browM = new THREE.MeshStandardMaterial({roughness:.7, vertexColors:true, side:THREE.DoubleSide});
+const lashM = new THREE.MeshStandardMaterial({color:0x120c0a, roughness:.6, side:THREE.DoubleSide}), skinM = new THREE.MeshStandardMaterial({roughness:.5}), hairM = new THREE.MeshStandardMaterial({roughness:.5, vertexColors:true, side:THREE.DoubleSide}), browM = new THREE.MeshStandardMaterial({roughness:.7, vertexColors:true, side:THREE.DoubleSide});
 // íris e pupila pintadas pela direção do olhar; a malha original não tem textura
-const iris = {value:new THREE.Color()}, irisK = {value:1}, eyeC = {value:new THREE.Vector3()}, eyeR = {value:.0145}, eyeM = new THREE.MeshStandardMaterial({color:0xf4f1ec, roughness:.18});
+const iris = {value:new THREE.Color()}, irisK = {value:1}, eyeC = {value:new THREE.Vector3()}, eyeR = {value:.0145}, eyeM = new THREE.MeshStandardMaterial({color:0xf4f1ec, roughness:.07});
 eyeM.onBeforeCompile = s => {
   Object.assign(s.uniforms, {iris, eyeC, eyeR, irisK});
   s.vertexShader = s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP = position;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;uniform vec3 iris;uniform vec3 eyeC;uniform float eyeR;uniform float irisK;').replace('#include <color_fragment>',
-    '#include <color_fragment>\nvec2 q = vec2(abs(vP.x) - eyeC.x, vP.y - eyeC.y); float r = length(q)/(eyeR*irisK); if (vP.z > eyeC.z) { float k = 1. - smoothstep(.40,.45,r); vec3 c = iris*(.65 + .7*smoothstep(.2,.4,r)*(1. - smoothstep(.36,.44,r))); c = mix(c, vec3(.01), 1. - smoothstep(.17,.20,r)); diffuseColor.rgb = mix(diffuseColor.rgb, c, k); }');
+    `#include <color_fragment>
+vec2 q = vec2(abs(vP.x) - eyeC.x, vP.y - eyeC.y); float e = length(q)/eyeR, r = e/irisK;
+diffuseColor.rgb *= mix(vec3(1.), vec3(.80,.62,.58), smoothstep(.55,1.,e)*.75);
+if (vP.z > eyeC.z) { float t = atan(q.y,q.x), fb = .5+.5*sin(t*37.+3.*sin(t*9.))*sin(t*23.+1.7), k = 1. - smoothstep(.41,.455,r);
+  vec3 c = iris*(.55 + .75*fb*smoothstep(.16,.30,r)); c *= mix(1.5, .8, smoothstep(-.35,.35,q.y/eyeR)); c = mix(c, iris*1.5+.03, (1.-smoothstep(.02,.07,abs(r-.225)))*.45);
+  c *= 1. - .78*smoothstep(.34,.43,r); c = mix(c, vec3(.006), 1. - smoothstep(.165,.195,r)); diffuseColor.rgb = mix(diffuseColor.rgb, c, k); }`);
 };
-// roupa íntima: recorte liso pelo campo _UNDER, com leve espessura
+/* pele: tudo pintado por pixel a partir de _BASE, a posição do ponto na malha-base. Por isso acompanha corpo, morphs e pose. */
+const LIPS = {female:{up:[8.2,8.6,7.6,6.3,5.2,3.4,.2,-2], lo:[9.6,9.4,8.6,7.6,6.4,4.6,1.2,-2]}, male:{up:[4.9,5.3,5.1,4.7,4.0,2.6,.1,-2], lo:[8.4,8.2,7.7,6.8,5.5,3.6,.8,-2]}};   // borda dos lábios, mm, a cada 4 mm
+const LIDS = {female:[18,5,.0044], male:[5.5,15,.009]}, EYEC = {female:[.029,-.0512,1.6175], male:[.0269,-.0469,1.597]};
+const U = Object.fromEntries(Object.entries({uM:0, uChin:0, uMouth:0, uNose:0, uEye:new THREE.Vector3(), uLid:new THREE.Vector3(), uUp:Array(8).fill(0), uLo:Array(8).fill(0), uLip:new THREE.Color(), uShade:new THREE.Color(), uHair:new THREE.Color(), uA:new THREE.Vector4(), uB:new THREE.Vector4()}).map(([k,value]) => [k,{value}]));
+function paintSkin() {
+  const m = MARK(), p = k => (S.paint[k] ?? 0)/100; U.uM.value = +(S.sex === 'male'); U.uChin.value = m.chin; U.uMouth.value = S.sex === 'male' ? 1.5335 : 1.56; U.uNose.value = S.sex === 'male' ? 1.561 : 1.589; U.uEye.value.set(...EYEC[S.sex]); U.uLid.value.set(...LIDS[S.sex]);
+  U.uUp.value = LIPS[S.sex].up; U.uLo.value = LIPS[S.sex].lo; U.uLip.value.set(S.lipcolor); U.uShade.value.set(S.shadecolor); U.uHair.value.set(S.haircolor); U.uA.value.set(p('freckle'), p('flush'), p('shine'), S.sex === 'male' ? p('beard') : 0); U.uB.value.set(p('lipstick'), p('shade'), p('liner'), p('blush'));
+}
+const GLSL = `varying float vU; varying vec3 vB; varying float vAO; uniform float uM,uChin,uMouth,uNose; uniform vec3 uEye,uLid,uLip,uShade,uHair; uniform float uUp[8],uLo[8]; uniform vec4 uA,uB;
+float sCloth,sLip,sRough,sH;
+float h31(ivec3 p){ uvec3 v = uvec3(p)*uvec3(1597334673u,3812015801u,2798796415u); uint n = (v.x^v.y^v.z)*1597334673u; n ^= n>>15; n *= 2246822519u; n ^= n>>13; return float(n)*(1./4294967295.); }
+float vn(vec3 p){ ivec3 i = ivec3(floor(p)); vec3 f = fract(p); f = f*f*(3.-2.*f); ivec2 o = ivec2(0,1);
+  return mix(mix(mix(h31(i),h31(i+o.yxx),f.x),mix(h31(i+o.xyx),h31(i+o.yyx),f.x),f.y),mix(mix(h31(i+o.xxy),h31(i+o.yxy),f.x),mix(h31(i+o.xyy),h31(i+o.yyy),f.x),f.y),f.z); }
+float g3(vec3 p, vec3 c, vec3 s){ p = (p-c)/s; return exp(-dot(p,p)); }
+float dots(vec3 p, float dens, float r0, float r1){ ivec3 i = ivec3(floor(p)); float m = 0.; for (int x=-1;x<2;x++) for (int y=-1;y<2;y++) for (int z=-1;z<2;z++) { ivec3 c = i+ivec3(x,y,z); float a = h31(c); if (a > dens) continue;
+  vec3 o = vec3(c)+.15+.7*vec3(h31(c+101),h31(c+211),h31(c+307)); float r = mix(r0,r1,h31(c+401)); m = max(m,(1.-smoothstep(r*.45,r,distance(p,o)))*(.45+.55*h31(c+503))); } return m; }`;
+const SKINC = `{ vec3 b = vB, a = vec3(abs(b.x),b.y,b.z), c = diffuseColor.rgb; float px = length(fwidth(b)), near = 1.-smoothstep(.00022,.0009,px), aa = fwidth(vU)+1e-5; sCloth = smoothstep(.5-aa,.5+aa,vU);
+  float lum = dot(c,vec3(.3,.6,.1)), front = 1.-smoothstep(-.02,.03,b.y), face = front*smoothstep(uChin-.012,uChin+.01,b.z); vec3 red = c*mix(vec3(1.10,.66,.60),vec3(1.12,.80,.76),smoothstep(.05,.35,lum));
+  float n1 = vn(b*42.), n2 = vn(b*118.+7.), n3 = vn(b*430.+3.); c *= 1.+(n1-.5)*.10+(n2-.5)*.09+(n3-.5)*.07*near; 
+  float hot = .55*g3(a,vec3(.045,-.045,uNose+.002),vec3(.017,.03,.016)) + .6*g3(a,vec3(0.,-.09,uNose),vec3(.015,.022,.011)) + .30*g3(a,vec3(0.,-.07,uChin+.006),vec3(.02,.03,.012)) + .5*smoothstep(.066,.076,a.x)*step(uChin,b.z)*(1.-smoothstep(uEye.z+.02,uEye.z+.04,b.z));
+  c = mix(c,red,clamp(hot*(.55+uA.y*1.1)+n2*.12+uA.y*.25*face*n1,0.,.95));
+  vec3 e = a-uEye; float dist = length(e), az = degrees(atan(e.x,-e.y)), el = degrees(atan(e.z,length(e.xy))), lid = uLid.x-uLid.z*(az-uLid.y)*(az-uLid.y), eyeR = 1.-smoothstep(.0185,.026,dist);
+  c = mix(c,c*vec3(.86,.76,.79),.55*eyeR*smoothstep(-52.,-34.,el)*(1.-smoothstep(-26.,-18.,el)));   // olheira leve
+  c = mix(c,red*.93,.45*eyeR*smoothstep(lid-2.,lid+3.,el)*(1.-smoothstep(lid+14.,lid+30.,el)));
+  if (uA.x > 0. && face > 0.) { float z = clamp(g3(a,vec3(.036,-.055,uNose+.012),vec3(.026,.04,.015))+.85*g3(a,vec3(0.,-.085,uNose+.012),vec3(.013,.04,.018))+.3*face,0.,1.); float f = max(dots(b*270.,.16+.34*uA.x,.22,.62),.7*dots(b*430.+9.,.10+.3*uA.x,.2,.55)); c = mix(c,c*mix(vec3(.62,.44,.34),vec3(.55,.42,.36),smoothstep(.1,.5,lum)),f*z*(.35+.65*uA.x)*(1.-eyeR)); }
+  if (uB.w > 0.) c = mix(c,mix(c,vec3(.74,.17,.17),.42),uB.w*g3(a,vec3(.050,-.040,uNose+.010),vec3(.018,.035,.015)));
+  if (uB.y > 0.) c = mix(c,uShade*(.75+.5*n2),uB.y*.85*smoothstep(lid-3.,lid+1.,el)*(1.-smoothstep(lid+14.,lid+36.,el))*(1.-smoothstep(.0195,.027,dist))*(1.-smoothstep(58.,78.,az)));
+  float hx = a.x*250., t = fract(hx); int i = int(min(hx,6.)); float up = mix(uUp[i],uUp[i+1],t), lo = mix(uLo[i],uLo[i+1],t), h = (b.z-uMouth)*1000., sd = min(up-h,h+lo); if (hx > 6.9) sd = -3.;
+  sLip = smoothstep(-.55,.55,sd)*(1.-smoothstep(-.045,-.03,b.y)); float line = vn(vec3(b.x*1500.,b.z*170.,4.));
+  vec3 lipN = mix(c*vec3(.86,.55,.54),c*vec3(.98,.72,.70),smoothstep(.02,.2,lum)*.4); c = mix(c,lipN*(.93+.14*line),sLip*.85); c = mix(c,uLip*(.88+.2*line),sLip*uB.x*.92); c *= 1.-.45*sLip*exp(-h*h*1.6);
+  if (uA.w > 0.) { float jaw = smoothstep(.0,.012,mix(uMouth+.012,uEye.z-.012,smoothstep(.030,.066,a.x))-b.z)*smoothstep(uChin-.050,uChin-.018,b.z)*(1.-smoothstep(.012,.03,b.y)); jaw *= (1.-smoothstep(-.8,.4,sd))*(1.-.55*g3(a,vec3(0.,b.y,uMouth-.0125),vec3(.006,1.,.003))) * (.8+.4*n1); jaw = clamp(jaw,0.,1.);
+    float st = smoothstep(.52,.80,vn(b*vec3(1500.,1500.,900.)))*near; vec3 hair = uHair*.45+vec3(.012,.012,.016); c = mix(c,hair,jaw*uA.w*(.34+.5*st)); }
+  c = mix(c,vec3(.012,.009,.009),clamp((.30+uB.z)*smoothstep(lid-7.,lid-2.,el)*(1.-smoothstep(lid+1.+uB.z*3.,lid+3.5+uB.z*(4.+max(az,0.)*.07),el))*(1.-smoothstep(.0175,.0195,dist)),0.,.93));
+  float tz = g3(a,vec3(0.,-.085,uNose+.012),vec3(.013,.05,.03))+.7*g3(a,vec3(0.,-.07,uEye.z+.05),vec3(.04,.04,.02))+.5*g3(a,vec3(.045,-.045,uEye.z-.020),vec3(.014,.03,.01));
+  sRough = .62-.10*tz+(n3-.5)*.12*near-uA.z*(.16+.12*tz); sRough = mix(sRough,.36-.08*uB.x,sLip); sH = near*((vn(b*1250.)*.6+vn(b*700.+5.)*.8)*.000055*(1.-sLip)+line*.00016*sLip);
+  diffuseColor.rgb = mix(c,vec3(.10,.115,.15)*(1.+.9*(1.-smoothstep(.55,.57,vU))),sCloth); sRough = mix(sRough,.85,sCloth); sH *= 1.-sCloth; }`;
 skinM.onBeforeCompile = s => {
-  s.vertexShader = s.vertexShader.replace('#include <common>','#include <common>\nattribute float _under; varying float vU;').replace('#include <begin_vertex>','#include <begin_vertex>\nvU = _under; transformed += objectNormal*.0022*smoothstep(.5,.54,_under);');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vU;').replace('#include <color_fragment>','#include <color_fragment>\nfloat aa = fwidth(vU)+1e-5, cl = smoothstep(.5-aa,.5+aa,vU); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.10,.115,.15)*(1. + .9*(1.-smoothstep(.55,.57,vU))), cl);');
+  Object.assign(s.uniforms, U); const rep = (k,v) => { s.fragmentShader = s.fragmentShader.replace(`#include <${k}>`, v); };
+  s.vertexShader = s.vertexShader.replace('#include <common>','#include <common>\nattribute float _under; attribute vec3 _base; attribute float _ao; varying float vU; varying vec3 vB; varying float vAO;').replace('#include <begin_vertex>','#include <begin_vertex>\nvU = _under; vB = _base; vAO = _ao; transformed += objectNormal*.0022*smoothstep(.5,.54,_under);');
+  rep('common','#include <common>\n'+GLSL); rep('color_fragment','#include <color_fragment>\n'+SKINC); rep('roughnessmap_fragment','float roughnessFactor = clamp(sRough,.2,1.);');
+  rep('normal_fragment_maps',`#include <normal_fragment_maps>
+{ vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp), R1 = cross(sy,normal), R2 = cross(normal,sx); float det = dot(sx,R1); vec3 g = sign(det)*(dFdx(sH)*R1+dFdy(sH)*R2); if (abs(det) > 1e-14) normal = normalize(abs(det)*normal-g); }`);
+  // luz que atravessa a pele: a passagem para a sombra fica avermelhada
+  rep('lights_physical_pars_fragment', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );','float nl = saturate(dot(geometryNormal,directLight.direction)), bd = smoothstep(0.,.22,nl)*(1.-smoothstep(.22,.62,nl)); reflectedLight.directDiffuse += (irradiance + (1.-sCloth)*bd*vec3(.13,.028,.012)*directLight.color) * BRDF_Lambert( material.diffuseColor );'));
+  rep('aomap_fragment','{ float o = mix(1.,vAO,.9); vec3 k = pow(vec3(o),mix(vec3(.8,1.1,1.15),vec3(1.),sCloth)); reflectedLight.indirectDiffuse *= k; reflectedLight.indirectSpecular *= .6*o*o; reflectedLight.directDiffuse *= mix(vec3(1.),k,.45); reflectedLight.directSpecular *= .55*mix(1.,o,.7); }');
 };
+// arco da testa e altura da sobrancelha somados: afasta os fios da pele
+const lift = {value:0}; browM.onBeforeCompile = s => { s.uniforms.lift = lift; s.vertexShader = s.vertexShader.replace('#include <common>','#include <common>\nuniform float lift;').replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.z += lift;'); };
 const cache = new Map(), loader = new GLTFLoader();
 async function bytes(url) {
   const r = await fetch(url); if (!r.ok) throw Error(r.status+' '+url);
@@ -256,19 +339,21 @@ function pose(o, t = 0) {
 }
 function shape() { const w = morphs(); for (const p of [now.body, now.brows]) p?.traverse(o => { if (o.isMesh && /_brow_/.test(o.name)) o.visible = o.name.endsWith('_brow_'+S.brow); const d = o.morphTargetDictionary; if (d) for (const k in d) o.morphTargetInfluences[d[k]] = w[k] ?? 0; }); for (const o of Object.values(now)) if (o) pose(o); }
 function tint() {
-  skinM.color.set(S.skin); hairM.color.set(S.haircolor); iris.value.set(S.eyes); irisK.value = 1 + (S.fine.iris ?? 0)*.002; const q = 1 + S.tall/BASEH[S.sex]; if (rig.scale.y !== q) { rig.scale.setScalar(q); if (VIEW[view][0] === 'h') look(view); }
+  { const f = k => Math.abs(S.fine[k] ?? 0)/100; lift.value = .0007*f('brow_ridge')*Math.min(1, f('brow_height') + f('brow_angle')); }
+  paintSkin(); skinM.color.set(S.skin); hairM.color.set(S.haircolor); iris.value.set(S.eyes); irisK.value = 1 + (S.fine.iris ?? 0)*.002; const q = 1 + S.tall/BASEH[S.sex]; if (rig.scale.y !== q) { rig.scale.setScalar(q); look(view); }
   browM.color.set(S.haircolor).multiplyScalar(.75); shape();
   draw(); thumbs();
 }
+const hairUp = x => { if (x.isMesh) { x.frustumCulled = false; x.material = hairM; x.castShadow = x.receiveShadow = true; } };
 async function apply() {
   const my = ++turn, bu = `bodies/${S.sex}_${S.body}.glb`, hu = S.hair === 'none' ? null : `hair/${S.sex}_hair_${S.hair}.glb`; tint();
   const late = setTimeout(() => { if (my === turn) { $('msg').textContent = 'Carregando…'; $('msg').hidden = false; } }, 350);
   try {
     const [b,h,w] = await Promise.all([get(bu), hu && get(hu), get(`brows/${S.sex}_brows.glb`)]); if (my !== turn) return;
-    b.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; const eye = /eyes/i.test(o.name) || /eyes/i.test(o.parent?.name||''); o.material = eye ? eyeM : skinM;
+    b.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; const eye = /eyes/i.test(o.name) || /eyes/i.test(o.parent?.name||''); o.material = eye ? eyeM : skinM; o.receiveShadow = true; o.castShadow = !eye;
       if (eye) { const p = o.geometry.attributes.position, mn = [9,9,9], mx = [-9,-9,-9]; for (let i = 0; i < p.count; i++) { if (p.getX(i) <= 0) continue; [p.getX(i),p.getY(i),p.getZ(i)].forEach((v,j) => { mn[j] = Math.min(mn[j],v); mx[j] = Math.max(mx[j],v); }); } eyeC.value.set(...mn.map((v,j) => (v+mx[j])/2)); eyeR.value = (mx[1]-mn[1])/2; } });
-    h?.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = hairM; } });
-    w.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = browM; } });
+    h?.traverse(hairUp);
+    w.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = /lashes/.test(o.name) ? lashM : browM; } });
     for (const [k,o] of [['body',b],['hair',h],['brows',w]]) if (now[k] !== o) { if (now[k]) rig.remove(now[k]); if (o) { skel(o); rig.add(o); } now[k] = o; }
     $('msg').hidden = true; tint(); const sx = S.sex; if (first || look.sex !== sx) { first = false; look.sex = sx; if (VIEW[view][0] === 'h') look(view); }
     stage.dataset.ready = `${S.sex}|${S.body}|${S.face}|${S.hair}`;
@@ -279,22 +364,31 @@ async function apply() {
 }
 /* ---------- miniaturas: renderizadas com o próprio personagem ---------- */
 const TN = 168, rt = new THREE.WebGLRenderTarget(TN, TN, {samples:4}), tcam = new THREE.PerspectiveCamera(20, 1, .05, 10), buf = new Uint8Array(TN*TN*4), gam = Uint8ClampedArray.from({length:256}, (_,i) => 255*Math.pow(i/255, 1/2.2)); rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
-function snap(c) {
-  const y = (S.sex === 'male' ? 1.60 : 1.62)*rig.scale.y; tcam.position.set(.42, y + .03, 1.02); tcam.lookAt(0, y, 0);
+const CROP = {Olhos:['eye',.062,.10], Sobrancelhas:['eye',.066,.10], Nariz:['nose',.040,.55], Boca:['mouth',.042,.12], Rosto:['nose',.135,0]};
+function snap(c, crop) {
+  const q = rig.scale.y; if (crop) { const [m,h,a] = CROP[crop], y = MARK()[m]*q, d = h/Math.tan(Math.PI/18); tcam.position.set(Math.sin(a)*d, y, .07 + Math.cos(a)*d); tcam.lookAt(0, y, .07); }
+  else { const y = (S.sex === 'male' ? 1.60 : 1.62)*q; tcam.position.set(.42, y + .03, 1.02); tcam.lookAt(0, y, 0); }
+  renderer.shadowMap.needsUpdate = true;
   renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, tcam); renderer.readRenderTargetPixels(rt, 0, 0, TN, TN, buf); renderer.setRenderTarget(null);
   const im = new ImageData(TN, TN); for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) { const a = ((TN-1-j)*TN+i)*4, b = (j*TN+i)*4; for (let k = 0; k < 3; k++) im.data[b+k] = gam[buf[a+k]]; im.data[b+3] = buf[a+3]; }
   c.getContext('2d').putImageData(im, 0, 0);
 }
 let tt, made = '';
-function thumbs() { clearTimeout(tt); if (at === 'cabeca') tt = setTimeout(drawThumbs, 280); }
+function thumbs() { clearTimeout(tt); if (at === 'cabeca' || at === 'detalhes' && GRID[tab]) tt = setTimeout(at === 'cabeca' ? drawThumbs : drawParts, 280); }
+const madeP = {};
+function drawParts() {   // cada opção mostrada no rosto atual
+  const g = GRID[tab]; if (at !== 'detalhes' || !g || !now.body || !now.brows) return; const key = JSON.stringify({...S, name:'', [g[0]]:''}); if (madeP[tab] === key) return; const keep = S;
+  try { for (const v of Object.keys(g[1])) { S = {...keep, [g[0]]:v, ...(tab === 'Rosto' && {power:keep.power || 100})}; shape(); snap($(g[0]+'-'+v).parentNode.querySelector('canvas'), tab); } } finally { S = keep; shape(); }
+  madeP[tab] = key; stage.dataset.parts = tab; draw();
+}
 async function drawThumbs() {
-  if (at !== 'cabeca' || !now.body || !now.brows) return; const key = [S.sex,S.body,S.skin,S.haircolor,S.eyes,S.hair,S.tall].join(), faceKey = JSON.stringify([LK.map(k => S[k]), S.fine]);
+  if (at !== 'cabeca' || !now.body || !now.brows) return; const key = JSON.stringify([S.sex,S.body,...COL.map(k => S[k]),S.hair,S.tall,S.paint]), faceKey = JSON.stringify([LK.map(k => S[k]), S.fine]);
   const [k1,k2] = made ? JSON.parse(made) : []; const keep = S, my = turn;
-  if (k1 !== key) { try { for (const [n,l] of Object.entries(LOOKS[S.sex])) { S = {...keep, ...Object.fromEntries(l.map((v,i) => [LK[i],v])), fine:{}}; shape(); snap($('look-'+n).parentNode.querySelector('canvas')); } } finally { S = keep; shape(); } }
+  if (k1 !== key) { try { for (const [n,l] of Object.entries(LOOKS[S.sex])) { S = {...keep, ...dress(l)}; shape(); snap($('look-'+n).parentNode.querySelector('canvas')); } } finally { S = keep; shape(); } }
   if (k1 !== key || k2 !== faceKey) for (const h of Object.keys(HAIR[S.sex])) {
     let o = null; if (h !== 'none') try { o = await get(`hair/${keep.sex}_hair_${h}.glb`); } catch { continue; }
     if (S !== keep || my !== turn || at !== 'cabeca') return;   // mudou no meio: a próxima chamada refaz
-    o?.traverse(x => { if (x.isMesh) { x.frustumCulled = false; x.material = hairM; } });
+    o?.traverse(hairUp);
     const cur = now.hair; if (o !== cur) { if (cur) rig.remove(cur); if (o) { skel(o); rig.add(o); pose(o); } }
     snap($('hair-'+h).parentNode.querySelector('canvas'));
     if (o !== cur) { if (o) rig.remove(o); if (cur) rig.add(cur); }
@@ -306,18 +400,20 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'); let lastB = 0;
 (function breathe(t) { requestAnimationFrame(breathe); if (calm.matches || document.hidden || !now.body || t - lastB < 33) return; lastB = t; for (const o of Object.values(now)) if (o) pose(o, t/1000); renderer.render(scene, cam); })(0);
 /* ---------- etapas ---------- */
 const STEPS = {corpo:['Corpo','Corpo'], cabeca:['Cabeça','Rosto'], detalhes:['Detalhes','Rosto'], final:['Final','Corpo']}, SK = Object.keys(STEPS);
-$('steps').innerHTML = SK.map((k,i) => `<li><button type="button" data-go="${k}" aria-label="${STEPS[k][0]}">${i+1}<b>&nbsp;${STEPS[k][0]}</b></button></li>`).join('');
+$('steps').innerHTML = SK.map(k => `<li><button type="button" data-go="${k}">${STEPS[k][0]}</button></li>`).join('');
+function openTab(t) { tab = TABS.includes(t) ? t : 'Olhos'; document.querySelectorAll('[data-tab]').forEach(e => e.hidden = e.dataset.tab !== tab); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tab)); if (at === 'detalhes') { look('Rosto'); thumbs(); } }
+openTab(tab);
 function go(k, quiet) {
-  at = SK.includes(k) ? k : 'corpo'; const i = SK.indexOf(at); $('title').textContent = STEPS[at][0]; document.querySelectorAll('[data-step]').forEach(e => e.hidden = e.dataset.step !== at);
-  document.querySelectorAll('[data-go]').forEach(e => e.dataset.go === at ? e.setAttribute('aria-current','step') : e.removeAttribute('aria-current'));
+  at = SK.includes(k) ? k : 'corpo'; const i = SK.indexOf(at); $('title').textContent = at === 'final' && S.name.trim() || STEPS[at][0]; $('sizes').hidden = i === 1 || i === 2; document.querySelectorAll('[data-step]').forEach(e => e.hidden = e.dataset.step !== at);
+  document.querySelectorAll('[data-go]').forEach(e => e.dataset.go === at ? e.setAttribute('aria-current','step') : e.removeAttribute('aria-current')); document.querySelectorAll('#steps li').forEach((e,j) => e.classList.toggle('done', j < i));
   $('back').disabled = !i; $('next').textContent = i < 3 ? 'Próximo' : 'Copiar receita'; $('panel').scrollTop = 0; look(STEPS[at][1]); thumbs();
   if (!quiet) try { history.replaceState(null, '', '#'+at); } catch {}
 }
 $('steps').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.go); };
-$('back').onclick = () => go(SK[Math.max(0, SK.indexOf(at)-1)]); $('next').onclick = () => at === 'final' ? $('copy').click() : go(SK[SK.indexOf(at)+1]);
+$('back').onclick = () => go(SK[Math.max(0, SK.indexOf(at)-1)]); $('next').onclick = () => at === 'final' ? copy() : go(SK[SK.indexOf(at)+1]);
 addEventListener('hashchange', () => go(location.hash.slice(1), true));
 /* ---------- início ---------- */
-function start(d) { let old; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {} S = clean(d?.S ?? old); past = Array.isArray(d?.past) ? d.past.map(clean) : []; at = d?.at ?? location.hash.slice(1); paint(); go(at, true); apply(); }
+function start(d) { let old; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {} S = clean(d?.S ?? old); past = Array.isArray(d?.past) ? d.past.map(clean) : []; next = []; at = d?.at ?? location.hash.slice(1); paint(); go(at, true); apply(); }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({S, past, at}));
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
 </script>

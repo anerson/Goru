@@ -22,14 +22,16 @@ Regerar: `pip install bpy` e `python tools/build_bodies.py`. Os parâmetros fica
 
 ## Rosto
 
-Cada GLB tem 35 morph targets (valor 0 a 1). Formato: `face_round`, `face_square`, `face_heart`, `face_long`, `face_diamond`.
+Cada GLB tem 39 morph targets (valor 0 a 1). Formato: `face_round`, `face_square`, `face_heart`, `face_long`, `face_diamond`.
 Tudo em 0 é o rosto original, `oval`. Use um por vez.
 
 Nariz: `nose_narrow`, `nose_wide`, `nose_upturned`, `nose_aquiline`, `nose_large`.
 Boca: `mouth_thin`, `mouth_full`, `mouth_wide`, `mouth_small`, `mouth_smile`.
 Olhos: `eye_almond`, `eye_round`, `eye_narrow`, `eye_upturned`, `eye_droopy`.
-Ajustes finos, somados por cima e usados de -1 a 1: `fine_eye_open`, `fine_eye_angle`, `fine_eye_width`, `fine_nose_length`, `fine_nose_base`, `fine_nose_ridge`, `fine_nose_bridge`, `fine_nose_tip`, `fine_lip_upper`, `fine_lip_lower`, `fine_mouth_width`, `fine_chin_length`, `fine_chin_front`, `fine_jaw_width`, `fine_cheeks` (este de -0.4 a 1).
+Ajustes finos, somados por cima e usados de -1 a 1: `fine_eye_open`, `fine_eye_angle`, `fine_eye_width`, `fine_nose_length`, `fine_nose_base`, `fine_nose_ridge`, `fine_nose_bridge`, `fine_nose_tip`, `fine_lip_upper`, `fine_lip_lower`, `fine_lip_volume`, `fine_mouth_width`, `fine_chin_length`, `fine_chin_front`, `fine_chin_width`, `fine_cheekbone`, `fine_brow_ridge`, `fine_jaw_width`, `fine_cheeks` (este de -0.4 a 1).
 O atributo de vértice `_UNDER` marca a roupa íntima (dentro > 0.5); o montador a pinta no shader.
+`_BASE` guarda a posição do ponto na malha-base (metros, Z para cima) e `_AO` a sombra de contato (0 a 1). A pele, os lábios, as sardas, a barba e a
+maquiagem do montador são calculados por pixel a partir de `_BASE`, no shader de `assets/index.html`. Não há textura: outro motor precisa portar o shader ou assar texturas no `UVMap`.
 Um de cada grupo de formato por vez, somáveis entre si e ao formato de rosto. Olhos e crânio não se movem, então olhos e cabelos servem em todos.
 
 ## Crédito (obrigatório)
