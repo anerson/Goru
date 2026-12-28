@@ -20,8 +20,8 @@ h1{font:600 clamp(44px,9vw,84px)/.95 'Grenze Gotisch',Grenze,serif;margin:0;text
 #estado{margin:0;min-height:1.4em}
 #entrar{align-self:flex-start;background:var(--brasa);border-color:#ff8a5c;font-size:22px;padding:12px 26px;color:#fff}
 #salas{display:flex;flex-wrap:wrap;gap:8px}#salas button[aria-current=true]{border-color:#ff8a5c}
-body:not(.pronto) :is(#atalhos,#armario){visibility:hidden}#armario{display:grid;gap:8px}#armario[hidden]{display:none}#armario div{display:flex;flex-wrap:wrap;gap:8px}#armario [aria-pressed=true]{border-color:#ff8a5c;box-shadow:inset 0 -3px #ff8a5c}
-@media(max-width:600px),(max-height:480px){#salas button,#armario button{font-size:15px;padding:6px 9px}}
+#quem{display:flex;flex-wrap:wrap;gap:8px}#quem[hidden]{display:none}#elmo[aria-pressed=true]{border-color:#ff8a5c;box-shadow:inset 0 -3px #ff8a5c}body:not(.pronto) :is(#atalhos,#armario,#quem){visibility:hidden}#armario{display:grid;gap:8px}#armario[hidden]{display:none}#armario div{display:flex;flex-wrap:wrap;gap:8px}#armario [aria-pressed=true]{border-color:#ff8a5c;box-shadow:inset 0 -3px #ff8a5c}
+@media(max-width:600px),(max-height:480px){#salas button,#armario button,#quem button{font-size:15px;padding:6px 9px}#armario div{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}#armario button{flex:none}}
 .hud{display:none}.jogo .hud{display:flex}.jogo #capa{display:none}
 #topo{position:fixed;top:12px;right:12px;flex-direction:column;align-items:flex-end;gap:8px}
 #mapa{width:184px;height:112px;background:#0a0c12b0}
@@ -33,7 +33,7 @@ body:not(.pronto) :is(#atalhos,#armario){visibility:hidden}#armario{display:grid
 #alav{position:fixed;display:none;width:104px;height:104px;margin:-52px;border:2px solid #efe4cf66;border-radius:50%;pointer-events:none}
 #alav i{position:absolute;inset:30px;border-radius:50%;background:#efe4cf66}
 body:not(.jogo) #alav{display:none!important}
-#ilha{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2}#pular{position:fixed;top:12px;right:12px;z-index:3;display:none}.na-ilha #pular{display:block}
+#ilha,#criador{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2}#pular{position:fixed;top:12px;right:12px;z-index:3;display:none}.na-ilha #pular{display:block}
 #esq{position:fixed;left:12px;top:12px;flex-direction:column;gap:8px;width:min(300px,calc(100vw - 174px))}
 .barra{height:16px;background:#0a0c12cc;border:1px solid #6d6250}.barra i{display:block;height:100%;background:var(--brasa)}
 #espadas{display:flex;flex-wrap:wrap;gap:6px}#espadas button{padding:6px 10px;font-size:16px}#espadas [aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 -3px var(--c)}
@@ -50,7 +50,7 @@ kbd{font:inherit;font-size:14px;opacity:.75}
 @media(max-width:600px){#mapa{width:138px;height:84px}#esq{width:calc(100vw - 184px)}#topo button{padding:8px 10px;font-size:16px}h1{font-size:44px}}
 @media(max-height:480px){h1{font-size:34px}#capa{gap:8px;padding:12px 20px}#mapa{width:100px;height:61px}#esq{width:240px}#alvo{top:12px;width:210px}#golpes button{min-height:44px!important}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","mobs/":"../mobs/","espada/":"../espada/","armaduras/":"../armaduras/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","mobs/":"../mobs/","espada/":"../espada/","armaduras/":"../armaduras/","personagem/":"../personagem/"}}</script>
 </head>
 <body>
 <canvas id="tela" aria-label="Vista em primeira pessoa da masmorra"></canvas>
@@ -59,6 +59,7 @@ kbd{font:inherit;font-size:14px;opacity:.75}
   <p id="estado" role="status">Carregando</p>
   <button id="entrar" disabled>Carregando</button>
   <div id="armario" aria-label="Armadura do personagem"></div>
+  <div id="quem"><button id="criar">Criar personagem</button><button id="elmo" aria-pressed="true">Elmo</button></div>
   <details id="atalhos"><summary>Ir direto para uma sala</summary><div id="salas"></div></details>
 </div>
 <div id="topo" class="hud"><canvas id="mapa" width="368" height="224" aria-label="Mapa"></canvas><div><button id="runas" aria-pressed="false">Spawns</button><button id="camera" aria-pressed="false" title="Primeira pessoa (tecla V)">Câmera</button><button id="menu">Menu</button></div></div>

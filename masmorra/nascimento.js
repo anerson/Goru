@@ -72,9 +72,10 @@ self.nascimento = ({ THREE, S, U, R, eu, cam, chao, muros, modo, ligaSom, cv, LU
   modo(true);
   import('./montaria.js').then(m => m.criarCavaleiro({ THREE, S, eu, cam, chao, muros, R })).then(c => { self.__ilha.cavaleiro = c; o.textContent = 'O portal à sua frente leva à masmorra. Dá para explorar a ilha montado.'; }).catch(e => { eu.fora = eu.vel = undefined; console.warn('Personagem não carregou na ilha:', e?.message || e); }); // sem ele, segue em primeira pessoa
   cv.addEventListener('pointerdown', () => ligaSom());
-  let foi = false, antes = 0, t = 0;
+  let foi = false, antes = 0, t = 0, px = 99, pz = 99;
   (function ver(agora) { const dt = Math.min(.1, (agora - antes) / 1000 || 0); antes = agora || 0; if (!calmo) t += dt; anima?.(t);
-    const [x, z] = local(eu.x, eu.z); if (!foi && Math.abs(x) < MEIO && Math.abs(z) < .6) { foi = true; document.exitPointerLock?.(); parent.postMessage({ goru: 'portal' }, '*'); }
+    const [x, z] = local(eu.x, eu.z); const cruzou = pz * z < 0 && Math.hypot(x - px, z - pz) < 12 && Math.abs(px + (x - px) * pz / (pz - z)) < MEIO; px = x; pz = z; // com poucos quadros, um passo pula a faixa do portal
+    if (!foi && (cruzou || (Math.abs(x) < MEIO && Math.abs(z) < .6))) { foi = true; document.exitPointerLock?.(); parent.postMessage({ goru: 'portal' }, '*'); }
     requestAnimationFrame(ver); })();
   parent.postMessage({ goru: 'ilha-pronta' }, '*');
 };

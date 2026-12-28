@@ -24,6 +24,15 @@ Para jogar, sirva a raiz do repositório e abra http://localhost:8000/masmorra/:
 
     python -m http.server
 
+### Criador de personagem
+
+`personagem/` tem o criador (corpo, rosto, cabelo, maquiagem) e `corpo.js`, que leva a receita para o jogo: troca o esqueleto do corpo
+pelos ossos que as animações e armaduras já usam. Onde a placa cobre, o corpo recolhe para baixo dela; o resto usa uma malha escura.
+O menu abre o criador, guarda o personagem no navegador e tem um botão para tirar o elmo.
+
+Crédito obrigatório: corpo base "Human Male/Female Basemesh Rigged", de [niclas.schoepe](https://sketchfab.com/3d-models/96fa14a5a3f0413e98b605e3f65e447c),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modificado.
+
 ### Montarias na ilha
 
 `masmorra/montaria.js` mostra o personagem na Ilha da Paz, a pé ou em uma de oito montarias (G monta, H troca, V muda a câmera).
@@ -46,3 +55,7 @@ Cada sala só libera a próxima quando todos os mobs dela caem.
 `masmorra/heroi.js` cuida do corpo animado, da mão que segura a espada e da câmera. As vinte armaduras (quatro elementos, cinco níveis)
 ficam em `armaduras/glb/leve/` e são vestidas por `armaduras/vestir.js`; modelos e código são originais do projeto.
 A armadura é escolhida no menu e, por enquanto, muda só a aparência.
+
+## Skills para agentes
+
+`.claude/skills/` tem 11 das 82 skills de [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (Apache 2.0): só as que servem a um jogo em three.js.

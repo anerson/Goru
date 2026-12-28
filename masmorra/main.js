@@ -66,6 +66,23 @@ async function iniciar(salvo) {
     $('armario').innerHTML = `<div role="group" aria-label="Elemento da armadura">${Object.entries(ELEMENTOS).map(([k, nome]) => `<button data-v="${k}-${n}" aria-pressed="${k === el}">${nome}</button>`).join('')}</div><div role="group" aria-label="Armadura">${ARMADURAS[el].map((nome, i) => `<button data-v="${el}-${i + 1}" aria-pressed="${i + 1 == n}">${nome}</button>`).join('')}</div>`; }
   $('armario').onclick = e => { const v = e.target.dataset?.v; if (v) { vestirArmadura(v); $('armario').querySelector(`[data-v="${v}"]`)?.focus(); } }; $('camera').onclick = alternarCamera;
 
+  /* criador: abre por cima do menu e devolve a receita do personagem */
+  let quem = salvo?.quem || (() => { try { return JSON.parse(lembrar('personagem')); } catch { return null; } })(), elmo = lembrar('elmo') !== 'nao', criador = null, depois = null, semCriar = false;
+  const pintarQuem = () => { $('elmo').setAttribute('aria-pressed', elmo); $('criar').textContent = quem ? 'Mudar personagem' : 'Criar personagem'; }; pintarQuem();
+  const rotulo = () => novo ? quem || semCriar ? 'Nascer na ilha' : 'Criar personagem e jogar' : 'Continuar';
+  $('elmo').onclick = () => { elmo = !elmo; lembrar('elmo', elmo ? 'sim' : 'nao'); heroi?.mostrarElmo(elmo); pintarQuem(); };
+  function abrirCriador(fim) { if (criador) return; depois = fim; criador = document.createElement('iframe'); criador.id = 'criador'; criador.title = 'Criador de personagem'; criador.src = import.meta.resolve('personagem/index.html') + '?jogo#corpo'; criador.onload = () => criador?.contentWindow.focus(); document.body.append(criador); }
+  $('criar').onclick = () => abrirCriador();
+  async function trocarHeroi() {
+    const novoHeroi = await criarHeroi({ cena, cam, mundo, rend, j, receita: quem, elmo }), velho = heroi; await novoHeroi.trocar(veste).catch(e => console.warn('Armadura não carregou:', e?.message || e));
+    heroi = novoHeroi; combate.heroi = heroi; velho?.sair();
+  }
+  addEventListener('message', async e => { if (!criador || e.source !== criador.contentWindow || e.data?.goru !== 'personagem') return;
+    criador.remove(); criador = null; const S = e.data.S, seguir = depois; depois = null; semCriar = true; focus(); if (!S) { $('entrar').textContent = rotulo(); return; }
+    const primeiro = !quem; quem = S; lembrar('personagem', JSON.stringify(S)); if (primeiro) { elmo = false; lembrar('elmo', 'nao'); } pintarQuem(); // quem acabou de fazer um rosto quer vê-lo
+    $('entrar').disabled = $('criar').disabled = true; $('estado').textContent = 'Vestindo o personagem'; try { await trocarHeroi(); $('estado').textContent = ajuda; } catch (x) { console.warn(x); $('estado').textContent = 'O personagem não carregou. Tente de novo.'; }
+    $('entrar').disabled = $('criar').disabled = false; $('entrar').textContent = rotulo(); seguir?.(); });
+
   const areaEm = (x, z) => mundo.areas[mundo.solo.get(Math.floor(x / C) + ',' + Math.floor(z / C))];
   const dist = a => Math.hypot(Math.max(a.x0 - j.x, 0, j.x - a.x1), Math.max(a.z0 - j.z, 0, j.z - a.z1));
   function ambiente(dt) {
@@ -124,14 +141,14 @@ async function iniciar(salvo) {
     if (ilha) return; pausar(); $('entrar').disabled = true; $('estado').textContent = 'Abrindo a Ilha da Paz';
     const tem = await fetch('./ilha/index.html').then(r => r.ok, () => false); $('entrar').disabled = false;
     if (!tem) { chegar(); return; } // sem os arquivos da ilha, começa direto na masmorra
-    ilha = document.createElement('iframe'); ilha.id = 'ilha'; ilha.title = 'Ilha da Paz, onde o personagem nasce'; ilha.allow = 'fullscreen; autoplay'; ilha.src = './ilha/index.html#veste=' + veste; ilha.onload = () => ilha?.contentWindow.focus();
+    ilha = document.createElement('iframe'); ilha.id = 'ilha'; ilha.title = 'Ilha da Paz, onde o personagem nasce'; ilha.allow = 'fullscreen; autoplay'; ilha.src = './ilha/index.html#' + new URLSearchParams({ veste, elmo: +elmo, ...(quem && { quem: JSON.stringify(quem) }) }); ilha.onload = () => ilha?.contentWindow.focus();
     document.body.append(ilha); document.body.classList.add('na-ilha');
   }
   function chegar() { ilha?.remove(); ilha = null; document.body.classList.remove('na-ilha'); novo = false; if (!combate.vivo) combate.renascer(); Object.assign(j, p0, { yaw: Math.PI, pitch: 0, vy: 0, ar: false }); ambiente(1); $('estado').textContent = ajuda; focus(); entrar(); }
   addEventListener('message', e => { if (!ilha || e.source !== ilha.contentWindow) return;
     if (e.data?.goru === 'portal') chegar(); else if (e.data?.goru === 'ilha-pronta') mobs.lista.filter(m => m.area.id === 'guardioes').forEach(mobs.vestir); });
   $('pular').onclick = chegar;
-  $('entrar').onclick = () => { if (novo) irParaIlha(); else entrar(); }; $('menu').onclick = () => { document.exitPointerLock?.(); pausar(); };
+  $('entrar').onclick = () => { if (!novo) entrar(); else if (quem || semCriar) irParaIlha(); else abrirCriador(irParaIlha); }; $('menu').onclick = () => { document.exitPointerLock?.(); pausar(); };
   let travou = false; document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) travou = true; else if (travou) { travou = false; pausar(); } });
   const alternarRunas = () => { runas = !runas; mundo.runas.forEach(r => { r.visible = runas; }); $('runas').setAttribute('aria-pressed', runas); };
   $('runas').onclick = alternarRunas;
@@ -189,15 +206,15 @@ async function iniciar(salvo) {
   addEventListener('resize', tamanho); tamanho();
   if (!salvo?.p) { j.x = 8; j.z = 41; } ambiente(1);
   $('estado').textContent = 'Chamando o personagem'; armario();
-  try { heroi = await criarHeroi({ cena, cam, mundo, rend, j }); combate.heroi = heroi; await vestirArmadura(veste); } catch (e) { console.warn('Personagem não carregou:', e?.message || e); fora = false; $('armario').hidden = $('camera').hidden = true; }
+  try { heroi = await criarHeroi({ cena, cam, mundo, rend, j, receita: quem, elmo }); combate.heroi = heroi; await vestirArmadura(veste); } catch (e) { console.warn('Personagem não carregou:', e?.message || e); fora = false; $('quem').hidden = $('armario').hidden = $('camera').hidden = true; }
   quadro(0);
-  document.body.classList.add('pronto'); $('entrar').disabled = false; $('entrar').textContent = salvo?.p ? 'Continuar' : 'Nascer na ilha'; $('estado').textContent = ajuda;
-  window.claude?.hot?.snapshot?.(() => ({ veste, p: { x: j.x, y: j.y, z: j.z, yaw: j.yaw, pitch: j.pitch } }));
+  document.body.classList.add('pronto'); $('entrar').disabled = false; $('entrar').textContent = rotulo(); $('estado').textContent = ajuda;
+  window.claude?.hot?.snapshot?.(() => ({ veste, quem, p: { x: j.x, y: j.y, z: j.z, yaw: j.yaw, pitch: j.pitch } }));
   let ant = performance.now(), lento = 0, manual = false;
   rend.setAnimationLoop(t => { if (manual) return; if (ilha) { ant = t; return; } const dt = Math.min(.05, Math.max(0, (t - ant) / 1000)); lento = lento * .97 + (t - ant) * .03; ant = t;
     if (lento > 30 && pr > .7) { pr = Math.max(.7, pr * .85); rend.setPixelRatio(pr); tamanho(); lento = 16; } // baixa a resolução se o aparelho não aguenta
     quadro(dt); });
-  window.__m = { mundo, j, rend, cena, cam, mobs, combate, get heroi() { return heroi; }, vestirArmadura, alternarCamera, recortar, chegar, irParaIlha, irPara, quadro, ambiente, mover, chao, parar: () => { manual = true; } };
+  window.__m = { abrirCriador, trocarHeroi, get quem() { return quem; }, set quem(v) { quem = v; }, mundo, j, rend, cena, cam, mobs, combate, get heroi() { return heroi; }, vestirArmadura, alternarCamera, recortar, chegar, irParaIlha, irPara, quadro, ambiente, mover, chao, parar: () => { manual = true; } };
 }
 const falha = e => { console.error(e); $('estado').textContent = 'Não consegui abrir a masmorra: ' + (e?.message || e) + '. Este aparelho precisa de WebGL 2.'; };
 const comecar = d => iniciar(d || {}).catch(falha);

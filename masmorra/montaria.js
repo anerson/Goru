@@ -1,6 +1,7 @@
 // O personagem na Ilha da Paz: visto de trás, vestido, a pé ou montado. Roda dentro da página da ilha (three.js 0.147).
 // Os modelos das montarias ficam em masmorra/montarias/ (fora do git; veja o README).
 import { vestir } from 'armaduras/vestir.js';
+import { criarCorpo, valida } from 'personagem/corpo.js';
 
 export const MONTARIAS = [ // [pasta, nome, comprimento para a câmera, assento quando o modelo não traz o osso 'ride']
   ['61037', 'Blue Stars Unicorn', 2.7], ['41076', 'Rena Sagrada', 1.8], ['61012', 'Otik Nars', 2.6], ['200846', 'Moto Corta-Vento', 2.9],
@@ -20,12 +21,14 @@ export async function criarCavaleiro({ THREE, S, eu, cam, chao, muros, R }) {
   const sombra = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(0,0,0,.5)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64);
     const s = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); S.add(s); return s; })();
 
-  const url = n => import.meta.resolve('armaduras/glb/leve/' + n + '.glb'), g = await carregador.loadAsync(url('heroi')), corpo = g.scene, heroi = new THREE.Group(); pintar(corpo); heroi.add(corpo); heroi.visible = false; S.add(heroi);
+  const url = n => import.meta.resolve('armaduras/glb/leve/' + n + '.glb'), pedido = new URLSearchParams(location.hash.slice(1)), elmo = pedido.get('elmo') !== '0'; let g = await carregador.loadAsync(url('heroi')), feito = null;
+  try { const S = JSON.parse(pedido.get('quem')); if (valida(S)) g = feito = await criarCorpo(S, { THREE, heroi: g, carregar: u => carregador.loadAsync(u) }); } catch (e) { console.warn('Personagem criado não carregou, fica o provisório:', e?.message || e); }
+  const corpo = g.scene, heroi = new THREE.Group(); pintar(corpo); heroi.add(corpo); heroi.visible = false; S.add(heroi);
   const osso = {}; corpo.traverse(o => { if (o.isBone) osso[o.name.replace(/^mixamorig/, '')] = o; });
   const mixer = new THREE.AnimationMixer(corpo), acao = Object.fromEntries(g.animations.filter(a => a.name !== 'Atacar').map(a => [a.name, mixer.clipAction(a).play()])), peso = { Parado: 1, Andar: 0, Correr: 0, Pular: 0 };
   acao.Pular.timeScale = 0; acao.Pular.time = .476;
   let eq = null; const veste = /veste=([a-z]+-[1-5])/.exec(location.hash)?.[1] || 'fogo-1';
-  carregador.loadAsync(url(veste)).then(a => { pintar(a.scene); eq = vestir(corpo, a.scene, a.animations); }).catch(e => console.warn('Armadura não carregou:', e?.message || e));
+  carregador.loadAsync(url(veste)).then(a => { pintar(a.scene); eq = vestir(corpo, a.scene, a.animations); for (const s of eq.suportes) if (s.parent === osso.Head) s.visible = elmo; feito?.ajustar(eq, elmo); }).catch(e => console.warn('Armadura não carregou:', e?.message || e));
 
   /* montaria */
   const cache = {}; let qual = 0, m = null, montado = false, chamando = false;

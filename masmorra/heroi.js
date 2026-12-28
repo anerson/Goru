@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { vestir } from 'armaduras/vestir.js';
+import { criarCorpo, valida } from 'personagem/corpo.js';
 import { C } from './planta.js';
 
 export const ELEMENTOS = { fogo: 'Fogo', agua: 'Água', raio: 'Raio', espaco: 'Espaço' };
@@ -15,7 +16,7 @@ export const ARMADURAS = {
   espaco: ['Andarilho Estelar', 'Cometa Rubro', 'Guardião do Horizonte', 'Astrônomo do Vazio', 'Senhor da Singularidade'],
 };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), eY = V(0, 1, 0), eZ = V(0, 0, 1);
-const OMBRO = V(0, 1.44, .2), BRACO = .6, PUNHO = .08, PULO = .476, volta = a => Math.atan2(Math.sin(a), Math.cos(a)), limita = (x, a, b) => Math.min(b, Math.max(a, x));
+const PUNHO = .08, PULO = .476, volta = a => Math.atan2(Math.sin(a), Math.cos(a)), limita = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // junta as malhas rígidas de cada peça que usam o mesmo material: menos chamadas de desenho
 function juntar(raiz) {
@@ -29,13 +30,17 @@ function juntar(raiz) {
   }
 }
 
-export async function criarHeroi({ cena, cam, mundo, rend, j }) {
+export async function criarHeroi({ cena, cam, mundo, rend, j, receita, elmo = true }) {
   const env = new THREE.PMREMGenerator(rend).fromScene(new RoomEnvironment(), .04).texture, carregador = new GLTFLoader(), url = n => import.meta.resolve(`armaduras/glb/leve/${n}.glb`);
   const pintar = o => o.traverse(x => { if (x.isMesh) { x.frustumCulled = false; for (const m of [x.material].flat()) { m.envMap = env; m.envMapIntensity = .75; } } });
-  const g = await carregador.loadAsync(url('heroi')), corpo = g.scene, grupo = new THREE.Group(); pintar(corpo); corpo.animations = g.animations; grupo.add(corpo); grupo.visible = false; cena.add(grupo);
+  let g = await carregador.loadAsync(url('heroi')), feito = null;
+  if (valida(receita)) try { g = feito = await criarCorpo(receita, { THREE, heroi: g, carregar: u => carregador.loadAsync(u) }); } catch (e) { console.warn('Personagem criado não carregou, fica o provisório:', e?.message || e); }
+  const corpo = g.scene, grupo = new THREE.Group(); pintar(corpo); corpo.animations = g.animations; grupo.add(corpo); grupo.visible = false; cena.add(grupo);
   { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(0,0,0,.7)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64);
     const s = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); s.position.y = .06; grupo.add(s); }
   const osso = {}; corpo.traverse(o => { if (o.isBone) osso[o.name.replace(/^mixamorig/, '')] = o; });
+  // ombro e alcance do braço deste corpo; os golpes foram desenhados para um ombro a 1,44 m
+  const juntas = ['RightArm', 'RightForeArm', 'RightHand'].map(n => { corpo.updateMatrixWorld(true); return corpo.worldToLocal(osso[n].getWorldPosition(V())); }), OMBRO = V(juntas[0].z, juntas[0].y, Math.abs(juntas[0].x)), ESC = OMBRO.y / 1.445, BRACO = juntas[0].distanceTo(juntas[1]) + juntas[1].distanceTo(juntas[2]) + PUNHO - .012;
   const mixer = new THREE.AnimationMixer(corpo), acao = Object.fromEntries(g.animations.map(a => [a.name, mixer.clipAction(a).play()])), peso = { Parado: 1, Andar: 0, Correr: 0, Pular: 0 };
   acao.Atacar.stop(); acao.Pular.timeScale = 0; acao.Pular.time = PULO;
 
@@ -45,8 +50,10 @@ export async function criarHeroi({ cena, cam, mundo, rend, j }) {
     const n = ++pedido; cache[id] ||= carregador.loadAsync(url(id)).then(a => { juntar(a.scene); pintar(a.scene); return a; });
     let a; try { a = await cache[id]; } catch (e) { delete cache[id]; throw e; }
     await rend.compileAsync?.(a.scene, cam, cena).catch(() => {}); if (n !== pedido) return false; // já escolheram outra
-    eq?.tirar(); eq = vestir(corpo, a.scene, a.animations); usando = id; return true;
+    eq?.tirar(); eq = vestir(corpo, a.scene, a.animations); usando = id; mostrarElmo(elmo); return true;
   }
+
+  function mostrarElmo(v) { elmo = v; if (!eq) return; for (const s of eq.suportes) if (s.parent === osso.Head) s.visible = v; feito?.ajustar(eq, v); }
 
   /* corpo: anda, corre, pula e gira para onde vai; em golpe, olha para a mira */
   const guardado = new Map(), quadroCorpo = new THREE.Group(); grupo.add(quadroCorpo); // quadroCorpo: +X é a frente, +Z a direita
@@ -54,7 +61,7 @@ export async function criarHeroi({ cena, cam, mundo, rend, j }) {
   let rumo = j.yaw, ax = j.x, az = j.z, vel = 0, forca = 0; const alvoMao = V(), quatMao = Q();
   // empunhadura no quadro do corpo, dentro do alcance do braço
   function empunhar(v, mov) {
-    const giro = mov === 'giro' ? limita(v[4] - .9, -Math.PI * 2, 0) : 0, p = V(v[1], v[2], v[3] + .2).sub(OMBRO).clampLength(.2, BRACO).add(OMBRO).applyAxisAngle(eY, giro);
+    const giro = mov === 'giro' ? limita(v[4] - .9, -Math.PI * 2, 0) : 0, p = V(v[1], v[2], v[3] + .2).multiplyScalar(ESC).sub(OMBRO).clampLength(.2, BRACO).add(OMBRO).applyAxisAngle(eY, giro);
     return { p, giro, q: Q().setFromAxisAngle(eY, v[4]).multiply(Q().setFromAxisAngle(eZ, v[5])).multiply(Q().setFromAxisAngle(eY, v[6])) };
   }
   function lamina(v, mov) { const { p, q } = empunhar(v, mov); return [V(0, .2, 0), V(0, .98, 0)].map(a => a.applyQuaternion(q).add(p).applyMatrix4(quadroCorpo.matrixWorld)); }
@@ -110,5 +117,6 @@ export async function criarHeroi({ cena, cam, mundo, rend, j }) {
     const lados = [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, Math.PI].map(d => rumo + Math.PI + d), a = lados.find(q => { por(q); return livre(cam.position); }) ?? lados[0]; // encostado na parede, procura outro lado
     por(a + Math.sin(t * .35) * .25); corpo.visible = true;
   }
-  return { grupo, corpo, osso, quadro, camera, vitrine, trocar, lamina, livre, get usando() { return usando; }, get eq() { return eq; }, get rumo() { return rumo; }, get dist() { return dist; } };
+  function sair() { eq?.tirar(); grupo.removeFromParent(); env.dispose(); }
+  return { mostrarElmo, sair, feito, grupo, corpo, osso, quadro, camera, vitrine, trocar, lamina, livre, get usando() { return usando; }, get eq() { return eq; }, get rumo() { return rumo; }, get dist() { return dist; } };
 }
