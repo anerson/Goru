@@ -3,6 +3,7 @@ import { lerKit, construir } from './mundo.js';
 import { mover, chao } from './fisica.js';
 import { criarMobs } from './mobs.js';
 import { criarCombate } from './combate.js';
+import { criarHeroi, ARMADURAS, ELEMENTOS } from './heroi.js';
 import { C } from './planta.js';
 
 const $ = i => document.getElementById(i), toque = matchMedia('(pointer:coarse)').matches, calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -14,6 +15,8 @@ async function baixar(url) {
   for (;;) { const { done, value } = await l.read(); if (done) break; ps.push(value); n += value.length; $('estado').textContent = `Carregando pedras: ${(n / 1048576).toFixed(1).replace('.', ',')} MB`; }
   const u = new Uint8Array(n); let o = 0; for (const p of ps) { u.set(p, o); o += p.length; } return u.buffer;
 }
+
+const lembrar = (k, v) => { try { if (v === undefined) return localStorage.getItem('goru-' + k); localStorage.setItem('goru-' + k, v); } catch { return null; } }; // sem armazenamento, só não lembra
 
 async function iniciar(salvo) {
   const kit = lerKit(await baixar('./kit.bin')); $('estado').textContent = 'Erguendo as salas'; await new Promise(r => setTimeout(r, 30));
@@ -55,6 +58,14 @@ async function iniciar(salvo) {
     aoLimpar: a => { if (a.id === 'chefe') setTimeout(() => aviso('Masmorra vencida', 'Draevyra caiu e a catedral está em silêncio.', ['Jogar de novo', () => { combate.recomecar(); irPara(1); entrar(); }], ['Voltar à ilha', () => { combate.recomecar(); irParaIlha(); }]), 3000);
       else { $('sala').textContent = 'Sala limpa'; $('uso').textContent = 'O caminho está aberto e sua vida voltou'; $('placa').classList.remove('on'); void $('placa').offsetWidth; $('placa').classList.add('on'); } } });
 
+  /* personagem: visto de trás por padrão; V alterna com a primeira pessoa */
+  let heroi = null, fora = true, veste = salvo?.veste || lembrar('veste') || 'fogo-1';
+  const alternarCamera = () => { fora = !fora; $('camera').setAttribute('aria-pressed', !fora); };
+  async function vestirArmadura(id) { veste = id; armario(); try { if (await heroi.trocar(id)) { lembrar('veste', id); armario(); } } catch (e) { console.warn('Armadura não carregou:', id, e?.message || e); $('estado').textContent = 'Essa armadura não carregou. Escolha de novo.'; } }
+  function armario() { const [el, n] = veste.split('-');
+    $('armario').innerHTML = `<div role="group" aria-label="Elemento da armadura">${Object.entries(ELEMENTOS).map(([k, nome]) => `<button data-v="${k}-${n}" aria-pressed="${k === el}">${nome}</button>`).join('')}</div><div role="group" aria-label="Armadura">${ARMADURAS[el].map((nome, i) => `<button data-v="${el}-${i + 1}" aria-pressed="${i + 1 == n}">${nome}</button>`).join('')}</div>`; }
+  $('armario').onclick = e => { const v = e.target.dataset?.v; if (v) { vestirArmadura(v); $('armario').querySelector(`[data-v="${v}"]`)?.focus(); } }; $('camera').onclick = alternarCamera;
+
   const areaEm = (x, z) => mundo.areas[mundo.solo.get(Math.floor(x / C) + ',' + Math.floor(z / C))];
   const dist = a => Math.hypot(Math.max(a.x0 - j.x, 0, j.x - a.x1), Math.max(a.z0 - j.z, 0, j.z - a.z1));
   function ambiente(dt) {
@@ -83,7 +94,7 @@ async function iniciar(salvo) {
   const tronco = new THREE.Frustum(), mvp = new THREE.Matrix4();
   function recortar() {
     cam.updateMatrixWorld(); tronco.setFromProjectionMatrix(mvp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    const ve = new Set([atual.i]), fila = [atual.i];
+    const ve = new Set([atual.i, areaEm(cam.position.x, cam.position.z)?.i ?? atual.i]), fila = [...ve]; // a câmera pode estar na sala de trás
     while (fila.length) { const i = fila.pop(); for (const p of mundo.portas) { const o = p.a === i ? p.b : p.b === i ? p.a : -1; if (o < 0 || ve.has(o) || !atual.perto.has(o) || !tronco.intersectsBox(p.caixa)) continue; ve.add(o); fila.push(o); } }
     mundo.areas.forEach((a, i) => { a.grupo.visible = ve.has(i); });
   }
@@ -108,7 +119,7 @@ async function iniciar(salvo) {
   function pausar() { ativo = segura = false; tec.clear(); alav.x = alav.y = 0; document.body.classList.remove('jogo'); $('entrar').textContent = 'Continuar'; }
   let novo = !salvo?.p; // primeira vez: começa na entrada
   /* ilha: o personagem nasce lá e o portal traz para a entrada da masmorra */
-  let ilha = null; const ajuda = toque ? 'Polegar esquerdo anda, direito olha.' : 'WASD anda, mouse olha, Shift corre, espaço pula, clique golpeia, Q, E, R e F são habilidades, 1 a 4 troca de espada.';
+  let ilha = null; const ajuda = toque ? 'Polegar esquerdo anda, direito olha.' : 'WASD anda, mouse olha, Shift corre, espaço pula, clique golpeia, Q, E, R e F são habilidades, 1 a 4 troca de espada, V muda a câmera.';
   async function irParaIlha() {
     if (ilha) return; pausar(); $('entrar').disabled = true; $('estado').textContent = 'Abrindo a Ilha da Paz';
     const tem = await fetch('./ilha/index.html').then(r => r.ok, () => false); $('entrar').disabled = false;
@@ -126,7 +137,7 @@ async function iniciar(salvo) {
   $('runas').onclick = alternarRunas;
   $('salas').innerHTML = '<button data-s="ilha">Ilha da Paz</button>' + salas.map(s => `<button data-s="${s.sala}">${s.nome}</button>`).join('');
   $('salas').onclick = e => { const n = e.target.dataset?.s; if (n === 'ilha') irParaIlha(); else if (n) { novo = false; irPara(n); entrar(); } };
-  addEventListener('keydown', e => { if (!ativo) return; tec.add(e.code); if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (/^Digit[1-4]$/.test(e.code)) combate.equipar(['fogo', 'agua', 'raio', 'espaco'][e.code[5] - 1]); const h = ['KeyQ', 'KeyE', 'KeyR', 'KeyF'].indexOf(e.code); if (h >= 0 && !e.repeat) combate.atacar(h + 1); if (e.code === 'KeyM' && !e.repeat) alternarRunas(); if (e.code === 'Escape') pausar(); });
+  addEventListener('keydown', e => { if (!ativo) return; tec.add(e.code); if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (/^Digit[1-4]$/.test(e.code)) combate.equipar(['fogo', 'agua', 'raio', 'espaco'][e.code[5] - 1]); const h = ['KeyQ', 'KeyE', 'KeyR', 'KeyF'].indexOf(e.code); if (h >= 0 && !e.repeat) combate.atacar(h + 1); if (e.code === 'KeyM' && !e.repeat) alternarRunas(); if (e.code === 'KeyV' && !e.repeat) alternarCamera(); if (e.code === 'Escape') pausar(); });
   addEventListener('keyup', e => tec.delete(e.code)); addEventListener('blur', () => tec.clear());
   const dedos = new Map(), tela = $('tela');
   tela.addEventListener('pointerdown', e => { if (!ativo) return; if (e.pointerType === 'mouse' && e.button === 0) segura = true; if (e.pointerType === 'mouse' && !document.pointerLockElement) try { tela.requestPointerLock()?.catch?.(() => {}); } catch { /* arrastar para olhar */ }
@@ -171,19 +182,22 @@ async function iniciar(salvo) {
     tempo.value += calmo ? 0 : dt; if (ativo) passo(dt);
     const P = mundo.portao; if (P.abre) { P.abre = Math.min(1, P.abre + dt / 2.2); P.g.position.y = .1 + 4.1 * P.abre; P.caixa.y0 = 4 * P.abre; P.caixa.y1 = 4 + 4 * P.abre; }
     olhoY += (j.y - olhoY) * Math.min(1, dt * 14); const b = ativo && !calmo ? Math.sin(j.passo / 2.1 * 6.283) * .025 : 0;
-    cam.position.set(j.x, olhoY + 1.66 + b, j.z); cam.rotation.set(j.pitch, j.yaw, 0); if (!ativo && !calmo) cam.rotation.y += Math.sin(tempo.value * .2) * .12;
+    cam.position.set(j.x, olhoY + 1.66 + b, j.z); cam.rotation.set(j.pitch, j.yaw, 0); if (heroi) { heroi.grupo.visible = fora; if (fora && ativo) heroi.camera(dt, olhoY); else if (fora) heroi.vitrine(calmo ? 0 : tempo.value); } else if (!ativo && !calmo) cam.rotation.y += Math.sin(tempo.value * .2) * .12;
     if (atual) recortar(); ambiente(dt); mobs.quadro(dt, j, cam, atual, ativo); if (ativo && segura) combate.atacar(0); combate.quadro(dt, atual, ativo); rend.render(cena, cam); for (const f of focos) if (f.volta) { f.volta(); f.volta = null; } seta();
   }
   function tamanho() { const w = innerWidth, h = innerHeight; rend.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 84 : 72; cam.updateProjectionMatrix(); altura.value = h * pr; }
   addEventListener('resize', tamanho); tamanho();
-  if (!salvo?.p) { j.x = 8; j.z = 39; } ambiente(1); quadro(0);
+  if (!salvo?.p) { j.x = 8; j.z = 41; } ambiente(1);
+  $('estado').textContent = 'Chamando o personagem'; armario();
+  try { heroi = await criarHeroi({ cena, cam, mundo, rend, j }); combate.heroi = heroi; await vestirArmadura(veste); } catch (e) { console.warn('Personagem não carregou:', e?.message || e); fora = false; $('armario').hidden = $('camera').hidden = true; }
+  quadro(0);
   document.body.classList.add('pronto'); $('entrar').disabled = false; $('entrar').textContent = salvo?.p ? 'Continuar' : 'Nascer na ilha'; $('estado').textContent = ajuda;
-  window.claude?.hot?.snapshot?.(() => ({ p: { x: j.x, y: j.y, z: j.z, yaw: j.yaw, pitch: j.pitch } }));
+  window.claude?.hot?.snapshot?.(() => ({ veste, p: { x: j.x, y: j.y, z: j.z, yaw: j.yaw, pitch: j.pitch } }));
   let ant = performance.now(), lento = 0, manual = false;
   rend.setAnimationLoop(t => { if (manual) return; if (ilha) { ant = t; return; } const dt = Math.min(.05, Math.max(0, (t - ant) / 1000)); lento = lento * .97 + (t - ant) * .03; ant = t;
     if (lento > 30 && pr > .7) { pr = Math.max(.7, pr * .85); rend.setPixelRatio(pr); tamanho(); lento = 16; } // baixa a resolução se o aparelho não aguenta
     quadro(dt); });
-  window.__m = { mundo, j, rend, cena, cam, mobs, combate, chegar, irParaIlha, irPara, quadro, ambiente, mover, chao, parar: () => { manual = true; } };
+  window.__m = { mundo, j, rend, cena, cam, mobs, combate, get heroi() { return heroi; }, vestirArmadura, alternarCamera, recortar, chegar, irParaIlha, irPara, quadro, ambiente, mover, chao, parar: () => { manual = true; } };
 }
 const falha = e => { console.error(e); $('estado').textContent = 'Não consegui abrir a masmorra: ' + (e?.message || e) + '. Este aparelho precisa de WebGL 2.'; };
 const comecar = d => iniciar(d || {}).catch(falha);

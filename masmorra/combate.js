@@ -30,9 +30,13 @@ const MOV = {
 };
 
 const eY = V(0, 1, 0), eZ = V(0, 0, 1), eixo = (e, a) => new THREE.Quaternion().setFromAxisAngle(e, a);
-function pose(mov, t) {
+function chave(mov, t) {
   const k = MOV[mov].k; let i = 1; while (i < k.length - 1 && t > k[i][0]) i++;
   const a = k[i - 1], b = k[i], f = THREE.MathUtils.smoothstep(t, a[0], b[0]), v = a.map((x, n) => x + (b[n] - x) * f);
+  return v;
+}
+function pose(mov, t) { // primeira pessoa: mão recolhida para caber na tela
+  const v = chave(mov, t);
   return { p: V(v[1] * .7, v[2] - .95, v[3] * .8), q: eixo(eY, v[4]).multiply(eixo(eZ, v[5])).multiply(eixo(eY, v[6])) };
 }
 // os efeitos foram feitos para uma etapa final de cor que a masmorra não tem: cada um passa a aplicá-la
@@ -45,6 +49,7 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
   // mão direita presa à câmera; a frente (+X do movimento) é o fundo da tela
   const vista = new THREE.Group(), apoio = new THREE.Group(), mao = new THREE.Group(); cena.add(vista); vista.add(apoio); apoio.add(mao);
   apoio.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, -1), V(0, 1, 0), V(1, 0, 0))); apoio.position.set(.3, -.42, -.62);
+  let heroi = null; const fora = () => heroi?.grupo.visible, forca = t => { const fim = MOV[atual.mov].k.at(-1)[0]; return THREE.MathUtils.smoothstep(t, 0, .13) * (1 - THREE.MathUtils.smoothstep(t, fim - .35, fim)); };
   const espadas = {}, auras = {}, cargas = {}; let el = 'fogo', atual = null, t = 99, trava = 0, vida = VIDA, folga = 0, calma = 0, alvoHud = null, tHud = 0, relogio = 0, vivo = true;
   const carregador = new GLTFLoader(), falhas = [];
   for (const e in ESPADAS) {
@@ -91,7 +96,7 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
     const [mov, dano, rec, alc, hit] = ESPADAS[el][id], M = MOV[mov], h = hit ?? M.hit, f = frente(), l = alvos(areaJ, alc, mov === 'giro'), q = l[0];
     const p = q ? q.p : V(j.x + f.x * (alc >= LONGE ? 7 : 2.4), 0, j.z + f.z * (alc >= LONGE ? 7 : 2.4)), esc = q ? THREE.MathUtils.clamp(q.m.h / 3.2, 1, 2.2) : 1;
     vista.updateMatrixWorld(true); atual = { id, mov, dano, alc, hit: h, p, esc, bateu: false }; t = 0; cargas[id] = rec; trava = h + (i ? .75 : .32);
-    fx.iniciar(id, { hit: h, corte: M.corte, semRastro: M.semRastro, impacto: V(p.x, 1.2, p.z), giro: Math.atan2(-f.z, f.x), trajetoria: x => { const { p, q } = pose(mov, x); return [V(0, .2, 0), V(0, .98, 0)].map(v => v.applyQuaternion(q).add(p).applyMatrix4(apoio.matrixWorld)); } });
+    fx.iniciar(id, { hit: h, corte: M.corte, semRastro: M.semRastro, impacto: V(p.x, 1.2, p.z), giro: Math.atan2(-f.z, f.x), trajetoria: x => { if (fora()) return heroi.lamina(chave(mov, x), mov); const { p, q } = pose(mov, x); return [V(0, .2, 0), V(0, .98, 0)].map(v => v.applyQuaternion(q).add(p).applyMatrix4(apoio.matrixWorld)); } });
     fx.atual.grupo.scale.setScalar(esc); fx.atual.grupo.position.y = j.y + .05; fx.atual.grupo.updateMatrixWorld(true); finalizar(fx.soltas); som?.('corte'); return true;
   }
   function acertar() {
@@ -112,7 +117,8 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
     vista.position.copy(cam.position); vista.quaternion.copy(cam.quaternion); vista.visible = ativo;
     if (ativo) { folga -= dt; calma -= dt; trava -= dt; for (const k in cargas) cargas[k] = Math.max(0, cargas[k] - dt); if (vivo && calma <= 0) vida = Math.min(VIDA, vida + dt * 6); if (atual || t < DURACAO) t += dt; }
     if (atual) { if (!atual.bateu && t >= atual.hit) { atual.bateu = true; acertar(); } if (trava <= 0) atual.solto = true; }
-    const g = pose(atual?.mov || 'horizontal', atual ? t : 0); mao.position.copy(g.p); mao.quaternion.copy(g.q); mao.position.y += Math.sin(relogio * 1.8) * .006 - Math.abs(Math.sin(j.passo / 2.1 * Math.PI)) * .012; vista.updateMatrixWorld(true);
+    if (fora()) heroi.quadro(dt, mao, atual && { v: chave(atual.mov, t), mov: atual.mov, forca: forca(t) });
+    else { if (mao.parent !== apoio) apoio.add(mao); const g = pose(atual?.mov || 'horizontal', atual ? t : 0); mao.position.copy(g.p); mao.quaternion.copy(g.q); mao.position.y += Math.sin(relogio * 1.8) * .006 - Math.abs(Math.sin(j.passo / 2.1 * Math.PI)) * .012; } vista.updateMatrixWorld(true);
     if (fx.golpe && t <= DURACAO) fx.atualizar(t); if (t >= DURACAO) fx.luz.intensity = 0; else fx.luz.intensity *= 3;
     if (atual && t >= DURACAO) atual = null; if (atual?.solto && t > MOV[atual.mov].k.at(-1)[0]) atual = null;
     for (const k in auras) if (auras[k].visible) auras[k].material.uniforms.t.value = 10 + relogio;
@@ -123,5 +129,5 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
     for (const n of numeros) { if (n.t > 1) { if (n.s.style.display !== 'none') n.s.style.display = 'none'; continue; } n.t += dt; ve.copy(n.p); ve.y += n.t * .8; ve.project(cam); n.s.style.display = ve.z < 1 ? 'block' : 'none'; n.s.style.opacity = Math.min(1, 2 - n.t * 2); n.s.style.transform = `translate(${(ve.x + 1) / 2 * innerWidth}px,${(1 - ve.y) / 2 * innerHeight}px)`; }
   }
   equipar(el);
-  return { quadro, atacar, equipar, ferir, renascer, recomecar, mobMorreu, abrir, barreiras, falhas, fx, mao, alvos, get vida() { return vida; }, set vida(v) { vida = v; }, get vivo() { return vivo; }, get el() { return el; }, get ocupado() { return trava > 0; }, cargas };
+  return { quadro, atacar, equipar, ferir, renascer, recomecar, mobMorreu, abrir, barreiras, falhas, fx, mao, alvos, set heroi(h) { heroi = h; }, get vida() { return vida; }, set vida(v) { vida = v; }, get vivo() { return vivo; }, get el() { return el; }, get ocupado() { return trava > 0; }, cargas };
 }

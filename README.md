@@ -31,4 +31,11 @@ Vida, dano e velocidade dos mobs ficam em `FICHA`, em `masmorra/mobs.js`. Os efe
 (modelos refeitos com `python3 espada/gerar_espada.py`).
 
 Controles: clique golpeia, Q, E, R e F são habilidades, 1 a 4 troca de espada. No toque, tudo tem botão.
+A tecla V (ou o botão Câmera) alterna entre ver o personagem e a primeira pessoa.
 Cada sala só libera a próxima quando todos os mobs dela caem.
+
+### Personagem e armaduras
+
+`masmorra/heroi.js` cuida do corpo animado, da mão que segura a espada e da câmera. As vinte armaduras (quatro elementos, cinco níveis)
+ficam em `armaduras/glb/leve/` e são vestidas por `armaduras/vestir.js`; modelos e código são originais do projeto.
+A armadura é escolhida no menu e, por enquanto, muda só a aparência.
