@@ -1,0 +1,6 @@
+{
+  "name": "espada-elemental",
+  "private": true,
+  "scripts": { "build": "python3 gerar_espada.py && node montar.js" },
+  "devDependencies": { "esbuild": "0.28.2", "three": "0.188.0" }
+}
