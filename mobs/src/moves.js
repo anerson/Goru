@@ -26,45 +26,42 @@ export function pose(clip,p,amp=1){const o={};if(!(p>0&&p<1))return o;let i=0;wh
 export function idle(t,o){const s=Math.sin(t*2.2),c=Math.cos(t*1.7),D=Math.PI/180,add=(n,z,y=0)=>{o[n]??=[0,0,0];o[n]=[o[n][0],o[n][1]+y*D,o[n][2]+z*D]};add('chest',s*1.3);add('head',-s*1.2,c*2);add('armN',s*2);add('armF',-s*2);add('tail',s*3,c*11);return o}
 
 
-/* Peso: o mob arma o golpe durante o aviso, solta de uma vez e recolhe devagar. Molas por osso fazem braço, mão, cabeça
-   e cauda chegarem depois do tronco e passarem um pouco do ponto, em vez de todos pararem juntos em cada pose. */
+/* Bichos de quatro patas (os de duas usam os gestos de masmorra/gente.js). O bicho arma o golpe durante o aviso, solta de uma vez e recolhe
+   devagar. As poses são unidas por uma curva só, que passa por elas sem parar, e molas por osso fazem o movimento correr da bacia à cabeça e à ponta da cauda. */
 const G=Math.PI/180,lim=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),TAU=Math.PI*2;
-const CORRE_P={hips:[0,0,-10],chest:[0,-14,-14],head:[0,10,16],armN:[0,0,-38],foreN:[0,0,30],armF:[0,0,-30],foreF:[0,0,26],thighN:[0,0,34],shinN:[0,0,-52],thighF:[0,0,12],shinF:[0,0,-40]};
-const armado=c=>c===corre?CORRE_P:c===galope?bote[1][1]:c[1][1];
-const mist=(A,B,k,s=1)=>{const o={};for(const n of new Set([...Object.keys(A),...Object.keys(B)])){const u=A[n]||[0,0,0],v=B[n]||[0,0,0];o[n]=[0,1,2].map(j=>u[j]*s+(v[j]-u[j]*s)*k)}return o};
-const emRad=(o,amp)=>{for(const n in o){const a=(/^(arm|fore|hand)/.test(n)?amp:1)*G;o[n]=o[n].map(x=>x*a)}return o};
+const armado=c=>c===galope?bote[1][1]:c[1][1],Z=[0,0,0];
+const mist=(A,B,k,s=1)=>{const o={};for(const n of new Set([...Object.keys(A),...Object.keys(B)])){const u=A[n]||Z,v=B[n]||Z;o[n]=[0,1,2].map(j=>u[j]*s+(v[j]-u[j]*s)*k)}return o};
+const emRad=o=>{for(const n in o)o[n]=o[n].map(x=>x*G);return o};
+// curva pelas poses: a velocidade em cada pose vem das vizinhas; no impacto ela é a do golpe, então o corpo passa do ponto e volta
+function curva(c,p){let s=0;while(s<c.length-2&&p>c[s+1][0])s++;const o={},[a]=c[s],[b]=c[s+1],d=b-a,x=lim((p-a)/d),x2=x*x,x3=x2*x,h0=2*x3-3*x2+1,h1=x3-2*x2+x,h2=3*x2-2*x3,h3=x3-x2,v=(i,n)=>c[i][1][n]||Z;
+  const m=(i,n,j)=>i<=0||i>=c.length-1||i===1?0:i===2?1.5*(v(2,n)[j]-v(1,n)[j])/(c[2][0]-c[1][0]):(v(i+1,n)[j]-v(i-1,n)[j])/(c[i+1][0]-c[i-1][0]);
+  const nomes=new Set;for(let i=Math.max(0,s-1);i<=Math.min(c.length-1,s+2);i++)for(const n in c[i][1])nomes.add(n);for(const n of nomes)o[n]=[0,1,2].map(j=>h0*v(s,n)[j]+h1*d*m(s,n,j)+h2*v(s+1,n)[j]+h3*d*m(s+1,n,j));return o}
 // carga: 0 a 1 durante o aviso (T < 0); depois T é o tempo do ataque, mv = [tipo, início, fim, força] e fim quando os efeitos acabam
-export function golpe(i,n,T,mv,carga,fim){const c=MV[i][n],P=armado(c),laco=c===corre||c===galope;
-  if(T<0){const e=1-(1-lim(carga*1.7))**3;return emRad(mist({},P,e*(1+.14*carga)),AMP[i])}
+export function golpe(i,n,T,mv,carga,fim){const c=MV[i][n],P=armado(c),laco=c===galope;
+  if(T<0){const e=1-(1-lim(carga*1.4))**2.4;return emRad(mist({},P,e*(1+.14*carga)))}
   const larg=mv[2]-mv[1]+.45,t0=mv[1]-.1,u=c.length-2,L=c[u][0],tL=t0+L*larg,tF=Math.min(Math.max(fim-.1,tL+.3),tL+1.3);let p=(T-t0)/larg;
-  if(T>tL)p=L+(1-L)*(T-tL)/(tF-tL);if(p>=1)return{};
-  const k1=c[1][0];if(p<=k1)return emRad(laco?mist(P,c[1][1],sm(lim(p/k1)),1.14):mist({},P,1.14),AMP[i]);
-  let s=1;while(s<u&&p>c[s+1][0])s++;const[a,A0]=c[s],[b,B0]=c[s+1],x=(p-a)/(b-a);
-  return emRad(mist(A0,B0,s===1&&!laco?x**2.4:sm(x),s===1&&!laco?1.14:1),AMP[i])}
-// grito da virada de fase: encolhe, abre o peito e os braços, e assenta
-const GRITO=[[0,n4],[.26,{hips:[0,0,-6],chest:[0,0,-24],head:[0,0,-18],armN:[10,0,24],foreN:[0,0,44],armF:[-10,0,24],foreF:[0,0,44],thighN:[0,0,24],shinN:[0,0,-44],thighF:[0,0,14],shinF:[0,0,-36]}],[.46,{chest:[0,0,18],head:[0,0,24],armN:[-44,0,20],foreN:[0,0,10],armF:[44,0,20],foreF:[0,0,10],thighN:[0,0,14],shinN:[0,0,-10],thighF:[0,0,-14],shinF:[0,0,-8]}],[.8,{chest:[0,0,20],head:[0,0,27],armN:[-48,0,22],foreN:[0,0,12],armF:[48,0,22],foreF:[0,0,12],thighN:[0,0,14],shinN:[0,0,-10],thighF:[0,0,-14],shinF:[0,0,-8]}],[1,n4]];
-export const grito=(p,amp)=>pose(GRITO,p,amp);
-const soma=(o,n,x,y,z)=>{const v=o[n]||[0,0,0];o[n]=[v[0]+x*G,v[1]+y*G,v[2]+z*G]};
+  if(T>tL)p=L+(1-L)*(T-tL)/(tF-tL);if(p>=1)return{};const k1=c[1][0];if(p<=k1)return emRad(laco?mist(P,c[1][1],sm(lim(p/k1)),1.14):mist({},P,1.14));
+  return emRad(curva(c,p))}
+const soma=(o,n,x,y,z)=>{const v=o[n]||Z;o[n]=[v[0]+x*G,v[1]+y*G,v[2]+z*G]};
 // atordoado ou morrendo: joelhos cedem, tronco e cabeça caem
-export function ceder(o,k){soma(o,'chest',0,4*k,-20*k);soma(o,'head',0,-8*k,-22*k);soma(o,'armN',0,0,-10*k);soma(o,'armF',0,0,-14*k);for(const l of['N','F','FN','FF','HN','HF']){soma(o,'thigh'+l,0,0,24*k);soma(o,'shin'+l,0,0,-46*k)}return o}
+export function ceder(o,k){soma(o,'chest',0,4*k,-14*k);soma(o,'head',0,-8*k,-24*k);for(const l of['FN','FF','HN','HF']){soma(o,'thigh'+l,0,0,24*k);soma(o,'shin'+l,0,0,-46*k)}return o}
 // parado: respira, troca o peso de perna e acompanha o jogador com a cabeça. olha = [lado, altura] em rad; maior respira mais devagar
-export function vivo(t,o,h,olha,k=1){const w=lim(2.6*Math.sqrt(3/h),1,2.6),r=Math.sin(t*w),q=x=>Math.sin(t*w-x),s=Math.sin(t*w*.31);
-  soma(o,'hips',1.6*s*k,1.5*s*k,0);soma(o,'chest',-1.2*s*k,-2.2*s*k,2.4*r*k);soma(o,'head',0,0,-1.8*q(.5)*k);
-  soma(o,'armN',-1.5*k-1.2*r*k,0,3*q(.7)*k);soma(o,'foreN',0,0,3*k+3*q(1.2)*k);soma(o,'handN',0,0,3*q(1.7)*k);soma(o,'armF',1.5*k+1.2*r*k,0,-2.6*q(.9)*k);soma(o,'foreF',0,0,3*k+2.6*q(1.4)*k);
-  soma(o,'thighN',0,0,2.5*(1+s)*k);soma(o,'shinN',0,0,-5*(1+s)*k);soma(o,'thighF',0,0,2.5*(1-s)*k);soma(o,'shinF',0,0,-5*(1-s)*k);soma(o,'tail',0,12*Math.sin(t*1.7)*k,3*r*k);
-  if(olha){soma(o,'chest',0,olha[0]*.3/G,0);soma(o,'head',0,olha[0]*.7/G,olha[1]/G)}return o}
+export function vivo(t,o,h,olha,k=1){const w=lim(2.6*Math.sqrt(3/h),1,2.6),r=Math.sin(t*w),q=x=>Math.sin(t*w-x),s=Math.sin(t*w*.31),e=Math.max(0,Math.sin(t*.47)*Math.sin(t*.83+1)-.45)*2;
+  soma(o,'hips',2*s*k,2.2*s*k,0);soma(o,'chest',-1.6*s*k,-3.2*s*k,1.8*r*k);soma(o,'head',3*e*Math.sin(t*2.3)*k,(5*Math.sin(t*.53)+9*e*Math.sin(t*1.9))*k,(-2*q(.5)-7*e)*k);
+  soma(o,'tail',0,12*Math.sin(t*1.7)*k,3*r*k);soma(o,'tail2',0,11*Math.sin(t*1.7-.8)*k,0);soma(o,'tail3',0,10*Math.sin(t*1.7-1.6)*k,0);
+  if(olha){soma(o,'chest',0,olha[0]*.4/G,0);soma(o,'head',0,olha[0]*.75/G,olha[1]/G)}return o}
 // marcha: o pé apoiado recua em velocidade constante (não escorrega) e volta pelo ar com o joelho dobrado. f = ciclo de 0 a 1
-export const MARCHA=[[.42,.6],[.42,.6],[.42,.6],[.4,.62],[.4,.62],[.42,.5],[.5,.5]];// abertura da perna (rad) e parte do ciclo com o pé no chão, por mob
-const FASE={N:0,F:.5,HN:0,FF:.04,HF:.5,FN:.54};
-// onde o pé está no ciclo: x de 1 (frente) a -1 (trás), alto de 0 a 1
-export function pisar(l,f,i){const ap=MARCHA[i][1],u=(f+FASE[l]+1)%1,ar=(u-ap)/(1-ap);if(u<ap)return[1-2*u/ap,0];
-  const m=-2/ap*(1-ap),a2=ar*ar,a3=a2*ar;return[(-2*a3+3*a2)*2-1+(a3-2*a2+ar)*m+(a3-a2)*m,Math.sin(Math.PI*ar)**1.3]}// sai e chega na velocidade do chão
-export function marcha(o,f,k,i){const[ab,ap]=MARCHA[i],qd=i>4,c=Math.cos(f*TAU)*k,s=Math.sin(f*TAU)*k,d=Math.sin(f*2*TAU)*k,sa=Math.sin(ab);
-  for(const l of qd?['HN','HF','FN','FF']:['N','F']){const u=(f+FASE[l]+1)%1,ar=(u-ap)/(1-ap),x=u<ap?1-2*u/ap:-Math.cos(Math.PI*ar),dobra=u<ap?0:Math.sin(Math.PI*ar)**.8;
-    const v=o['thigh'+l]||[0,0,0],w=o['shin'+l]||[0,0,0],e=1-.7*k;o['thigh'+l]=[v[0],v[1],v[2]*e+(Math.asin(sa*x)+.3*dobra)*k];o['shin'+l]=[w[0],w[1],w[2]*e-(qd?.95:.85)*dobra*k]}
-  if(qd){soma(o,'hips',2.5*s,4*c,1.5*d);soma(o,'chest',-3*s,-7*c,-4*k+3*d);soma(o,'head',1.5*s,4*c,2*k-4*d);soma(o,'tail',0,14*s,8*d)}
-  else{soma(o,'hips',3*s,7*c,-3*k);soma(o,'chest',-4*s,-13*c,-5*k+1.5*d);soma(o,'head',2*s,6*c,5*k-1.5*d);soma(o,'armN',0,0,-20*c);soma(o,'foreN',0,0,(12*k-9*c));soma(o,'armF',0,0,20*c);soma(o,'foreF',0,0,(12*k+9*c))}return o}
+export const MARCHA={5:[.36,.64],6:[.5,.5]};// abertura da perna (rad) e parte do ciclo com o pé no chão: o urso anda, o lobo trota
+const FASE={5:{HN:0,FN:.25,HF:.5,FF:.75},6:{HN:0,FF:.04,HF:.5,FN:.54}};
+// onde o pé está no ciclo: x de 1 (frente) a -1 (trás), altura de 0 a 1 e quanto a pata pende (rad)
+export function pisar(l,f,i){const ap=MARCHA[i][1],u=(f-FASE[i][l]+1)%1,ar=(u-ap)/(1-ap);if(u<ap)return[1-2*u/ap,0,-.4*sm(lim((u/ap-.7)/.3))];
+  const m=Math.max(-2.4,-2/ap*(1-ap)),a2=ar*ar,a3=a2*ar;return[(-2*a3+3*a2)*2-1+(2*a3-3*a2+ar)*m,Math.sin(Math.PI*ar**.85)**1.3,ar<.35?-.4-.5*sm(ar/.35):-.9*(1-sm((ar-.35)/.65))]}
+export function marcha(o,f,k,i){const c=Math.cos(f*TAU)*k,s=Math.sin(f*TAU)*k,d=Math.sin(f*2*TAU)*k,trote=i>5?1:0;
+  soma(o,'hips',(trote?2.5:4.5)*s,(trote?4:7)*c,1.5*d);soma(o,'chest',-(trote?3:5)*s,-(trote?8:13)*c,-3*k+3*d);soma(o,'head',2*s,(trote?4:8)*c,2*k-(trote?5:3)*Math.sin(f*2*TAU-.7)*k);
+  soma(o,'tail',0,14*s,8*d);soma(o,'tail2',0,14*Math.sin(f*TAU-.9)*k,9*Math.sin(f*2*TAU-.9)*k);soma(o,'tail3',0,14*Math.sin(f*TAU-1.8)*k,10*Math.sin(f*2*TAU-1.8)*k);return o}
+// divide tronco e cabeça entre as juntas novas, para a coluna curvar em vez de girar como uma peça
+export function espalhar(o){const parte=(n,m,a,b)=>{const v=o[n];if(v){o[m]=v.map(x=>x*b);o[n]=v.map(x=>x*a)}};parte('chest','torax',.55,.6);parte('head','cranio',.62,.5);return o}
 // molas: [Hz, amortecimento] por parte do corpo; est guarda posição e velocidade de cada osso
-const MOLA=[[/^hips/,5.5,.8],[/^chest/,4.6,.62],[/^head/,3.4,.6],[/^arm/,4.2,.6],[/^fore/,3.5,.56],[/^hand/,2.9,.52],[/^tail/,1.7,.4],[/^(thigh|shin)/,7,.9],[/^raiz/,7,.8]];const achada={};
+const MOLA=[[/^hips/,5.5,.8],[/^chest/,4.8,.62],[/^torax/,4.1,.58],[/^head/,3.5,.56],[/^cranio/,2.9,.5],[/^tail$/,2,.42],[/^tail2/,1.7,.36],[/^tail3/,1.45,.32],[/^thigh/,6.5,.8],[/^shin/,5.6,.7],[/^pe/,5,.6],[/^raiz/,7,.8]];const achada={};
 export function molas(est,alvo,nomes,dt,r=1){const n=Math.max(1,Math.ceil(dt*90)),h=dt/n;
-  for(const k of nomes){const[,f,z]=achada[k]||=MOLA.find(m=>m[0].test(k)),w=f*TAU*r,a=alvo[k]||[0,0,0],e=est[k]||=[a[0],a[1],a[2],0,0,0];for(let q=0;q<n;q++)for(let j=0;j<3;j++){e[j+3]=(e[j+3]+w*w*h*(a[j]-e[j]))/(1+2*z*w*h);e[j]+=e[j+3]*h}}return est}
+  for(const k of nomes){const[,f,z]=achada[k]||=MOLA.find(m=>m[0].test(k)),w=f*TAU*r,a=alvo[k]||Z,e=est[k]||=[a[0],a[1],a[2],0,0,0];for(let q=0;q<n;q++)for(let j=0;j<3;j++){e[j+3]=(e[j+3]+w*w*h*(a[j]-e[j]))/(1+2*z*w*h);e[j]+=e[j+3]*h}}return est}

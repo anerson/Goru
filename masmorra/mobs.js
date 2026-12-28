@@ -5,7 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { A } from 'mobs/src/attacks.js';
-import { AMP, MARCHA, golpe, grito, ceder, vivo, marcha, pisar, molas } from 'mobs/src/moves.js';
+import { MARCHA, golpe, ceder, vivo, marcha, pisar, molas, espalhar } from 'mobs/src/moves.js';
+import { criarGente } from './gente.js';
 import { C, MOBS } from './planta.js';
 
 const ORDEM = ['thaldric', 'zugveil', 'elyndra', 'stoneguard', 'draevyra', 'bear', 'wolf']; // mesma ordem de attacks.js
@@ -91,10 +92,12 @@ export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMo
   function vestir(m) {
     if (m.pedido) return; m.pedido = true;
     m.pronto = modelo(m.tipo).then(async g => {
-      const c = clone(g), b = new THREE.Group(), ossos = {}, pes = []; b.add(c); c.updateMatrixWorld(true);
-      c.traverse(o => { if (o.isBone) ossos[o.name] = o; if (o.isMesh) { o.material = o.material.clone(); m.pele = o.material; m.cor0 = o.material.color.clone(); } if (o.name.startsWith('foot')) pes.push([o, o.getWorldPosition(new THREE.Vector3()).y]); });
-      Object.assign(b.userData, { ossos, pes, nomes: Object.keys(ossos) }); const coxa = ossos.thighN || ossos.thighHN, [ab, ap] = MARCHA[m.i], perna = coxa ? coxa.getWorldPosition(new THREE.Vector3()).y : .45; m.ciclo = 2 * Math.sin(ab) * perna / ap; m.passo = Math.sin(ab) * perna; m.agacha = (1 - Math.cos(ab)) * perna;
-      m.pernas = Object.keys(ossos).filter(k => k.startsWith('thigh')).map(k => { const l = k.slice(5), P = o => o.getWorldPosition(new THREE.Vector3()), T = ossos[k], S = ossos['shin' + l], F = pes.map(q => q[0]).find(o => { for (let q = o; q; q = q.parent) if (q === S) return true; }); if (!F) return null; const a = P(T), b2 = P(S), c = P(F); return { l, T, S, F, raiz: m.raiz, casa: c, l1: a.distanceTo(b2), l2: b2.distanceTo(c) }; }).filter(Boolean); // chão coberto por ciclo, em alturas do mob
+      const c = clone(g), b = new THREE.Group(), ossos = {}, pes = [], malhas = []; b.add(c); c.updateMatrixWorld(true);
+      c.traverse(o => { if (o.isBone) ossos[o.name] = o; if (o.isSkinnedMesh) malhas.push(o); if (o.isMesh) { o.material = o.material.clone(); m.pele = o.material; m.cor0 = o.material.color.clone(); } if (o.name.startsWith('foot')) pes.push([o, o.getWorldPosition(new THREE.Vector3()).y]); });
+      const P = o => o.getWorldPosition(new THREE.Vector3()), nomes = Object.keys(ossos); Object.assign(b.userData, { ossos, pes, nomes, malhas }); m.pernas = [];
+      if (ossos.torax && !ossos.thighHN) { m.gente = criarGente(m.tipo, m.h, ossos, Object.fromEntries(nomes.map(k => [k, P(ossos[k]).toArray()]))); m.ciclo = m.gente.ciclo; }
+      else { const [ab, ap] = MARCHA[m.i], perna = P(ossos.thighHN).y; m.ciclo = 2 * Math.sin(ab) * perna / ap; m.passo = Math.sin(ab) * perna; m.agacha = (1 - Math.cos(ab)) * perna; // ciclo: chão coberto por volta, em alturas do mob
+        m.pernas = nomes.filter(k => k.startsWith('thigh')).map(k => { const l = k.slice(5), T = ossos[k], S = ossos['shin' + l], F = ossos['pe' + l], a = P(T), b2 = P(S), c = P(F); return { l, T, S, F, casa: c, l1: a.distanceTo(b2), l2: b2.distanceTo(c), preso: 1 }; }); }
       b.visible = false; m.raiz.add(b); m.corpo = b;
     }).catch(e => { falhas.push(m.tipo); console.warn('Mob sem modelo:', m.tipo, e?.message || e); });
   }
@@ -135,30 +138,33 @@ export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMo
   function animar(m, cam, px, dt = 1 / 60) {
     m.dt = dt; const b = m.corpo, q = m.atual, T = m.t, mv = q?.m, arma = !q && m.aviso > 0 && m.preparo, carga = arma ? 1 - Math.max(0, m.aviso) / m.tAviso : 0;
     if (q) for (const f of q.p) { f.tick?.(T, cam); const p = (T - f.s) / f.d; f.o.visible = p >= 0 && p < 1; if (f.o.visible) { f.f(p); if (f.o.material?.uniforms?.px) f.o.material.uniforms.px.value = px * m.h; } }
-    const ps = m.transe > 0 ? grito(1 - m.transe / TRANSE, AMP[m.i]) : q ? golpe(m.i, q.n, T, mv, 1, q.fim) : arma ? golpe(m.i, arma.n, -1, arma.m, carga) : {}, livre = q ? .35 : 1;
-    if (m.atordoado > 0) ceder(ps, .7); if (m.anda > .01) marcha(ps, m.passada, m.anda, m.i);
-    vivo(relogio + m.fase, ps, m.h, m.atordoado > 0 ? null : m.olha.map(v => v * livre), livre * (1 - .6 * m.anda));
-    mover(b, mv, T); const alvo = [b.position.x, b.position.y, b.rotation.z];
-    if (arma) { const e = 1 - (1 - limita(carga * 1.7)) ** 3; alvo[0] -= .05 * e; alvo[2] += .035 * e; if (carga > .75) alvo[0] += Math.sin(relogio * 60) * .002; } // recua antes de soltar
-    if (m.anda > .01) alvo[2] -= .05 * m.anda; if (m.transe > 0) alvo[0] += Math.sin(relogio * 55) * .004;
+    if (m.gente) { // quem tem duas pernas: o gesto leva o corpo; aqui só entra o que tira o corpo do lugar
+      if (mv && ['investe', 'pula', 'some', 'ergue'].includes(mv[0])) mover(b, mv, T); else mover(b); b.position.x = Math.min(b.position.x, m.folga ?? 9); if (!m.gente.esq.pernas.length) b.position.y += .012 * Math.sin(relogio * 1.6 + m.fase) + .012;
+      m.gente.quadro(dt, { anda: m.anda, passada: m.passada, olha: m.olha, ataque: q ? q.n : arma ? arma.n : null, aviso: carga, T: q ? T : null, impacto: q && mv[1] + (mv[2] - mv[1]) * .5, fim: q?.fim, folga: m.folga, tonto: m.atordoado > 0, transe: m.transe > 0 ? TRANSE - m.transe : -1, onda: ONDA, queda: -1, x: m.x / m.h, z: m.z / m.h, yaw: m.yaw }); return; }
+    const ps = q ? golpe(m.i, q.n, T, mv, 1, q.fim) : arma ? golpe(m.i, arma.n, -1, arma.m, carga) : {}, livre = m.livre = (m.livre ?? 1) + ((q ? .35 : 1) - (m.livre ?? 1)) * Math.min(1, dt * 6);
+    m.mole = (m.mole || 0) + ((m.atordoado > 0 ? 1 : 0) - (m.mole || 0)) * Math.min(1, dt * 6); if (m.mole > .01) ceder(ps, .7 * m.mole); if (m.anda > .01) marcha(ps, m.passada, m.anda, m.i);
+    vivo(relogio + m.fase, ps, m.h, m.atordoado > 0 ? null : m.olha.map(v => v * livre), livre * (1 - .6 * m.anda)); espalhar(ps);
+    mover(b, mv, T); const alvo = [b.position.x, b.position.y - .014, b.rotation.z];
+    if (arma || q) { const e = arma ? 1 - (1 - limita(carga * 1.4)) ** 2.4 : 1 - limita(T / (mv[1] + .15)); alvo[0] -= .07 * e; alvo[1] -= .035 * e; alvo[2] += .02 * e; if (carga > .75) alvo[0] += Math.sin(relogio * 60) * .002; } // recua e abaixa antes de soltar
+    if (m.mole > .01) { alvo[1] -= .09 * m.mole; alvo[0] += .015 * Math.sin(relogio * 5) * m.mole; } if (m.anda > .01) { alvo[1] -= m.agacha * (.75 - .22 * Math.cos(4 * Math.PI * (m.passada - MARCHA[m.i][1] / 2))) * m.anda; alvo[2] -= .02 * m.anda; }
     ps.raiz = alvo; const tam = limita((5 / m.h) ** .25, .78, 1.1); molas(m.est, ps, [...b.userData.nomes, 'raiz'], Math.min(dt, .1), tam * (q ? 1.75 : 1));
     for (const k of b.userData.nomes) { const e = m.est[k]; b.userData.ossos[k].rotation.set(e[0], e[1], e[2]); }
-    const [x, y, rz] = m.est.raiz; b.position.x = mv ? Math.min(x, m.folga ?? 9) : x; b.position.y = Math.max(0, y); b.rotation.z = rz; // a investida para antes de atravessar o jogador
-    apoiar(m, mv && ['empina', 'avanca', 'investe'].includes(mv[0]) ? 0 : b.position.y);
+    const [x, y, rz] = m.est.raiz; b.position.x = mv ? Math.min(x, m.folga ?? 9) : x; b.position.y = y; b.rotation.z = rz; // a investida para antes de atravessar o jogador
+    patas(m, dt, m.morto ? 0 : 1 - limita((Math.abs(b.position.x) - .1) / .12));
   }
-  function apoiar(m, y) { // pé mais baixo encosta no chão
-    const b = m.corpo; if (!b.userData.pes.length) { b.position.y = y; return; } b.position.y = 0; m.raiz.updateMatrixWorld(true); let k = 9;
-    for (const [f, base] of b.userData.pes) k = Math.min(k, (f.getWorldPosition(tmp).y - m.raiz.position.y) / m.h - base); b.position.y = y - k;
-    const w = m.planta = m.planta === undefined ? 1 : m.planta + ((m.atual || m.aviso > 0 || m.transe > 0 || m.atordoado > 0 || m.morto ? 0 : 1) - m.planta) * Math.min(1, (m.dt || .016) * 6); if (w < .01 || !m.pernas.length) return;
-    // fora de golpe os pés ficam plantados: o corpo balança por cima deles, e na marcha cada pé recua junto com o chão
-    b.position.y += (-m.agacha * (.12 + (.75 - .22 * Math.cos(4 * Math.PI * (m.passada - MARCHA[m.i][1] / 2))) * m.anda) - .004 * Math.sin(relogio * 1.7 + m.fase) - b.position.y) * w; m.raiz.updateMatrixWorld(true);
-    for (const q of m.pernas) { const [fx, fy] = pisar(q.l, m.passada, m.i); alvo.set(q.casa.x + fx * m.passo * m.anda, q.casa.y + fy * m.passo * .5 * m.anda, q.casa.z); m.raiz.localToWorld(alvo); dobrar(q, alvo, m.h, w); }
+  // cada pata que a pose deixa perto do chão fica plantada nele, e o corpo se mexe por cima; a que a pose levanta fica solta, mas nunca afunda
+  function patas(m, dt, solo) {
+    m.raiz.updateMatrixWorld(true); m.raiz.getWorldQuaternion(giro);
+    for (const q of m.pernas) { q.F.getWorldPosition(alvo); m.raiz.worldToLocal(alvo); const [fx, fy, pata] = pisar(q.l, m.passada, m.i), pende = pata * (m.i === 5 ? .5 : 1), alto = alvo.y - q.casa.y, golpeia = m.atual || m.aviso > 0, quer = golpeia ? solo * limita(1 - (alto - .05) / .08) : solo; q.preso += (quer - q.preso) * Math.min(1, dt * 14);
+      const p = q.preso; alvo.y = Math.max(alvo.y, q.casa.y); casa.set(q.casa.x + fx * m.passo * m.anda, q.casa.y + fy * m.passo * .42 * m.anda, q.casa.z); alvo.lerp(casa, p); alvo.y += .1 * Math.sin(-Math.min(0, pende)) * m.anda * p; m.raiz.localToWorld(alvo); dobrar(m, q, alvo, m.h, 1);
+      q1.copy(giro).multiply(q2.setFromAxisAngle(eixoZ, pende * m.anda)); q.S.getWorldQuaternion(q3).invert(); q.F.quaternion.slerp(q3.multiply(q1), Math.max(p, 1 - limita(alto / .5))); }
   }
+  const casa = new THREE.Vector3(), giro = new THREE.Quaternion(), eixoZ = new THREE.Vector3(0, 0, 1);
   const alvo = new THREE.Vector3(), H = new THREE.Vector3(), K = new THREE.Vector3(), P = new THREE.Vector3(), u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), frente = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
   const girar = (o, de, para, w) => { o.getWorldQuaternion(q1); q2.setFromUnitVectors(de.normalize(), para.normalize()); q3.copy(o.quaternion); q1.premultiply(q2); o.parent.getWorldQuaternion(q2).invert(); o.quaternion.copy(q3).slerp(q2.multiply(q1), w); o.updateMatrixWorld(true); };
-  function dobrar(q, alvo, h, w) { // coxa e canela alcançam o alvo, joelho para a frente
+  function dobrar(m, q, alvo, h, w) { // coxa e canela alcançam o alvo, joelho para a frente
     q.T.getWorldPosition(H); q.S.getWorldPosition(K); q.F.getWorldPosition(P); const l1 = q.l1 * h, l2 = q.l2 * h; u1.copy(alvo).sub(H); const D = limita(u1.length(), Math.abs(l1 - l2) + .01 * h, (l1 + l2) * .999); u1.normalize();
-    const c = (l1 * l1 + D * D - l2 * l2) / (2 * D), s = Math.sqrt(Math.max(0, l1 * l1 - c * c)); frente.set(1, 0, 0).transformDirection(q.raiz.matrixWorld).addScaledVector(u1, -frente.dot(u1)).normalize();
+    const c = (l1 * l1 + D * D - l2 * l2) / (2 * D), s = Math.sqrt(Math.max(0, l1 * l1 - c * c)); frente.set(1, 0, 0).transformDirection(m.raiz.matrixWorld).addScaledVector(u1, -frente.dot(u1)).normalize();
     const joelho = u2.copy(u1).multiplyScalar(c).addScaledVector(frente, s).add(H).clone(), fim = H.clone().addScaledVector(u1, D); girar(q.T, K.clone().sub(H), joelho.sub(H), w);
     q.S.getWorldPosition(K); q.F.getWorldPosition(P); girar(q.S, P.clone().sub(K), fim.sub(K), w);
   }
@@ -184,7 +190,7 @@ export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMo
   }
   function esconder(m) { if (m.atual) for (const f of m.atual.p) f.o.visible = false; m.atual = null; m.aviso = 0; m.marca.visible = false; }
   function voltar(m) { // de volta ao posto, com a vida cheia
-    esconder(m); [m.x, m.z, m.yaw] = m.casa; m.vida = m.vidaMax; m.espera = 1.2 + m.fase % 1.6; m.atordoado = m.anda = m.transe = m.etapa = m.seguidos = m.vg = 0; m.est = {}; m.planta = undefined; if (m.fases) { secar(); m.n = 0; m.tPocas = 3; tingir(m); }
+    esconder(m); [m.x, m.z, m.yaw] = m.casa; m.vida = m.vidaMax; m.espera = 1.2 + m.fase % 1.6; m.atordoado = m.anda = m.transe = m.etapa = m.seguidos = m.vg = 0; m.est = {}; m.gente?.zerar(); if (m.fases) { secar(); m.n = 0; m.tPocas = 3; tingir(m); }
     if (m.morto) { m.morto = false; mundo.circulos.push(...m.circ); m.raiz.visible = true; if (m.corpo) { m.corpo.rotation.set(0, 0, 0); m.corpo.position.set(0, 0, 0); } } situar(m);
   }
   const tingir = m => m.pele?.emissive?.setRGB(.11 * m.etapa, 0, .012 * m.etapa); // cada fase deixa a chefe mais rubra
@@ -193,15 +199,18 @@ export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMo
     if (f && m.vida <= f.de * m.vidaMax) { // não dá para pular fase, por mais forte que seja o golpe
       m.vida = f.de * m.vidaMax; m.etapa++; esconder(m); m.atordoado = 0; m.transe = TRANSE; m.rugiu = false; m.seguidos = m.n = 0; m.tPocas = 2.5; m.golpe = [m.x, m.z, largura(m) + 3.5]; m.marca.position.set(m.x, .07, m.z); m.marca.scale.setScalar(m.golpe[2]); m.marca.visible = true; tingir(m); aoFase?.(m, m.etapa); return dano; }
     if (m.fases) atordoa *= [1, .5, .3][m.etapa]; m.atordoado = Math.max(m.atordoado, atordoa); if (atordoa) esconder(m);
-    if (m.est.chest) { const k = limita(dano / m.vidaMax * 14, .35, 1.2), l = Math.random() < .5 ? -1 : 1; m.est.chest[5] += 4 * k; m.est.chest[4] += 2.5 * k * l; m.est.head[5] -= 4 * k; m.est.raiz[3] -= .7 * k; } // o corpo acusa o golpe
+    m.gente?.ferir(dano / m.vidaMax * 14); if (m.est.chest) { const k = limita(dano / m.vidaMax * 14, .35, 1.2), l = Math.random() < .5 ? -1 : 1; m.est.chest[5] += 4 * k; m.est.chest[4] += 2.5 * k * l; m.est.head[5] -= 4 * k; m.est.raiz[3] -= .7 * k; } // o corpo acusa o golpe
     if (m.vida <= 0) { m.vida = 0; m.morto = true; m.tMorte = 0; if (m.fases) secar(); esconder(m); mundo.circulos = mundo.circulos.filter(c => !m.circ.includes(c)); aoMorrer?.(m); }
     return dano;
   }
-  function cair(m, dt) { // os joelhos cedem, tomba de lado com um quique, afunda e some
-    m.tMorte += dt; const t = m.tMorte, b = m.corpo; if (t > 4.2) { m.raiz.visible = false; if (m.ataques.length) soltar(m); return; } if (!b) return;
-    b.visible = true; const x = limita((t - .45) / .75), k = x < 1 ? x * x * x : 1 - .05 * Math.sin(limita((t - 1.2) / .35) * Math.PI), e = limita(t / .5);
-    const ps = ceder({ raiz: [-.04 * e, 0, 0] }, e * (1 - .5 * k)); molas(m.est, ps, [...b.userData.nomes, 'raiz'], Math.min(dt, .1), .8); for (const n of b.userData.nomes) b.userData.ossos[n].rotation.set(m.est[n][0], m.est[n][1], m.est[n][2]);
-    b.position.x = m.est.raiz[0]; b.rotation.set(0, 0, 0); m.planta = 0; apoiar(m, 0); const y = b.position.y; b.rotation.set(1.45 * k, 0, 0); b.position.y = y * (1 - k) + CORPO[m.tipo][1] * .3 * k - Math.max(0, t - 2.6) * .5;
+  // altura do ponto mais baixo da malha, por amostra: o corpo caído encosta no chão sem afundar nem flutuar
+  function maisBaixo(m) { let y = 9; m.raiz.updateMatrixWorld(true); for (const o of m.corpo.userData.malhas) { const pos = o.geometry.attributes.position, n = Math.ceil(pos.count / 260); for (let i = 0; i < pos.count; i += n) { o.applyBoneTransform(i, tmp.fromBufferAttribute(pos, i)); y = Math.min(y, tmp.applyMatrix4(o.matrixWorld).y); } } return y / m.h; }
+  function cair(m, dt) { // as pernas cedem, o corpo tomba e assenta, depois afunda e some
+    m.tMorte += dt; const t = m.tMorte, b = m.corpo; if (t > 5) { m.raiz.visible = false; if (m.ataques.length) soltar(m); return; } if (!b) return; b.visible = true;
+    if (m.gente) { mover(b); m.gente.quadro(dt, { anda: 0, passada: 0, transe: -1, queda: t, x: m.x / m.h, z: m.z / m.h, yaw: m.yaw }); }
+    else { const x = limita((t - .35) / .8), k = x < 1 ? x * x * x : 1 - .05 * Math.sin(limita((t - 1.15) / .35) * Math.PI), e = limita(t / .5), ps = espalhar(ceder({ raiz: [-.04 * e, 0, 0] }, e * (1 - .5 * k)));
+      molas(m.est, ps, [...b.userData.nomes, 'raiz'], Math.min(dt, .1), .8); for (const n of b.userData.nomes) b.userData.ossos[n].rotation.set(m.est[n][0], m.est[n][1], m.est[n][2]); b.position.set(m.est.raiz[0], 0, 0); b.rotation.set(1.45 * k, 0, 0); }
+    if (t < 3.4) m.assenta = -maisBaixo(m) * limita(t / .25); b.position.y = m.assenta - Math.max(0, t - 3.4) * .35;
   }
   function virada(m, j, dt, aqui) { // a chefe grita e solta uma onda em volta: dá tempo de se afastar
     m.transe -= dt; const t = TRANSE - m.transe; m.marca.children[1].scale.setScalar(.15 + .85 * limita(t / ONDA));

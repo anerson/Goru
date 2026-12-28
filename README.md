@@ -53,20 +53,24 @@ Vida, dano e velocidade dos mobs ficam em `FICHA`, em `masmorra/mobs.js`. Os efe
 (modelos refeitos com `python3 espada/gerar_espada.py`).
 
 Controles: clique golpeia, Q, E, R e F são habilidades, 1 a 4 troca de espada. No toque, tudo tem botão.
-A tecla V (ou o botão Câmera) alterna entre ver o personagem e a primeira pessoa.
+O painel usa ícones (`masmorra/icones.js`). Passar o mouse mostra o que cada um faz; no meio da luta, segurar Alt congela o jogo e solta o mouse. No toque, basta segurar o dedo no ícone.
+A tecla V (ou o ícone da câmera) alterna entre ver o personagem e a primeira pessoa.
 Cada sala só libera a próxima quando todos os mobs dela caem.
 
 ### Movimento dos mobs e fases da chefe
 
-Os mobs não têm clipes: `mobs/src/moves.js` guarda as poses de cada ataque e o que dá peso a elas. O mob arma o golpe durante o aviso,
-solta de uma vez e recolhe devagar; cada osso segue por uma mola, e fora de golpe os pés ficam presos ao chão.
+Personagem e mobs de duas pernas usam os mesmos gestos, tirados das animações do [KayKit](https://kaylousberg.itch.io/) (Kay Lousberg, CC0):
+são animações feitas à mão por um animador, não captura de movimento. `masmorra/ferramentas/gestos.py` lê os GLBs do KayKit e escreve `masmorra/gestos-dados.js`.
+`masmorra/gestos.js` é o motor: mistura as poses, põe os pés no chão sem escorregar e faz a passagem de um gesto a outro sem tranco.
+`masmorra/passo.js` aplica no personagem (masmorra e ilha) e `masmorra/gente.js` nos mobs, que também têm capa e saia soltas.
+Lobo e urso não têm animação pronta: as poses de cada ataque estão em `mobs/src/moves.js`, unidas por uma curva contínua e por molas em cada osso.
+`mobs/ferramentas/juntas.mjs` acrescenta aos modelos leves as juntas de peito, pé, crânio, cauda e pano.
 A chefe tem três fases (`FASES`, em `masmorra/mobs.js`), com viradas em 66% e 33% da vida. Na virada ela não recebe dano e solta uma onda.
 
 ### Personagem e armaduras
 
-`masmorra/heroi.js` cuida do corpo animado, da mão que segura a espada e da câmera. As vinte armaduras (quatro elementos, cinco níveis)
+`masmorra/heroi.js` cuida do corpo, da espada na mão e da câmera. As vinte armaduras (quatro elementos, cinco níveis)
 ficam em `armaduras/glb/leve/` e são vestidas por `armaduras/vestir.js`; modelos e código são originais do projeto.
-`masmorra/passo.js` refaz quadril e pernas dos clipes de andar e correr e avança os dois pela distância percorrida; vale para a masmorra e a ilha.
 
 ## Skills para agentes
 

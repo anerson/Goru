@@ -5,7 +5,7 @@ Sete mobs com 5 ataques cada, em three.js. Quem fica em cada sala, altura e posi
 | Arquivo | O que tem |
 | --- | --- |
 | `src/attacks.js` | Os 35 ataques: nome, efeitos e deslocamento |
-| `src/moves.js` | Movimento do esqueleto em cada ataque |
+| `src/moves.js` | Poses do esqueleto em cada ataque e movimento dos bichos de quatro patas |
 | `src/fx.js` | Efeitos próprios (cortes, espinhos, círculos, raios) |
 | `src/bb.js` | Ligação com os efeitos do Binbun3D |
 | `src/visualizador.js` | Página para testar os ataques |
@@ -29,6 +29,10 @@ A masmorra usa versões mais leves, em `modelos/leve/`, com os mesmos nomes. Den
 
     node ../../ferramentas/reduzir.mjs original.glb thaldric 20000
     node ../../ferramentas/esqueleto.mjs thaldric
+
+Depois, na pasta `mobs/`, acrescente as juntas que a masmorra usa (peito, pé, crânio, cauda e pano), partindo de uma cópia do modelo:
+
+    node ferramentas/juntas.mjs modelos/simples/thaldric.rig.glb modelos/leve/thaldric.rig.glb
 
 ## Testar
 

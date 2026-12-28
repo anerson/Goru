@@ -2,7 +2,7 @@
 // Os modelos das montarias ficam em masmorra/montarias/ (fora do git; veja o README).
 import { vestir } from 'armaduras/vestir.js';
 import { criarCorpo, valida } from 'personagem/corpo.js';
-import { refazerPasso, criarPassada } from './passo.js';
+import { criarMovimento } from './passo.js';
 
 export const MONTARIAS = [ // [pasta, nome, comprimento para a câmera, assento quando o modelo não traz o osso 'ride']
   ['61037', 'Blue Stars Unicorn', 2.7], ['41076', 'Rena Sagrada', 1.8], ['61012', 'Otik Nars', 2.6], ['200846', 'Moto Corta-Vento', 2.9],
@@ -26,8 +26,7 @@ export async function criarCavaleiro({ THREE, S, eu, cam, chao, muros, R }) {
   try { const S = JSON.parse(pedido.get('quem')); if (valida(S)) g = feito = await criarCorpo(S, { THREE, heroi: g, carregar: u => carregador.loadAsync(u) }); } catch (e) { console.warn('Personagem criado não carregou, fica o provisório:', e?.message || e); }
   const corpo = g.scene, heroi = new THREE.Group(); pintar(corpo); heroi.add(corpo); heroi.visible = false; S.add(heroi);
   const osso = {}; corpo.traverse(o => { if (o.isBone) osso[o.name.replace(/^mixamorig/, '')] = o; });
-  const passos = refazerPasso(THREE, corpo, g.animations, osso), mixer = new THREE.AnimationMixer(corpo), acao = Object.fromEntries(passos.clipes.filter(a => a.name !== 'Atacar').map(a => [a.name, mixer.clipAction(a).play()])), peso = { Parado: 1, Andar: 0, Correr: 0, Pular: 0 };
-  acao.Pular.timeScale = 0; acao.Pular.time = .476; const passada = criarPassada(acao, passos.metros);
+  const mov = criarMovimento(corpo, osso);
   let eq = null; const veste = /veste=([a-z]+-[1-5])/.exec(location.hash)?.[1] || 'fogo-1';
   carregador.loadAsync(url(veste)).then(a => { pintar(a.scene); eq = vestir(corpo, a.scene, a.animations); for (const s of eq.suportes) if (s.parent === osso.Head) s.visible = elmo; feito?.ajustar(eq, elmo); }).catch(e => console.warn('Armadura não carregou:', e?.message || e));
 
@@ -73,12 +72,12 @@ export async function criarCavaleiro({ THREE, S, eu, cam, chao, muros, R }) {
     dist = s < dist ? s : dist + (s - dist) * Math.min(1, dt * 5); cam.position.copy(pivo).addScaledVector(dir, dist); return dist > .8;
   }
 
-  const guardado = new Map(), qa = Q(), qb = Q(), qc = Q(), p = V(), quadril = V(), e3 = new THREE.Euler(); let ax = eu.x, az = eu.z, vel = 0, incl = 0, t = 0;
+  const qa = Q(), qb = Q(), qc = Q(), p = V(), quadril = V(), e3 = new THREE.Euler(); let ax = eu.x, az = eu.z, vel = 0, incl = 0, t = 0;
   const SENTADO = { LeftUpLeg: [-1.05, .1, .62], RightUpLeg: [-1.05, -.1, -.62], LeftLeg: [1.25, 0, 0], RightLeg: [1.25, 0, 0], LeftFoot: [-.25, 0, 0], RightFoot: [-.25, 0, 0], LeftArm: [-.5, 0, -.2], RightArm: [-.5, 0, .2], LeftForeArm: [-.9, 0, 0], RightForeArm: [-.9, 0, 0], Spine: [.06, 0, 0] };
   const pesar = (alvo, w, nome, k) => { let soma = 0; for (const n in w) { w[n] += ((n === nome ? 1 : 0) - w[n]) * k; soma += w[n]; } for (const n in w) alvo[n]?.setEffectiveWeight(w[n] / soma); };
   // chamado pela ilha uma vez por quadro, depois do passo e antes do desenho
   eu.fora = dt => {
-    t += dt; for (const [b, q] of guardado) b.quaternion.copy(q); guardado.clear();
+    t += dt;
     const dx = eu.x - ax, dz = eu.z - az, passo = Math.hypot(dx, dz), salto = passo > 3; ax = eu.x; az = eu.z; if (dt > 0) vel += ((salto ? 0 : passo / dt) - vel) * Math.min(1, dt * 9);
     if (montado && eu.nada) { descer(); m.o.visible = false; avisar('A montaria não nada: ficou na praia. Aperte Montar quando sair da água.'); }
     if (salto) { eu.rumo = eu.yaw; if (m && !montado) m.o.visible = false; }
@@ -94,18 +93,18 @@ export async function criarCavaleiro({ THREE, S, eu, cam, chao, muros, R }) {
       m.a.Andar.timeScale = m.a['Passo para trás'].timeScale = limita(v / ANDA, .3, 1.4); m.a.Cavalgada.timeScale = limita(v / CORRE, .5, 1.3); if (ar) m.a.Pulo.time = .1 + .6 * limita((PULO - eu.vy) / (2 * PULO), 0, 1);
       m.mx.update(dt); m.o.updateMatrixWorld(true);
     }
-    const solo = passada.quadro(montado ? 0 : vel, dt); peso.Pular += ((!montado && !eu.chao && !eu.nada ? 1 : 0) - peso.Pular) * Math.min(1, dt * 11); for (const n in solo) peso[n] = solo[n] * (1 - peso.Pular); for (const n in peso) acao[n].setEffectiveWeight(peso[n]); mixer.update(dt);
+    const vira = montado || passo < .002 || salto ? 0 : volta(Math.atan2(-dx, -dz) - eu.rumo); mov.quadro(dt, { vel: montado ? 0 : vel, ar: !montado && !eu.chao && !eu.nada, vy: eu.vy, golpe: null, vira });
     if (montado) {
-      for (const n in SENTADO) { const b = osso[n]; guardado.set(b, b.quaternion.clone()); b.quaternion.setFromEuler(e3.set(...SENTADO[n])); }
+      for (const n in SENTADO) { osso[n].quaternion.setFromEuler(e3.set(...SENTADO[n])); }
       if (m.ride) { m.ride.getWorldPosition(p); m.ride.getWorldQuaternion(qa).multiply(m.repouso); m.o.getWorldQuaternion(qb); qa.multiply(qc.copy(qb).invert()); } // quanto o assento girou além do corpo da montaria
       else { p.copy(m.assento); m.o.localToWorld(p); qa.identity(); }
       const ang = 2 * Math.acos(Math.min(1, Math.abs(qa.w))); if (ang > .45) qa.slerp(qc.identity(), 1 - .45 / ang);
       heroi.quaternion.copy(qa).multiply(qc.setFromAxisAngle(eY, eu.rumo + Math.PI)).multiply(qb.setFromAxisAngle(eX, -incl)); quadril.copy(osso.Hips.position); quadril.y -= .1; heroi.position.copy(p).sub(quadril.applyQuaternion(heroi.quaternion));
-    } else { base.y = -.34 * peso.Pular; heroi.quaternion.setFromAxisAngle(eY, eu.rumo + Math.PI); heroi.position.set(eu.x, eu.y, eu.z); }
+    } else { heroi.quaternion.setFromAxisAngle(eY, eu.rumo + Math.PI); heroi.position.set(eu.x, eu.y, eu.z); }
     const altura = montado ? Math.max(1.75, heroi.position.y - eu.y + 1.75) : 1.65;
     const longe = montado ? 3.2 + MONTARIAS[m.i][2] * .8 : 3.4; if (naPrimeira) { cam.position.y = eu.y + altura; heroi.visible = false; } else heroi.visible = camera(dt, altura, longe);
     eq?.atualizar(Math.min(dt, .1)); const larg = montado ? 1.2 + MONTARIAS[m.i][2] * .55 : 1.3; sombra.position.set(eu.x, chao(eu.x, -eu.z) + .05, eu.z); sombra.scale.setScalar(larg); sombra.visible = !eu.nada;
   };
   painel(); avisar();
-  return { passos, passada, heroi, corpo, osso, montar, descer, trocar, visao, dentro, get m() { return m; }, get montado() { return montado; }, get eq() { return eq; }, get vel() { return vel; }, get re() { return re; }, get dist() { return dist; } };
+  return { mov, heroi, corpo, osso, montar, descer, trocar, visao, dentro, get m() { return m; }, get montado() { return montado; }, get eq() { return eq; }, get vel() { return vel; }, get re() { return re; }, get dist() { return dist; } };
 }

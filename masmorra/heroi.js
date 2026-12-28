@@ -1,12 +1,12 @@
 // O personagem visto de fora: corpo animado, armadura, espada na mão e câmera de ombro.
-// Armaduras e quem as veste vêm de armaduras/; os movimentos da lâmina, de combate.js.
+// Armaduras e quem as veste vêm de armaduras/; os movimentos do corpo, de passo.js. A espada segue a mão.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { vestir } from 'armaduras/vestir.js';
 import { criarCorpo, valida } from 'personagem/corpo.js';
-import { refazerPasso, criarPassada } from './passo.js';
+import { criarMovimento } from './passo.js';
 import { C } from './planta.js';
 
 export const ELEMENTOS = { fogo: 'Fogo', agua: 'Água', raio: 'Raio', espaco: 'Espaço' };
@@ -16,8 +16,8 @@ export const ARMADURAS = {
   raio: ['Faísca Veloz', 'Duelista do Trovão', 'Bastião da Tempestade', 'Arauto do Relâmpago', 'Imperador do Raio'],
   espaco: ['Andarilho Estelar', 'Cometa Rubro', 'Guardião do Horizonte', 'Astrônomo do Vazio', 'Senhor da Singularidade'],
 };
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), eY = V(0, 1, 0), eZ = V(0, 0, 1);
-const PUNHO = .08, PULO = .476, volta = a => Math.atan2(Math.sin(a), Math.cos(a)), limita = (x, a, b) => Math.min(b, Math.max(a, x));
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const volta = a => Math.atan2(Math.sin(a), Math.cos(a)), limita = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // junta as malhas rígidas de cada peça que usam o mesmo material: menos chamadas de desenho
 function juntar(raiz) {
@@ -40,10 +40,7 @@ export async function criarHeroi({ cena, cam, mundo, rend, j, receita, elmo = tr
   { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(0,0,0,.7)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64);
     const s = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); s.position.y = .06; grupo.add(s); }
   const osso = {}; corpo.traverse(o => { if (o.isBone) osso[o.name.replace(/^mixamorig/, '')] = o; });
-  // ombro e alcance do braço deste corpo; os golpes foram desenhados para um ombro a 1,44 m
-  const juntas = ['RightArm', 'RightForeArm', 'RightHand'].map(n => { corpo.updateMatrixWorld(true); return corpo.worldToLocal(osso[n].getWorldPosition(V())); }), OMBRO = V(juntas[0].z, juntas[0].y, Math.abs(juntas[0].x)), ESC = OMBRO.y / 1.445, BRACO = juntas[0].distanceTo(juntas[1]) + juntas[1].distanceTo(juntas[2]) + PUNHO - .012;
-  const passos = refazerPasso(THREE, corpo, g.animations, osso), mixer = new THREE.AnimationMixer(corpo), acao = Object.fromEntries(passos.clipes.map(a => [a.name, mixer.clipAction(a).play()])), peso = { Parado: 1, Andar: 0, Correr: 0, Pular: 0 };
-  acao.Atacar.stop(); acao.Pular.timeScale = 0; acao.Pular.time = PULO; const passada = criarPassada(acao, passos.metros); let curva = 0, arranque = 0;
+  const mov = criarMovimento(corpo, osso); let curva = 0, arranque = 0;
 
   /* armadura */
   const cache = {}; let eq = null, usando = null, pedido = 0;
@@ -57,44 +54,19 @@ export async function criarHeroi({ cena, cam, mundo, rend, j, receita, elmo = tr
   function mostrarElmo(v) { elmo = v; if (!eq) return; for (const s of eq.suportes) if (s.parent === osso.Head) s.visible = v; feito?.ajustar(eq, v); }
 
   /* corpo: anda, corre, pula e gira para onde vai; em golpe, olha para a mira */
-  const guardado = new Map(), quadroCorpo = new THREE.Group(); grupo.add(quadroCorpo); // quadroCorpo: +X é a frente, +Z a direita
-  quadroCorpo.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, 1), V(0, 1, 0), V(-1, 0, 0)));
-  let rumo = j.yaw, ax = j.x, az = j.z, vel = 0, forca = 0; const alvoMao = V(), quatMao = Q();
-  // empunhadura no quadro do corpo, dentro do alcance do braço
-  function empunhar(v, mov) {
-    const giro = mov === 'giro' ? limita(v[4] - .9, -Math.PI * 2, 0) : 0, p = V(v[1], v[2], v[3] + .2).multiplyScalar(ESC).sub(OMBRO).clampLength(.2, BRACO).add(OMBRO).applyAxisAngle(eY, giro);
-    return { p, giro, q: Q().setFromAxisAngle(eY, v[4]).multiply(Q().setFromAxisAngle(eZ, v[5])).multiply(Q().setFromAxisAngle(eY, v[6])) };
-  }
-  function lamina(v, mov) { const { p, q } = empunhar(v, mov); return [V(0, .2, 0), V(0, .98, 0)].map(a => a.applyQuaternion(q).add(p).applyMatrix4(quadroCorpo.matrixWorld)); }
-  const pa = V(), pb = V(), pc = V(), qa = Q(), qb = Q(), d1 = V(), d2 = V(), polo = V();
-  const girar = (b, de, para) => { b.getWorldQuaternion(qa).premultiply(qb.setFromUnitVectors(de.normalize(), para.normalize())); b.quaternion.copy(b.parent.getWorldQuaternion(qb).invert().multiply(qa)); b.updateMatrixWorld(true); };
-  function braco(alvo) { // cotovelo aponta para baixo e para fora
-    const A = osso.RightArm, F = osso.RightForeArm, H = osso.RightHand; A.getWorldPosition(pa); F.getWorldPosition(pb); H.getWorldPosition(pc);
-    const l1 = pa.distanceTo(pb), l2 = pb.distanceTo(pc), d = d1.copy(alvo).sub(pa), D = limita(d.length(), .12, l1 + l2 - .004); d.normalize();
-    const c = (l1 * l1 + D * D - l2 * l2) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - c * c)); polo.set(-.35, -1, .5).transformDirection(quadroCorpo.matrixWorld).addScaledVector(d, -polo.dot(d)).normalize();
-    const cot = pa.clone().addScaledVector(d, c).addScaledVector(polo, h), fim = pa.clone().addScaledVector(d, D);
-    girar(A, d2.copy(pb).sub(pa), cot.clone().sub(pa)); F.getWorldPosition(pb); H.getWorldPosition(pc); girar(F, d2.copy(pc).sub(pb), fim.sub(pb));
-  }
-  function quadro(dt, mao, golpe) { // golpe: { v, mov, forca } ou null
-    for (const [b, q] of guardado) b.quaternion.copy(q); guardado.clear();
-    const dx = j.x - ax, dz = j.z - az, passo = Math.hypot(dx, dz); ax = j.x; az = j.z; const vel0 = vel; if (dt > 0) vel += ((passo > 1 ? 0 : passo / dt) - vel) * Math.min(1, dt * 12);
-    const rumo0 = rumo, quer = golpe ? j.yaw : passo > .004 && passo < 1 ? Math.atan2(-dx, -dz) : rumo; rumo += volta(quer - rumo) * Math.min(1, dt * (golpe ? 18 : 11)); if (passo > 1) rumo = j.yaw;
-    const solo = passada.quadro(vel, dt); let soma = 0; peso.Pular += ((j.ar ? 1 : 0) - peso.Pular) * Math.min(1, dt * 11); for (const k in solo) peso[k] = solo[k] * (1 - peso.Pular); for (const k in peso) { soma += peso[k]; acao[k].setEffectiveWeight(peso[k]); }
-    mixer.update(dt);
-    const e = golpe ? empunhar(golpe.v, golpe.mov) : null; forca = golpe ? golpe.forca : 0;
-    grupo.position.set(j.x, j.y, j.z); grupo.rotation.y = rumo + Math.PI; corpo.rotation.y = e ? e.giro * forca : 0; corpo.position.y = -.34 * peso.Pular / soma;
-    if (dt > 0) { const k = Math.min(1, dt * 7); curva += (limita(volta(rumo - rumo0) / dt * vel * .012, -.13, .13) - curva) * k; arranque += (limita((vel - vel0) / dt * .012, -.09, .1) - arranque) * k; } corpo.rotation.z = golpe ? 0 : -curva; corpo.rotation.x = golpe ? 0 : arranque; // deita na curva, inclina ao arrancar e ao frear
-    const guarda = b => { guardado.set(b, b.quaternion.clone()); };
-    ['Spine1', 'RightArm', 'RightForeArm'].forEach(n => guarda(osso[n]));
-    if (e && golpe.mov !== 'giro') osso.Spine1.quaternion.multiply(qa.setFromEuler(new THREE.Euler(limita(-golpe.v[5] * .12, -.15, .25) * forca, limita(golpe.v[4] * .22, -.4, .4) * forca, 0)));
-    grupo.updateMatrixWorld(true);
-    // parado ou andando, a espada segue a mão; no golpe, a mão segue a espada
-    osso.RightHand.getWorldPosition(pc); osso.RightForeArm.getWorldPosition(pb); alvoMao.copy(pc).addScaledVector(d1.copy(pc).sub(pb).normalize(), PUNHO); quadroCorpo.worldToLocal(alvoMao); quatMao.setFromAxisAngle(eZ, -1.9);
-    if (e) { alvoMao.lerp(e.p, forca); quatMao.slerp(e.q, forca); }
-    if (forca > .001) { const w = quadroCorpo.localToWorld(alvoMao.clone()); osso.RightArm.getWorldPosition(pa); braco(w.clone().addScaledVector(d1.copy(w).sub(pa).normalize(), -PUNHO)); }
-    if (mao.parent !== quadroCorpo) quadroCorpo.add(mao); mao.position.copy(alvoMao); mao.quaternion.copy(quatMao);
+  let rumo = j.yaw, ax = j.x, az = j.z, vel = 0, alto = j.y, vy = 0, lamina = null, tenso = 0;
+  // começo de um golpe: escolhe o gesto e devolve o caminho da lâmina no mundo, usado pelo rastro
+  function golpear(tipo, impacto, corte, comum) { mov.golpear(tipo, impacto, comum); tenso = 5; const c = mov.caminho(Math.max(0, corte[0] - .05), corte[1] + .05); return lamina = x => c(x).map(p => corpo.localToWorld(V(...p))); }
+  function quadro(dt, mao, golpe) { // golpe: { t, forca } ou null
+    const dx = j.x - ax, dz = j.z - az, passo = Math.hypot(dx, dz); ax = j.x; az = j.z; const vel0 = vel; if (dt > 0) { vel += ((passo > 1 ? 0 : passo / dt) - vel) * Math.min(1, dt * 14); vy = (j.y - alto) / dt; } alto = j.y; tenso -= dt;
+    const rumo0 = rumo, quer = golpe ? j.yaw : passo > .004 && passo < 1 ? Math.atan2(-dx, -dz) : rumo, falta = volta(quer - rumo); rumo += falta * Math.min(1, dt * (golpe ? 18 : 9)); if (passo > 1) rumo = j.yaw;
+    const e = mov.quadro(dt, { vel, ar: j.ar, vy: j.ar ? j.vy ?? vy : 0, tenso: tenso > 0, golpe: golpe ? golpe.t : null, forca: golpe?.forca || 0, vira: falta });
+    grupo.position.set(j.x, j.y, j.z); grupo.rotation.y = rumo + Math.PI;
+    if (dt > 0) { const k = Math.min(1, dt * 7); curva += (limita(volta(rumo - rumo0) / dt * vel * .014, -.16, .16) - curva) * k; arranque += (limita((vel - vel0) / dt * .014, -.11, .13) - arranque) * k; } corpo.rotation.z = golpe ? 0 : -curva; corpo.rotation.x = golpe ? 0 : arranque; // deita na curva, inclina ao arrancar e ao frear
+    if (mao.parent !== corpo) corpo.add(mao); mao.position.set(...e.p); mao.quaternion.set(...e.q); grupo.updateMatrixWorld(true);
     eq?.atualizar(Math.min(dt, .1)); mao.updateMatrixWorld(true);
   }
+  const reagir = (que, forca) => mov[que](forca), alertar = () => { tenso = 3; };
 
   /* câmera de ombro: encurta quando parede, coluna, móvel ou mob fica no caminho */
   const livre = p => {
@@ -119,5 +91,5 @@ export async function criarHeroi({ cena, cam, mundo, rend, j, receita, elmo = tr
     por(a + Math.sin(t * .35) * .25); corpo.visible = true;
   }
   function sair() { eq?.tirar(); grupo.removeFromParent(); env.dispose(); }
-  return { passos, passada, mostrarElmo, sair, feito, grupo, corpo, osso, quadro, camera, vitrine, trocar, lamina, livre, get usando() { return usando; }, get eq() { return eq; }, get rumo() { return rumo; }, get dist() { return dist; } };
+  return { mov, golpear, reagir, alertar, mostrarElmo, sair, feito, grupo, corpo, osso, quadro, camera, vitrine, trocar, livre, get lamina() { return lamina; }, get usando() { return usando; }, get eq() { return eq; }, get rumo() { return rumo; }, get dist() { return dist; } };
 }

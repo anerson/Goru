@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { icone, explicar } from './icones.js';
 import { EfeitosCombate, EFEITOS, ELEMENTOS, DURACAO, escalaPontos, materialParticulas, pontos } from 'espada/efeitos.js';
 
 const $ = i => document.getElementById(i), V = (x, y, z) => new THREE.Vector3(x, y, z), Q = Math.PI / 2, TAU = Math.PI * 2;
@@ -76,13 +77,18 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
   function mobMorreu(m) { const n = vivos(m.area); if (n) return; abrir(m.area.id); vida = vidaMax; aoLimpar?.(m.area); }
 
   /* painel */
-  $('golpes').innerHTML = TECLAS.map((k, i) => `<button data-i="${i}"><i></i><b></b><kbd>${k}</kbd><em></em></button>`).join('');
-  $('espadas').innerHTML = Object.keys(ESPADAS).map((e, i) => `<button data-e="${e}" style="--c:${CORES[e]}"><kbd>${i + 1}</kbd><span>${ELEMENTOS[e].nome}</span></button>`).join('');
+  $('golpes').innerHTML = TECLAS.map((k, i) => `<button data-i="${i}"><i></i><b></b><kbd>${k === 'Clique' ? '' : k}</kbd><em></em></button>`).join('');
+  $('espadas').innerHTML = Object.keys(ESPADAS).map((e, i) => `<button data-e="${e}" style="--c:${CORES[e]}">${icone(e)}<kbd>${i + 1}</kbd></button>`).join('');
+  for (const [i, b] of [...$('espadas').children].entries()) { const e = b.dataset.e; explicar(b, `Espada de ${ELEMENTOS[e].nome}`, ['Golpes: ' + Object.keys(ESPADAS[e]).map(k => EFEITOS[k].nome).join(', ')], 'Tecla ' + (i + 1)); }
+  const num = x => String(x).replace('.', ','), detalhe = id => { const [mov, dano, rec, alc] = ESPADAS[el][id]; return [`Dano ${dano}` + (rec ? `, recarga ${rec} s` : ', sem recarga'), alc >= LONGE ? 'Acerta de longe, em quem está no centro da tela' : mov === 'giro' ? `Acerta em volta de você, até ${num(alc)} m` : `Acerta à frente, até ${num(alc)} m`, ...(ATORDOA[id] ? [`Atordoa por ${num(ATORDOA[id])} s`] : [])]; };
   const botoes = [...$('golpes').children], ids = () => Object.keys(ESPADAS[el]);
   function equipar(e) { if (trava > 0 || !ESPADAS[e]) return; atual = null; el = e; for (const k in ESPADAS) { if (espadas[k]) espadas[k].visible = k === e; auras[k].visible = k === e; }
-    $('golpes').style.setProperty('--c', CORES[e]); ids().forEach((id, i) => { botoes[i].children[1].textContent = EFEITOS[id].nome; }); for (const b of $('espadas').children) b.setAttribute('aria-pressed', b.dataset.e === e); }
-  const tocar = (sel, f) => $(sel).addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); f(b); } });
-  tocar('golpes', b => atacar(+b.dataset.i)); tocar('espadas', b => equipar(b.dataset.e));
+    $('golpes').style.setProperty('--c', CORES[e]); ids().forEach((id, i) => { botoes[i].children[1].innerHTML = icone(id); explicar(botoes[i], EFEITOS[id].nome, detalhe(id), i ? 'Tecla ' + TECLAS[i] : 'Botão esquerdo do mouse'); }); for (const b of $('espadas').children) b.setAttribute('aria-pressed', b.dataset.e === e); }
+  // no toque, a habilidade sai ao soltar: segurar o dedo mostra o que ela faz, sem gastar a recarga
+  const lendo = () => document.body.classList.contains('lendo'), SEGURA = 400; let preso = null;
+  $('golpes').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b || lendo()) return; e.preventDefault(); if (e.pointerType === 'mouse' || b.dataset.i === '0') atacar(+b.dataset.i); else preso = [b, performance.now()]; });
+  $('golpes').addEventListener('pointerup', e => { const b = e.target.closest('button'); if (preso && b === preso[0] && performance.now() - preso[1] < SEGURA) atacar(+b.dataset.i); preso = null; }); $('golpes').addEventListener('pointercancel', () => { preso = null; });
+  $('espadas').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && !lendo()) { e.preventDefault(); equipar(b.dataset.e); } });
   const numeros = Array.from({ length: 12 }, () => { const s = document.createElement('span'); $('danos').append(s); return { s, t: 9, p: V() }; }); let nN = 0;
   function numero(v, p, meu) { const n = numeros[nN++ % 12]; n.t = 0; n.p.copy(p); n.s.textContent = typeof v === 'string' ? v : Math.round(v); n.s.className = meu ? 'meu' : ''; }
 
@@ -93,13 +99,13 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
   // perto vale o mais próximo; de longe vale quem está no centro da tela
   function alvos(area, alc, volta) { const f = frente(), peso = alc >= LONGE ? 120 : 3; return mobs.lista.filter(m => !m.morto && m.area === area).map(m => perto(m)).filter(q => { if (q.d > alc) return false; if (volta || q.d < .6) return true;
     const x = q.p.x - j.x, z = q.p.z - j.z, n = Math.hypot(x, z) || 1, c = (x * f.x + z * f.z) / n; q.fora = 1 - c; return c > (alc >= LONGE ? .86 : .5); }).sort((a, b) => a.d + (a.fora || 0) * peso - b.d - (b.fora || 0) * peso); }
-  let areaJ = null;
+  let areaJ = null, nGolpe = 0;
   function atacar(i) {
     const id = ids()[i]; if (!vivo || !id || trava > 0 || (cargas[id] || 0) > 0) return false;
     const [mov, dano, rec, alc, hit] = ESPADAS[el][id], M = MOV[mov], h = hit ?? M.hit, f = frente(), l = alvos(areaJ, alc, mov === 'giro'), q = l[0];
     const p = q ? q.p : V(j.x + f.x * (alc >= LONGE ? 7 : 2.4), 0, j.z + f.z * (alc >= LONGE ? 7 : 2.4)), esc = q ? THREE.MathUtils.clamp(q.m.h / 3.2, 1, 2.2) : 1;
-    vista.updateMatrixWorld(true); atual = { id, mov, dano, alc, hit: h, p, esc, bateu: false }; t = 0; cargas[id] = rec; trava = h + (i ? .75 : .32);
-    fx.iniciar(id, { hit: h, corte: M.corte, semRastro: M.semRastro, impacto: V(p.x, 1.2, p.z), giro: Math.atan2(-f.z, f.x), trajetoria: x => { if (fora()) return heroi.lamina(chave(mov, x), mov); const { p, q } = pose(mov, x); return [V(0, .2, 0), V(0, .98, 0)].map(v => v.applyQuaternion(q).add(p).applyMatrix4(apoio.matrixWorld)); } });
+    vista.updateMatrixWorld(true); atual = { id, mov, dano, alc, hit: h, p, esc, bateu: false }; t = 0; cargas[id] = rec; trava = h + (i ? .75 : .32); const aFora = fora() ? heroi.golpear(mov, M.hit, M.corte, i ? undefined : nGolpe++) : null;
+    fx.iniciar(id, { hit: h, corte: M.corte, semRastro: M.semRastro, impacto: V(p.x, 1.2, p.z), giro: Math.atan2(-f.z, f.x), trajetoria: x => { if (aFora) return aFora(x); const { p, q } = pose(mov, x); return [V(0, .2, 0), V(0, .98, 0)].map(v => v.applyQuaternion(q).add(p).applyMatrix4(apoio.matrixWorld)); } });
     fx.atual.grupo.scale.setScalar(esc); fx.atual.grupo.position.y = j.y + .05; fx.atual.grupo.updateMatrixWorld(true); finalizar(fx.soltas); som?.('corte'); return true;
   }
   function acertar() {
@@ -107,20 +113,20 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
     l.forEach((q, i) => { const v = a.dano * (i ? .6 : 1) * (.9 + Math.random() * .2); const entrou = mobs.ferir(q.m, v, ATORDOA[a.id]); numero(entrou ? v : 'Imune', V(q.p.x, Math.min(q.m.h * .75, 3.2), q.p.z)); alvoHud = q.m; tHud = 5; });
     if (l.length) som?.('acerto'); return l.length;
   }
-  function ferir(dano, m) { if (!vivo || folga > 0) return; dano *= recebido(defesa); vida -= dano; folga = .35; calma = 4; $('ferida').style.opacity = Math.min(1, .45 + dano / 40); som?.('dor'); if (vida <= 0) { vida = 0; vivo = false; parar(); aoCair?.(m); } }
+  function ferir(dano, m) { if (!vivo || folga > 0) return; dano *= recebido(defesa); vida -= dano; folga = .35; calma = 4; $('ferida').style.opacity = Math.min(1, .45 + dano / 40); som?.('dor'); heroi?.reagir('ferir', dano / 14); if (vida <= 0) { vida = 0; vivo = false; parar(); heroi?.reagir('cair'); aoCair?.(m); } }
   function parar() { atual = null; t = 99; trava = 0; fx.parar(); fx.luz.intensity = 0; }
-  function renascer() { vida = vidaMax; vivo = true; folga = 1.5; parar(); for (const k in cargas) cargas[k] = 0; mobs.reiniciar(); }
+  function renascer() { vida = vidaMax; vivo = true; folga = 1.5; parar(); heroi?.reagir('levantar'); for (const k in cargas) cargas[k] = 0; mobs.reiniciar(); }
 
   function recomecar() { mobs.lista.forEach(mobs.voltar); for (const id in barreiras) { const b = barreiras[id]; b.aberta = false; b.caixa.y0 = 0; b.caixa.y1 = 4; b.veu.visible = true; b.veu.material.uniforms.f.value = 1; } renascer(); }
 
   const ve = V(); let mostrada = '', alvoNome = '';
   function quadro(dt, area, ativo) {
-    relogio += dt; tempo.value = relogio; areaJ = area; escalaPontos.value = altura.value / (2 * Math.tan(cam.fov * Math.PI / 360));
+    relogio += dt; tempo.value = relogio; areaJ = area; if (ativo && mobs.lista.some(m => m.area === area && !m.morto && Math.hypot(m.x - j.x, m.z - j.z) < 14 + m.h)) heroi?.alertar(); escalaPontos.value = altura.value / (2 * Math.tan(cam.fov * Math.PI / 360));
     for (const id in barreiras) { const b = barreiras[id]; if (b.aberta && b.veu.visible) { b.veu.material.uniforms.f.value -= dt * .8; if (b.veu.material.uniforms.f.value <= 0) b.veu.visible = false; } }
     vista.position.copy(cam.position); vista.quaternion.copy(cam.quaternion); vista.visible = ativo;
     if (ativo) { folga -= dt; calma -= dt; trava -= dt; for (const k in cargas) cargas[k] = Math.max(0, cargas[k] - dt); if (vivo && calma <= 0) vida = Math.min(vidaMax, vida + dt * 6); if (atual || t < DURACAO) t += dt; }
     if (atual) { if (!atual.bateu && t >= atual.hit) { atual.bateu = true; acertar(); } if (trava <= 0) atual.solto = true; }
-    if (fora()) heroi.quadro(dt, mao, atual && { v: chave(atual.mov, t), mov: atual.mov, forca: forca(t) });
+    if (fora()) heroi.quadro(dt, mao, atual && { t, forca: forca(t) });
     else { if (mao.parent !== apoio) apoio.add(mao); const g = pose(atual?.mov || 'horizontal', atual ? t : 0); mao.position.copy(g.p); mao.quaternion.copy(g.q); mao.position.y += Math.sin(relogio * 1.8) * .006 - Math.abs(Math.sin(j.passo / 2.1 * Math.PI)) * .012; } vista.updateMatrixWorld(true);
     if (fx.golpe && t <= DURACAO) fx.atualizar(t); if (t >= DURACAO) fx.luz.intensity = 0; else fx.luz.intensity *= 3;
     if (atual && t >= DURACAO) atual = null; if (atual?.solto && t > MOV[atual.mov].k.at(-1)[0]) atual = null;
