@@ -99,7 +99,9 @@ function equipar(el) { elemento = el; inicio = -1; fx.parar(); for (const e in e
 function atacar(id) { if (EFEITOS[id].el !== elemento) equipar(EFEITOS[id].el); atual = id; const g = GOLPES[id];
   fx.iniciar(id, { ...g, trajetoria: trajetoria(id), impacto: V(1.35, .95, 0) }); inicio = performance.now(); marcar();
   aviso.textContent = EFEITOS[id].nome; }
+let quadros = 0, marco = 0; const fps = document.getElementById('fps');
 function desenhar(agora) {
+  quadros++; if (agora - marco >= 500) { if (marco) fps.textContent = Math.round(quadros * 1000 / (agora - marco)) + ' quadros/s'; quadros = 0; marco = agora; }
   let t = fixo ?? (inicio < 0 ? DURACAO : (agora - inicio) / 1000); if (t >= DURACAO) { t = DURACAO; if (inicio >= 0) { inicio = -1; marcar(); } }
   const { p, q } = pose(atual, t); mao.position.copy(p); mao.quaternion.copy(q); if (fx.golpe) fx.atualizar(t);
   const d = t - GOLPES[atual].hit; alvo.rotation.z = d > 0 && d < 1.3 ? -.13 * Math.exp(-d * 4) * Math.sin(d * 22) : 0;
