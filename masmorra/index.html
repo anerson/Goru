@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Masmorra gótica</title>
+<meta name="claude:search" content="Masmorra gótica em 3D para explorar em primeira pessoa no navegador. A pessoa anda por cinco salas, quatro para mobs e uma catedral para o chefe, ligadas por corredores com tochas. Visual escuro de pedra, abóbadas, vitrais e estátuas. Também: dungeon walkthrough, level design, fase de RPG.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--osso:#efe4cf;--brasa:#c8401f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#0a0c12;color:var(--osso);font:18px/1.4 Grenze,Georgia,serif}
+#tela{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:600 18px/1.1 Grenze,Georgia,serif;color:var(--osso);background:#17120fd9;border:1px solid #6d6250;min-height:44px;padding:8px 14px;cursor:pointer;border-radius:2px}
+button:hover{border-color:var(--osso)}button:focus-visible{outline:3px solid #ffb35c;outline-offset:2px}button:disabled{opacity:.5;cursor:default}
+#capa{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:max(24px,5vw);background:linear-gradient(#0a0c1200 20%,#0a0c12e6 78%);overflow:auto;pointer-events:none}
+#capa>*{pointer-events:auto;max-width:640px}
+h1{font:600 clamp(44px,9vw,84px)/.95 'Grenze Gotisch',Grenze,serif;margin:0;text-shadow:0 2px 18px #000}
+#estado{margin:0;min-height:1.4em}
+#entrar{align-self:flex-start;background:var(--brasa);border-color:#ff8a5c;font-size:22px;padding:12px 26px;color:#fff}
+#salas{display:flex;flex-wrap:wrap;gap:8px}#salas button[aria-current=true]{border-color:#ff8a5c}
+body:not(.pronto) #salas{visibility:hidden}
+.hud{display:none}.jogo .hud{display:flex}.jogo #capa{display:none}
+#topo{position:fixed;top:12px;right:12px;flex-direction:column;align-items:flex-end;gap:8px}
+#mapa{width:184px;height:112px;background:#0a0c12b0}
+#topo div{display:flex;gap:8px}#runas[aria-pressed=false]{opacity:.6}
+#placa{position:fixed;left:0;right:0;top:24%;flex-direction:column;align-items:center;text-align:center;pointer-events:none;opacity:0;text-shadow:0 2px 12px #000}
+#placa.on{animation:p 4s}@keyframes p{0%,100%{opacity:0}12%,75%{opacity:1}}
+#sala{font:600 clamp(32px,6vw,52px)/1.05 'Grenze Gotisch',Grenze,serif}
+#mira{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#efe4cf99;border-radius:50%;pointer-events:none}
+#alav{position:fixed;display:none;width:104px;height:104px;margin:-52px;border:2px solid #efe4cf66;border-radius:50%;pointer-events:none}
+#alav i{position:absolute;inset:30px;border-radius:50%;background:#efe4cf66}
+body:not(.jogo) #alav{display:none!important}
+@media(max-width:600px){#mapa{width:138px;height:84px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="tela" aria-label="Vista em primeira pessoa da masmorra"></canvas>
+<div id="capa">
+  <h1>Masmorra gótica</h1>
+  <p id="estado" role="status">Carregando</p>
+  <button id="entrar" disabled>Carregando</button>
+  <div id="salas"></div>
+</div>
+<div id="topo" class="hud"><canvas id="mapa" width="368" height="224" aria-label="Mapa"></canvas><div><button id="runas" aria-pressed="true">Spawns</button><button id="menu">Menu</button></div></div>
+<div id="placa" class="hud"><span id="sala"></span><span id="uso"></span></div>
+<div id="mira" class="hud"></div>
+<div id="alav"><i></i></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
