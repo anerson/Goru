@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Montador de personagem</title>
-<meta name="claude:search" content="Montador 3D de personagem em português. A pessoa escolhe sexo, tipo de corpo, formato de rosto, cabelo e cores, gira o boneco e copia a receita da combinação. Fundo azul de estúdio com painel de controles ao lado. Também conhecido como criador de personagem, character creator ou editor de avatar.">
+<meta name="claude:search" content="Montador 3D de personagem em português. A pessoa escolhe sexo, tipo de corpo, formato de rosto, nariz, boca, cabelo e cores, gira o boneco e copia a receita da combinação. Fundo azul de estúdio com painel de controles ao lado. Também conhecido como criador de personagem, character creator ou editor de avatar.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f131c);--ink:light-dark(#11151f,#f1f3f8);--soft:light-dark(#5a6172,#a5adbf);--line:light-dark(#c9cedb,#3a4256);--stage:light-dark(#2d62d3,#16346f);--hot:light-dark(#d92c1f,#ff6a55);--onhot:light-dark(#fff,#1a0805)}
@@ -67,6 +67,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const $ = i => document.getElementById(i);
 const BODY = {slim:'Magro',average:'Médio',athletic:'Atlético',muscular:'Musculoso',heavy:'Gordo'};
 const FACE = {oval:'Oval',round:'Redondo',square:'Quadrado',heart:'Coração',long:'Alongado',diamond:'Diamante'};
+const NOSE = {original:'Original',narrow:'Fino',wide:'Largo',upturned:'Arrebitado',aquiline:'Aquilino',large:'Grande'};
+const MOUTH = {original:'Original',thin:'Lábios finos',full:'Lábios cheios',wide:'Larga',small:'Pequena',smile:'Sorriso leve'};
 const HAIR = {male:{none:'Careca',buzz:'Raspado',short:'Curto',quiff:'Topete',curly:'Cacheado',long:'Longo'},
   female:{none:'Careca',pixie:'Pixie',bob:'Chanel',long:'Longo',wavy:'Ondulado',ponytail:'Rabo de cavalo'}};
 const SKIN = {'#f3d3bd':'Muito clara','#e0b08c':'Clara','#c08a60':'Média','#94603c':'Morena','#6b4128':'Escura','#432818':'Muito escura'};
@@ -75,12 +77,13 @@ const EYE = {'#4a2c18':'Castanhos','#7c5a2b':'Mel','#4c6b3c':'Verdes','#3f6f9e':
 // peito, cintura, quadril (cm), medidos na malha
 const SIZE = {male:{slim:[87,65,83],average:[97,85,93],athletic:[104,73,95],muscular:[109,77,103],heavy:[112,112,118]},
   female:{slim:[80,60,88],average:[88,74,98],athletic:[91,64,96],muscular:[98,66,101],heavy:[106,101,125]}};
-const START = {sex:'female',body:'athletic',face:'heart',power:100,hair:'bob',skin:'#c08a60',haircolor:'#3b2417',eyes:'#4c6b3c'};
+const START = {sex:'female',body:'athletic',face:'heart',power:100,nose:'original',mouth:'original',hair:'bob',skin:'#c08a60',haircolor:'#3b2417',eyes:'#4c6b3c'};
 const KEY = 'montador-v1', hex = v => /^#[0-9a-f]{6}$/i.test(v);
 function clean(o) {   // aceita só valores conhecidos
   const s = {...START, ...(o && typeof o === 'object' ? o : {})}, r = {};
   r.sex = s.sex in HAIR ? s.sex : START.sex; r.body = s.body in BODY ? s.body : START.body; r.face = s.face in FACE ? s.face : 'oval';
   r.power = Math.min(100, Math.max(0, Number.isFinite(+s.power) ? +s.power : 100)); r.hair = s.hair in HAIR[r.sex] ? s.hair : 'none';
+  r.nose = s.nose in NOSE ? s.nose : 'original'; r.mouth = s.mouth in MOUTH ? s.mouth : 'original';
   for (const k of ['skin','haircolor','eyes']) r[k] = hex(s[k]) ? s[k].toLowerCase() : START[k];
   return r;
 }
@@ -90,11 +93,11 @@ let S = clean(), past = [];
 const radios = (name, title, o) => `<fieldset><legend>${title}</legend><div class="opts">${Object.entries(o).map(([v,t]) => `<label><input type="radio" id="${name}-${v}" name="${name}" value="${v}"><span>${t}</span></label>`).join('')}</div></fieldset>`;
 const swatch = (name, title, o) => `<fieldset><legend>${title}</legend><div class="opts sw">${Object.entries(o).map(([v,t]) => `<label title="${t}"><input type="radio" id="${name}-${v.slice(1)}" name="${name}" value="${v}" aria-label="${t}"><span style="--c:${v}"></span></label>`).join('')}<input type="color" id="${name}-any" aria-label="Outra cor: ${title.toLowerCase()}" title="Outra cor"></div></fieldset>`;
 $('groups').innerHTML = radios('sex','Sexo',{female:'Mulher',male:'Homem'}) + radios('body','Corpo',BODY) + radios('face','Rosto',FACE).replace('</fieldset>','<div class="row"><label for="power">Intensidade</label><input type="range" id="power" min="0" max="100" step="5"><output id="pv" for="power"></output></div></fieldset>')
-  + '<div id="hairbox"></div>' + swatch('haircolor','Cor do cabelo',HCOL) + swatch('skin','Pele',SKIN) + swatch('eyes','Olhos',EYE);
+  + radios('nose','Nariz',NOSE) + radios('mouth','Boca',MOUTH) + '<div id="hairbox"></div>' + swatch('haircolor','Cor do cabelo',HCOL) + swatch('skin','Pele',SKIN) + swatch('eyes','Olhos',EYE);
 let hairSex;
 function paint() {
   if (hairSex !== S.sex) { $('hairbox').innerHTML = radios('hair','Cabelo',HAIR[S.sex]); hairSex = S.sex; }
-  for (const k of ['sex','body','face','hair','haircolor','skin','eyes']) document.querySelectorAll(`input[name=${k}]`).forEach(e => e.checked = e.value === S[k]);
+  for (const k of ['sex','body','face','nose','mouth','hair','haircolor','skin','eyes']) document.querySelectorAll(`input[name=${k}]`).forEach(e => e.checked = e.value === S[k]);
   for (const k of ['haircolor','skin','eyes']) $(k+'-any').value = S[k];
   $('power').value = S.power; $('power').disabled = S.face === 'oval'; $('power').style.setProperty('--p', S.power+'%'); $('pv').value = S.power+'%'; $('undo').disabled = !past.length;
   const m = SIZE[S.sex][S.body]; $('sizes').innerHTML = ['Peito','Cintura','Quadril'].map((t,i) => `<dt>${t}</dt><dd>${m[i]} cm</dd>`).join('');
@@ -113,12 +116,13 @@ $('panel').addEventListener('input', e => {
   const t = e.target;
   if (t.type === 'color') set({[t.id.replace('-any','')]: t.value}, true);
   else if (t.id === 'power') set({power:+t.value}, true);
-  else if (t.type === 'radio') set({[t.name]: t.value});
+  else if (t.type === 'radio') { set({[t.name]: t.value}); if (view === 'Corpo' && /^(nose|mouth)$/.test(t.name)) look('Rosto'); }   // de longe não dá para ver
 });
 const pick = o => { const k = Object.keys(o); return k[Math.random()*k.length|0]; };
-$('dice').onclick = () => { const sex = pick(HAIR); set({sex, body:pick(BODY), face:pick(FACE), power:60+5*(Math.random()*9|0), hair:pick(HAIR[sex]), skin:pick(SKIN), haircolor:pick(HCOL), eyes:pick(EYE)}); };
+$('dice').onclick = () => { const sex = pick(HAIR); set({sex, body:pick(BODY), face:pick(FACE), power:60+5*(Math.random()*9|0), nose:pick(NOSE), mouth:pick(MOUTH), hair:pick(HAIR[sex]), skin:pick(SKIN), haircolor:pick(HCOL), eyes:pick(EYE)}); };
 $('undo').onclick = () => { if (!past.length) return; S = past.pop(); lastKey = ''; save(); paint(); apply(); };
-const recipe = () => JSON.stringify({...S, bodyFile:`bodies/${S.sex}_${S.body}.glb`, hairFile:S.hair === 'none' ? null : `hair/${S.sex}_hair_${S.hair}.glb`, morphs:S.face === 'oval' ? {} : {['face_'+S.face]:S.power/100}}, null, 2);
+const morphs = () => ({...(S.face !== 'oval' && {['face_'+S.face]:S.power/100}), ...(S.nose !== 'original' && {['nose_'+S.nose]:1}), ...(S.mouth !== 'original' && {['mouth_'+S.mouth]:1})});
+const recipe = () => JSON.stringify({...S, bodyFile:`bodies/${S.sex}_${S.body}.glb`, hairFile:S.hair === 'none' ? null : `hair/${S.sex}_hair_${S.hair}.glb`, morphs:morphs()}, null, 2);
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(recipe()); $('say').textContent = 'Receita copiada.'; } catch { $('say').textContent = 'O navegador bloqueou a cópia. Tente clicar de novo.'; } };
 
 /* ---------- cena ---------- */
@@ -176,7 +180,7 @@ function get(url) {
 const now = {body:null, hair:null}; let turn = 0;
 function tint() {
   skinM.color.set(S.skin); hairM.color.set(S.haircolor); iris.value.set(S.eyes);
-  now.body?.traverse(o => { const d = o.morphTargetDictionary; if (d) for (const k in d) o.morphTargetInfluences[d[k]] = k === 'face_'+S.face ? S.power/100 : 0; });
+  now.body?.traverse(o => { const d = o.morphTargetDictionary; const w = morphs(); if (d) for (const k in d) o.morphTargetInfluences[d[k]] = w[k] ?? 0; });
   draw();
 }
 async function apply() {

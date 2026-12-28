@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from body_common import *
 from mathutils import Matrix
-from faces import FACES, face_field
+from faces import FACES, NOSES, MOUTHS, face_field, nose_field, mouth_field
 
 SRC, OUT = f"{ROOT}/assets/source/HumanBasemesh.blend", f"{ROOT}/assets/bodies"
 
@@ -175,14 +175,14 @@ def make_mesh(src, X, name, rig, keys=None):
     for g in src.vertex_groups: o.vertex_groups.new(name=g.name)
     if keys:
         o.shape_key_add(name="oval", from_mix=False)
-        for k, D in keys.items(): o.shape_key_add(name="face_" + k, from_mix=False).data.foreach_set("co", (X + D).ravel())
+        for k, D in keys.items(): o.shape_key_add(name=k, from_mix=False).data.foreach_set("co", (X + D).ravel())
     o.parent = rig; o.modifiers.new("Armature", "ARMATURE").object = rig
     return o
 
 def main():
     open_base(SRC); os.makedirs(OUT, exist_ok=True); info = {}
     for sex in SEXES:
-        b = Body(sex); Ve = world_co(b.eyes) - b.shift; faces = {k: face_field(b.V, sex, k) for k in FACES}
+        b = Body(sex); Ve = world_co(b.eyes) - b.shift; faces = {f"{p}_{k}": fn(b.V, sex, k) for p, S_, fn in (("face", FACES, face_field), ("nose", NOSES, nose_field), ("mouth", MOUTHS, mouth_field)) for k in S_}
         for name in NAMES[sex]:
             X, g = b.fit(V_[name]); n = f"{sex}_{name}"
             rig = make_rig(b.rig, b.shift, "Armature"); m = make_mesh(b.o, X, n, rig, faces); e = make_mesh(b.eyes, Ve, n + "_eyes", rig)
