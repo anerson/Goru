@@ -1,0 +1,10 @@
+{
+  "alturas_em_metros": true,
+  "salas": [
+    { "sala": 1, "mobs": [{ "modelo": "wolf", "altura": 5, "quantidade": 1 }, { "modelo": "wolf", "altura": 3, "quantidade": 3 }] },
+    { "sala": 2, "mobs": [{ "modelo": "stoneguard", "altura": 7, "quantidade": 1 }, { "modelo": "bear", "altura": 5, "quantidade": 2 }] },
+    { "sala": 3, "mobs": [{ "modelo": "elyndra", "altura": 8, "quantidade": 2 }] },
+    { "sala": 4, "mobs": [{ "modelo": "thaldric", "altura": 15, "quantidade": 1 }, { "modelo": "zugveil", "altura": 7, "quantidade": 2 }] },
+    { "sala": 5, "boss": true, "mobs": [{ "modelo": "draevyra", "altura": 20, "quantidade": 1 }] }
+  ]
+}

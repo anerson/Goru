@@ -1,0 +1,5 @@
+node_modules/
+ataques.html
+# Modelos de terceiros: licença ainda não conferida, não publicar
+modelos/*
+!modelos/.gitkeep

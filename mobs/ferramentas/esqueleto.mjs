@@ -1,0 +1,43 @@
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {dequantize,prune,quantize} from '@gltf-transform/functions';import fs from 'fs';
+// juntas em (coluna,linha,profundidade 0-10) do mapa de profundidade
+const HUM=(j)=>({hips:[null,j.pel,j.mid],chest:['hips',j.mid,j.neck],head:['chest',j.neck,j.top],armN:['chest',j.sN,j.eN],foreN:['armN',j.eN,j.hN],...(j.wN?{handN:['foreN',j.hN,j.wN,j.wN0]}:{}),armF:['chest',j.sF,j.eF],foreF:['armF',j.eF,j.hF],...(j.lN?{thighN:['hips',j.lN[0],j.lN[1]],shinN:['thighN',j.lN[1],j.lN[2]],thighF:['hips',j.lF[0],j.lF[1]],shinF:['thighF',j.lF[1],j.lF[2]]}:{})});
+const QUAD=j=>({hips:[null,j.pel,j.mid],chest:['hips',j.mid,j.neck],head:['chest',j.neck,j.top],...(j.tail?{tail:['hips',j.tail[0],j.tail[1]]}:{}),...Object.fromEntries(['HN','HF','FN','FF'].flatMap(k=>[['thigh'+k,[k[0]=='H'?'hips':'chest',j[k][0],j[k][1]]],['shin'+k,['thigh'+k,j[k][1],j[k][2]]]]))});
+const M={
+thaldric:[46,36,0,HUM({pel:[25,19,5],mid:[25,13,5.2],neck:[25.5,4,5],top:[25.5,0,5],sN:[14,6,5],eN:[9,13,4.2],hN:[15,20,5.8],wN:[19,31,9.5],sF:[36,6,5],eF:[41,12,4.3],hF:[41,18,5],lN:[[20,19,5.5],[17,26,5.8],[11,34,5.2]],lF:[[30,19,5],[36,26,5],[40,34,5]]})],
+zugveil:[56,36,0,HUM({pel:[28,28,6.5],mid:[28,20,6.8],neck:[28,10,6.8],top:[28,3,6],sN:[20,12,6.3],eN:[15.5,17.5,5.5],hN:[17,14.5,8.3],wN0:[16.5,4,8.6],wN:[18,24,9.2],sF:[37,12,6.5],eF:[41,17,6],hF:[36,22,8]})],
+elyndra:[46,36,0,HUM({pel:[27,19,7],mid:[26,13,7],neck:[25,6,7.3],top:[25,0,7.8],sN:[18.5,8,6],eN:[16,15,5],hN:[12.5,22,5.2],wN:[0.5,34.5,7],sF:[33.5,8,7],eF:[36,14.5,6.5],hF:[36,21,7.8],lN:[[24,19,8],[25,26,8.3],[24,34,8.7]],lF:[[30,19,7.5],[33,27,5],[36,34,1.5]]})],
+stoneguard:[50,34,0,HUM({pel:[28,22,5],mid:[29,15,5],neck:[33,7,5],top:[35,1,5],sN:[18,6,3.4],eN:[15,14,3.2],hN:[15,21,4],sF:[42,8,4.8],eF:[42,16,5],hF:[34,21,8.3],lN:[[17,23,4],[14,28,4],[10,33,4.4]],lF:[[38,23,5],[38,28,5.3],[37,33,5.3]]})],
+draevyra:[54,36,0,HUM({pel:[29,18,6.2],mid:[30,13,6],neck:[30,5,5.3],top:[30,0,4.5],sN:[23.5,7.5,5.4],eN:[18.5,14,5.4],hN:[20,16.5,7],wN:[47,29.5,9.5],sF:[39,8,5.4],eF:[44,14.5,5],hF:[47,21,5],lN:[[26,18,6.5],[26,25,6.2],[24,34,7.6]],lF:[[33,18,6.8],[35,25,7.5],[36,34,4]]})],
+bear:[60,20,1,QUAD({pel:[8,6,5.5],mid:[22,6,5.5],neck:[44,6,5],top:[58,8,5],HN:[[8,9,7.8],[6,14,7.8],[4,19,7.6]],HF:[[9,9,3],[13,14.5,2.6],[14,19,2.6]],FN:[[33,9,8],[33,14,8.4],[34,19,8.3]],FF:[[40,9,3],[43,14,2.4],[47,18.5,3]]})],
+wolf:[60,20,2,QUAD({pel:[14,5,5],mid:[26,5,5],neck:[43,5,5],top:[58,6,5.5],tail:[[9,4.5,5.5],[3,14,6]],HN:[[15,7,7],[10,13,8],[14,19,8.8]],HF:[[15,7,3],[10,13,2],[14,19,1.2]],FN:[[43,9,7],[43,14,7.6],[45,19,8.2]],FF:[[43,9,3],[43,14,2.4],[45,19,1.8]]})]};
+// ancoras: capa, saia e cabelo presos ao tronco
+const ANC={thaldric:[['hips',[25,18,2.5],[25,28,1]],['hips',[9,29,4.3],[8,25,4.3]],['hips',[40,29,4.3],[41,24,4.6]]],zugveil:[['hips',[8,27,5],[15,24,5]],['hips',[50,27,5],[44,23,5]],['hips',[14,34,7],[44,34,8]],['chest',[21,17,7],[35,17,7.5]]],elyndra:[['hips',[41,30,7.5],[39,24,7]],['hips',[20,30,4],[19,24,5]],['hips',[36,31,5],[30,29,4]]],stoneguard:[['chest',[24,5,4],[42,4,5]],['hips',[28,26,6],[36,26,6]]],
+draevyra:[['chest',[17,6,2],[17,12,2]],['hips',[5,24,4.8],[11,20,3.5]],['hips',[4,30,5],[7,25,4.5]],['hips',[25,30,.5],[20,24,1.5]],['hips',[49,29,5],[47,24,5.5]]],bear:[],wolf:[]};
+const n=process.argv[2],[W,H,mode,B]=M[n];const lat=mode==2?2:0,dep=mode==2?0:2;
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS),d=await io.read(n+'.min.glb');await d.transform(dequantize());
+const pr=d.getRoot().listMeshes()[0].listPrimitives()[0],pa=pr.getAttribute('POSITION'),na=pr.getAttribute('NORMAL'),p=Float32Array.from(pa.getArray()),ix=pr.getIndices().getArray(),N=p.length/3;
+const lo=[9,9,9],hi=[-9,-9,-9];for(let i=0;i<p.length;i++){lo[i%3]=Math.min(lo[i%3],p[i]);hi[i%3]=Math.max(hi[i%3],p[i])}const h=hi[1]-lo[1];
+const J=q=>{const o=[0,0,0];o[lat]=lo[lat]+q[0]/W*(hi[lat]-lo[lat]);o[1]=hi[1]-(q[1]+.5)/H*h;o[dep]=lo[dep]+q[2]/10*(hi[dep]-lo[dep]);return o};
+// tudo normalizado: altura 1, chao em 0, olhando para +x
+const cx=(lo[0]+hi[0])/2,cz=(lo[2]+hi[2])/2,norm=([x,y,z])=>{x=(x-cx)/h;y=(y-lo[1])/h;z=(z-cz)/h;return mode==1?[x,y,z]:[z,y,-x]};
+for(let i=0;i<N;i++)p.set(norm([p[3*i],p[3*i+1],p[3*i+2]]),3*i);if(na&&mode!=1){const a=Float32Array.from(na.getArray());for(let i=0;i<N;i++){const x=a[3*i],z=a[3*i+2];a[3*i]=z;a[3*i+2]=-x}na.setArray(a)}
+const names=Object.keys(B),bones=names.map(k=>{const[par,a,b,a0]=B[k];return{k,par,a:norm(J(a)),b:norm(J(b)),a0:a0?norm(J(a0)):null}});
+const anc=ANC[n].map(([k,a,b])=>[names.indexOf(k),norm(J(a)),norm(J(b))]);
+// malha soldada
+const mp=new Map(),id=new Int32Array(N),P=[];for(let i=0;i<N;i++){const k=Math.round(p[3*i]*2e4)+','+Math.round(p[3*i+1]*2e4)+','+Math.round(p[3*i+2]*2e4);let q=mp.get(k);if(q===undefined){q=mp.size;mp.set(k,q);P.push([p[3*i],p[3*i+1],p[3*i+2]])}id[i]=q}
+const K=P.length,adj=Array.from({length:K},()=>new Set());for(let t=0;t<ix.length;t+=3){const a=id[ix[t]],b=id[ix[t+1]],c=id[ix[t+2]];if(a!=b){adj[a].add(b);adj[b].add(a)}if(b!=c){adj[b].add(c);adj[c].add(b)}if(a!=c){adj[a].add(c);adj[c].add(a)}}
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),seg=(v,a,b)=>{let l=0,t=0;for(let k=0;k<3;k++){l+=(b[k]-a[k])**2;t+=(v[k]-a[k])*(b[k]-a[k])}t=Math.max(0,Math.min(1,t/(l||1)));return dist(v,[0,1,2].map(k=>a[k]+t*(b[k]-a[k])))};
+const E=bones.map((o,b)=>{const A=anc.filter(q=>q[0]==b);return P.map(v=>Math.min(seg(v,o.a0||o.a,o.b),...A.map(q=>seg(v,q[1],q[2]))))});const near=P.map((_,i)=>{let m=0;for(let b=1;b<E.length;b++)if(E[b][i]<E[m][i])m=b;return m});
+// distancia pela superficie, partindo da pele mais proxima de cada osso
+function geo(b){const D=new Float64Array(K).fill(Infinity),c=[];for(let i=0;i<K;i++)if(near[i]==b)c.push(E[b][i]);c.sort((x,y)=>x-y);const r=c[c.length*.6|0]||0;const heap=[];const push=(k,i)=>{let j=heap.push([k,i])-1;while(j){const q=(j-1)>>1;if(heap[q][0]<=heap[j][0])break;[heap[q],heap[j]]=[heap[j],heap[q]];j=q}},pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let j=0;for(;;){let m=j,q=2*j+1;if(q<heap.length&&heap[q][0]<heap[m][0])m=q;if(q+1<heap.length&&heap[q+1][0]<heap[m][0])m=q+1;if(m==j)break;[heap[m],heap[j]]=[heap[j],heap[m]];j=m}}return t};
+for(let i=0;i<K;i++)if(near[i]==b&&E[b][i]<=r){D[i]=E[b][i]*.3;push(D[i],i)}while(heap.length){const[k,i]=pop();if(k>D[i])continue;for(const j of adj[i]){const q=k+dist(P[i],P[j]);if(q<D[j]){D[j]=q;push(q,j)}}}return D}
+const G=bones.map((_,b)=>geo(b));let w=P.map((_,i)=>{const v=bones.map((_,b)=>1/(Math.min(G[b][i],3)*.8+E[b][i]*.2+.012)**5);const s=v.reduce((a,b)=>a+b);return v.map(x=>x/s)});
+for(let it=0;it<+(process.env.IT||450);it++)w=w.map((v,i)=>{const o=v.map(x=>x*.5);const m=adj[i].size;if(!m)return v;for(const j of adj[i])for(let b=0;b<o.length;b++)o[b]+=w[j][b]*.5/m;return o});
+const jo=new Uint8Array(N*4),we=new Float32Array(N*4);const top=w.map(v=>{const q=v.map((x,b)=>[x,b]).sort((a,b)=>b[0]-a[0]).slice(0,4),s=q.reduce((a,x)=>a+x[0],0);return q.map(([x,b])=>[x/s,b])});for(let i=0;i<N;i++)top[id[i]].forEach(([x,b],k)=>{jo[4*i+k]=b;we[4*i+k]=x});
+const buf=d.getRoot().listBuffers()[0];pa.setArray(p);pr.setAttribute('JOINTS_0',d.createAccessor().setType('VEC4').setArray(jo).setBuffer(buf)).setAttribute('WEIGHTS_0',d.createAccessor().setType('VEC4').setArray(we).setBuffer(buf));
+const sk=d.createSkin(),nd={},ibm=new Float32Array(16*bones.length);bones.forEach((o,b)=>{const q=o.par?bones[names.indexOf(o.par)].a:[0,0,0];nd[o.k]=d.createNode(o.k).setTranslation(o.a.map((x,k)=>x-q[k]));if(o.par)nd[o.par].addChild(nd[o.k]);sk.addJoint(nd[o.k]);ibm.set([1,0,0,0,0,1,0,0,0,0,1,0,-o.a[0],-o.a[1],-o.a[2],1],16*b)});
+for(const o of bones)if(o.k.startsWith('shin'))nd[o.k].addChild(d.createNode('foot'+o.k.slice(4)).setTranslation(o.b.map((x,k)=>x-o.a[k])));
+sk.setInverseBindMatrices(d.createAccessor().setType('MAT4').setArray(ibm).setBuffer(buf)).setSkeleton(nd.hips);
+const root=d.getRoot(),mn=root.listNodes().find(x=>x.getMesh());mn.setTranslation([0,0,0]).setRotation([0,0,0,1]).setScale([1,1,1]).setSkin(sk);const sc=root.listScenes()[0];for(const c of sc.listChildren())sc.removeChild(c);sc.addChild(mn).addChild(nd.hips);
+await d.transform(prune({keepLeaves:true}),quantize({pattern:/^(NORMAL|TEXCOORD|WEIGHTS)/}));const out=await io.writeBinary(d);fs.writeFileSync(n+'.rig'+(process.env.TAG||"")+'.glb',out);
+console.log('==',n,(out.length/1e6).toFixed(1)+'MB, dominio de cada osso (% dos pontos | dist da junta a pele):',bones.map((o,b)=>`${o.k} ${(top.filter(t=>t[0][1]==b).length/K*100).toFixed(0)}%|${Math.min(...P.map(v=>dist(v,o.a))).toFixed(2)}`).join(', '));
