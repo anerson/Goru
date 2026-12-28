@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montador de personagem</title>
+<meta name="claude:search" content="Montador 3D de personagem em português. A pessoa escolhe sexo, tipo de corpo, formato de rosto, cabelo e cores, gira o boneco e copia a receita da combinação. Fundo azul de estúdio com painel de controles ao lado. Também conhecido como criador de personagem, character creator ou editor de avatar.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f131c);--ink:light-dark(#11151f,#f1f3f8);--soft:light-dark(#5a6172,#a5adbf);--line:light-dark(#c9cedb,#3a4256);--stage:light-dark(#2d62d3,#16346f);--hot:light-dark(#d92c1f,#ff6a55);--onhot:light-dark(#fff,#1a0805)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 "Familjen Grotesk",system-ui,sans-serif;accent-color:var(--hot);display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,34vw,400px);overflow:hidden}
+#stage{position:relative;background:var(--stage);color:#fff;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}canvas:focus-visible{outline:3px solid #fff;outline-offset:-6px}
+h1{position:absolute;left:20px;top:16px;margin:0;font-size:clamp(24px,3.4vw,40px);line-height:1.05;max-width:7em;pointer-events:none}
+#foot{position:absolute;left:20px;right:20px;bottom:16px;display:grid;gap:12px;pointer-events:none}
+#sizes{margin:0;display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 12px;font-size:15px;pointer-events:none}
+#sizes dt{opacity:.85}#sizes dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+#views{display:flex;gap:8px;flex-wrap:wrap}#views button{pointer-events:auto}
+#msg{position:absolute;left:20px;right:20px;top:45%;text-align:center;pointer-events:none;font-weight:700;margin:0}
+#msg button{pointer-events:auto}
+#panel{overflow-y:auto;padding:20px max(20px,env(safe-area-inset-right,0px)) 28px 20px;display:grid;gap:20px;align-content:start}
+fieldset{border:0;margin:0;padding:0}legend,.lab{font-weight:700;padding:0;margin:0 0 8px;display:block}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts label{position:relative;display:block}
+.opts input[type=radio]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.opts span{display:grid;place-items:center;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:6px}
+.opts input:checked+span{background:var(--hot);border-color:var(--hot);color:var(--onhot);font-weight:700}
+.opts input:focus-visible+span,button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.sw span{width:44px;padding:0;background:var(--c)!important;border-radius:50%;border-color:var(--line)}
+.sw input:checked+span{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--hot);border-color:transparent}
+.sw{gap:12px;align-items:center}
+input[type=color]{width:44px;height:44px;padding:2px;border:1.5px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+.row{display:flex;gap:12px;align-items:center;margin-top:12px}.row input{flex:1;height:44px;margin:0}.row output{width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;min-height:44px;padding:0 14px;border:1.5px solid currentColor;border-radius:6px;background:none;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+#views button{background:color-mix(in srgb,var(--stage) 80%,transparent)}
+#acts{display:flex;flex-wrap:wrap;gap:8px}#dice{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+small{font-size:13px;color:var(--soft);line-height:1.45}small a{color:inherit}
+#say{min-height:1.4em;margin:0;font-size:15px}
+@supports not (accent-color:red){input[type=range]{-webkit-appearance:none;appearance:none;background:none}input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--hot) var(--p,100%),var(--line) var(--p,100%))}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--hot)}}
+@media(max-width:640px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,50%) minmax(0,1fr)}h1{font-size:22px;left:16px;top:12px}#foot{left:12px;right:12px;bottom:10px;gap:8px}#sizes{font-size:13px}#views{gap:6px}#views button{padding:0 10px;font-size:15px}#panel{padding:16px 16px 28px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<main id="stage">
+  <canvas id="cv" tabindex="0" role="img" aria-label="Personagem 3D. Use as setas para girar e mais ou menos para aproximar."></canvas>
+  <h1>Montador de personagem</h1>
+  <p id="msg" role="status">Carregando o boneco…</p>
+  <div id="foot"><dl id="sizes" aria-label="Medidas do corpo"></dl><div id="views"></div></div>
+</main>
+<form id="panel" aria-label="Opções do personagem">
+  <div id="acts"><button type="button" id="dice">Sortear</button><button type="button" id="undo" disabled>Desfazer</button><button type="button" id="copy">Copiar receita</button></div>
+  <p id="say" role="status"></p>
+  <div id="groups" style="display:grid;gap:20px"></div>
+  <small>Corpo base: “Human Male/Female Basemesh Rigged”, de <a href="https://sketchfab.com/3d-models/96fa14a5a3f0413e98b605e3f65e447c">niclas.schoepe</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, modificado. Medidas aproximadas, em centímetros.</small>
+</form>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+const $ = i => document.getElementById(i);
+const BODY = {slim:'Magro',average:'Médio',athletic:'Atlético',muscular:'Musculoso',heavy:'Gordo'};
+const FACE = {oval:'Oval',round:'Redondo',square:'Quadrado',heart:'Coração',long:'Alongado',diamond:'Diamante'};
+const HAIR = {male:{none:'Careca',buzz:'Raspado',short:'Curto',quiff:'Topete',curly:'Cacheado',long:'Longo'},
+  female:{none:'Careca',pixie:'Pixie',bob:'Chanel',long:'Longo',wavy:'Ondulado',ponytail:'Rabo de cavalo'}};
+const SKIN = {'#f3d3bd':'Muito clara','#e0b08c':'Clara','#c08a60':'Média','#94603c':'Morena','#6b4128':'Escura','#432818':'Muito escura'};
+const HCOL = {'#17120f':'Preto','#3b2417':'Castanho escuro','#754a2b':'Castanho','#c99b58':'Loiro','#9a3d1c':'Ruivo','#b4b2ae':'Grisalho'};
+const EYE = {'#4a2c18':'Castanhos','#7c5a2b':'Mel','#4c6b3c':'Verdes','#3f6f9e':'Azuis','#6d7780':'Cinza'};
+// peito, cintura, quadril (cm), medidos na malha
+const SIZE = {male:{slim:[87,65,83],average:[97,85,93],athletic:[104,73,95],muscular:[109,77,103],heavy:[112,112,118]},
+  female:{slim:[80,60,88],average:[88,74,98],athletic:[91,64,96],muscular:[98,66,101],heavy:[106,101,125]}};
+const START = {sex:'female',body:'athletic',face:'heart',power:100,hair:'bob',skin:'#c08a60',haircolor:'#3b2417',eyes:'#4c6b3c'};
+const KEY = 'montador-v1', hex = v => /^#[0-9a-f]{6}$/i.test(v);
+function clean(o) {   // aceita só valores conhecidos
+  const s = {...START, ...(o && typeof o === 'object' ? o : {})}, r = {};
+  r.sex = s.sex in HAIR ? s.sex : START.sex; r.body = s.body in BODY ? s.body : START.body; r.face = s.face in FACE ? s.face : 'oval';
+  r.power = Math.min(100, Math.max(0, Number.isFinite(+s.power) ? +s.power : 100)); r.hair = s.hair in HAIR[r.sex] ? s.hair : 'none';
+  for (const k of ['skin','haircolor','eyes']) r[k] = hex(s[k]) ? s[k].toLowerCase() : START[k];
+  return r;
+}
+let S = clean(), past = [];
+
+/* ---------- controles ---------- */
+const radios = (name, title, o) => `<fieldset><legend>${title}</legend><div class="opts">${Object.entries(o).map(([v,t]) => `<label><input type="radio" id="${name}-${v}" name="${name}" value="${v}"><span>${t}</span></label>`).join('')}</div></fieldset>`;
+const swatch = (name, title, o) => `<fieldset><legend>${title}</legend><div class="opts sw">${Object.entries(o).map(([v,t]) => `<label title="${t}"><input type="radio" id="${name}-${v.slice(1)}" name="${name}" value="${v}" aria-label="${t}"><span style="--c:${v}"></span></label>`).join('')}<input type="color" id="${name}-any" aria-label="Outra cor: ${title.toLowerCase()}" title="Outra cor"></div></fieldset>`;
+$('groups').innerHTML = radios('sex','Sexo',{female:'Mulher',male:'Homem'}) + radios('body','Corpo',BODY) + radios('face','Rosto',FACE).replace('</fieldset>','<div class="row"><label for="power">Intensidade</label><input type="range" id="power" min="0" max="100" step="5"><output id="pv" for="power"></output></div></fieldset>')
+  + '<div id="hairbox"></div>' + swatch('haircolor','Cor do cabelo',HCOL) + swatch('skin','Pele',SKIN) + swatch('eyes','Olhos',EYE);
+let hairSex;
+function paint() {
+  if (hairSex !== S.sex) { $('hairbox').innerHTML = radios('hair','Cabelo',HAIR[S.sex]); hairSex = S.sex; }
+  for (const k of ['sex','body','face','hair','haircolor','skin','eyes']) document.querySelectorAll(`input[name=${k}]`).forEach(e => e.checked = e.value === S[k]);
+  for (const k of ['haircolor','skin','eyes']) $(k+'-any').value = S[k];
+  $('power').value = S.power; $('power').disabled = S.face === 'oval'; $('power').style.setProperty('--p', S.power+'%'); $('pv').value = S.power+'%'; $('undo').disabled = !past.length;
+  const m = SIZE[S.sex][S.body]; $('sizes').innerHTML = ['Peito','Cintura','Quadril'].map((t,i) => `<dt>${t}</dt><dd>${m[i]} cm</dd>`).join('');
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+let lastKey = '', lastAt = 0;
+function set(patch, live) {
+  const k = Object.keys(patch).join(), now = performance.now();
+  if (!(live && k === lastKey && now - lastAt < 1200)) past = [...past.slice(-49), S];   // arrastar conta como uma mudança só
+  lastKey = live ? k : ''; lastAt = now;
+  if (patch.sex && patch.sex !== S.sex && !patch.hair) patch.hair = S.hair === 'none' ? 'none' : S.hair in HAIR[patch.sex] ? S.hair : patch.sex === 'male' ? 'short' : 'bob';
+  S = clean({...S, ...patch}); $('say').textContent = ''; save(); paint(); apply();
+}
+$('panel').addEventListener('submit', e => e.preventDefault());
+$('panel').addEventListener('input', e => {
+  const t = e.target;
+  if (t.type === 'color') set({[t.id.replace('-any','')]: t.value}, true);
+  else if (t.id === 'power') set({power:+t.value}, true);
+  else if (t.type === 'radio') set({[t.name]: t.value});
+});
+const pick = o => { const k = Object.keys(o); return k[Math.random()*k.length|0]; };
+$('dice').onclick = () => { const sex = pick(HAIR); set({sex, body:pick(BODY), face:pick(FACE), power:60+5*(Math.random()*9|0), hair:pick(HAIR[sex]), skin:pick(SKIN), haircolor:pick(HCOL), eyes:pick(EYE)}); };
+$('undo').onclick = () => { if (!past.length) return; S = past.pop(); lastKey = ''; save(); paint(); apply(); };
+const recipe = () => JSON.stringify({...S, bodyFile:`bodies/${S.sex}_${S.body}.glb`, hairFile:S.hair === 'none' ? null : `hair/${S.sex}_hair_${S.hair}.glb`, morphs:S.face === 'oval' ? {} : {['face_'+S.face]:S.power/100}}, null, 2);
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(recipe()); $('say').textContent = 'Receita copiada.'; } catch { $('say').textContent = 'O navegador bloqueou a cópia. Tente clicar de novo.'; } };
+
+/* ---------- cena ---------- */
+const cv = $('cv'), stage = $('stage'); let renderer;
+try { renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true, alpha:true}); }
+catch (e) { $('msg').textContent = 'Este navegador não conseguiu abrir o 3D (WebGL desativado).'; paint(); throw e; }
+renderer.toneMapping = THREE.NeutralToneMapping;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, .05, 30), orbit = new OrbitControls(cam, cv);
+orbit.enablePan = false; orbit.minDistance = .55; orbit.maxDistance = 9; orbit.maxPolarAngle = 1.75; orbit.minPolarAngle = .5;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8f9bbd, 1.5));
+for (const [c,i,p] of [[0xfff2e2,2.6,[2,3,3]],[0xbfd3ff,1.6,[-3,2,-2.5]],[0xffffff,.5,[-2,1,3]]]) { const l = new THREE.DirectionalLight(c,i); l.position.set(...p); scene.add(l); }
+{ const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64,64,4,64,64,62); r.addColorStop(0,'rgba(4,12,40,.6)'); r.addColorStop(1,'rgba(4,12,40,0)'); g.fillStyle = r; g.fillRect(0,0,128,128);
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(1.1,.8), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false})); s.rotation.x = -Math.PI/2; s.position.y = -.002; scene.add(s); }
+let queued = false; const draw = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; renderer.render(scene, cam); }); } };
+orbit.addEventListener('change', draw);
+const VIEW = {Corpo:['b',0], Rosto:['h',0], Perfil:['h',90], Costas:['b',180]}; let view = 'Corpo';
+function look(name) {
+  view = name; const [z,a] = VIEW[name], head = z === 'h', y = head ? (S.sex === 'male' ? 1.595 : 1.615) : .87, asp = cam.aspect, t = Math.tan(cam.fov*Math.PI/360);
+  const d = head ? Math.max(.25/t, .22/(t*asp)) : Math.max(1.08/t, .72/(t*asp)), r = a*Math.PI/180;
+  orbit.target.set(0,y,0); cam.position.set(Math.sin(r)*d, y + d*.03, Math.cos(r)*d); orbit.maxDistance = Math.max(9, d*1.2); orbit.update(); draw();
+}
+$('views').innerHTML = Object.keys(VIEW).map(v => `<button type="button" data-v="${v}">${v}</button>`).join('');
+$('views').onclick = e => { const v = e.target.dataset.v; if (v) look(v); };
+cv.addEventListener('keydown', e => {
+  const o = new THREE.Spherical().setFromVector3(cam.position.clone().sub(orbit.target)), k = e.key;
+  if (k === 'ArrowLeft') o.theta -= .15; else if (k === 'ArrowRight') o.theta += .15; else if (k === 'ArrowUp') o.phi -= .1; else if (k === 'ArrowDown') o.phi += .1; else if (k === '+' || k === '=') o.radius *= .88; else if (k === '-') o.radius /= .88; else return;
+  e.preventDefault(); o.phi = Math.min(1.75, Math.max(.5, o.phi)); o.radius = Math.min(orbit.maxDistance, Math.max(.55, o.radius)); cam.position.setFromSpherical(o).add(orbit.target); orbit.update(); draw();
+});
+let first = true;
+const fit = new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); look(view); });
+fit.observe(stage);
+
+const skinM = new THREE.MeshStandardMaterial({roughness:.62}), hairM = new THREE.MeshStandardMaterial({roughness:.5, vertexColors:true, side:THREE.DoubleSide});
+// íris e pupila pintadas pela direção do olhar; a malha original não tem textura
+const iris = {value:new THREE.Color()}, eyeC = {value:new THREE.Vector3()}, eyeR = {value:.0145}, eyeM = new THREE.MeshStandardMaterial({color:0xf4f1ec, roughness:.18});
+eyeM.onBeforeCompile = s => {
+  Object.assign(s.uniforms, {iris, eyeC, eyeR});
+  s.vertexShader = s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP = position;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;uniform vec3 iris;uniform vec3 eyeC;uniform float eyeR;').replace('#include <color_fragment>',
+    '#include <color_fragment>\nvec2 q = vec2(abs(vP.x) - eyeC.x, vP.y - eyeC.y); float r = length(q)/eyeR; if (vP.z > eyeC.z) { float k = 1. - smoothstep(.40,.45,r); vec3 c = iris*(.65 + .7*smoothstep(.2,.4,r)*(1. - smoothstep(.36,.44,r))); c = mix(c, vec3(.01), 1. - smoothstep(.17,.20,r)); diffuseColor.rgb = mix(diffuseColor.rgb, c, k); }');
+};
+const cache = new Map(), loader = new GLTFLoader();
+async function bytes(url) {
+  const r = await fetch(url); if (!r.ok) throw Error(r.status+' '+url);
+  if (!r.body) return r.arrayBuffer();
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const {done,value} = await rd.read(); if (done) break; parts.push(value); n += value.length; if (!$('msg').hidden) $('msg').textContent = `Carregando o boneco… ${(n/1048576).toFixed(1).replace('.',',')} MB`; }
+  return new Blob(parts).arrayBuffer();
+}
+function get(url) {
+  if (!cache.has(url)) { const p = bytes(url).then(b => loader.parseAsync(b, '')).then(g => g.scene); p.catch(() => cache.delete(url)); cache.set(url, p);
+    if (cache.size > 12) { const [k,v] = cache.entries().next().value; cache.delete(k); v.then(o => { if (o !== now.body && o !== now.hair) o.traverse(x => x.geometry?.dispose()); }).catch(() => {}); } }
+  return cache.get(url);
+}
+const now = {body:null, hair:null}; let turn = 0;
+function tint() {
+  skinM.color.set(S.skin); hairM.color.set(S.haircolor); iris.value.set(S.eyes);
+  now.body?.traverse(o => { const d = o.morphTargetDictionary; if (d) for (const k in d) o.morphTargetInfluences[d[k]] = k === 'face_'+S.face ? S.power/100 : 0; });
+  draw();
+}
+async function apply() {
+  const my = ++turn, bu = `bodies/${S.sex}_${S.body}.glb`, hu = S.hair === 'none' ? null : `hair/${S.sex}_hair_${S.hair}.glb`; tint();
+  const late = setTimeout(() => { if (my === turn) { $('msg').textContent = 'Carregando…'; $('msg').hidden = false; } }, 350);
+  try {
+    const [b,h] = await Promise.all([get(bu), hu && get(hu)]); if (my !== turn) return;
+    b.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; const eye = /eyes/i.test(o.name) || /eyes/i.test(o.parent?.name||''); o.material = eye ? eyeM : skinM;
+      if (eye) { const p = o.geometry.attributes.position, mn = [9,9,9], mx = [-9,-9,-9]; for (let i = 0; i < p.count; i++) { if (p.getX(i) <= 0) continue; [p.getX(i),p.getY(i),p.getZ(i)].forEach((v,j) => { mn[j] = Math.min(mn[j],v); mx[j] = Math.max(mx[j],v); }); } eyeC.value.set(...mn.map((v,j) => (v+mx[j])/2)); eyeR.value = (mx[1]-mn[1])/2; } });
+    h?.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = hairM; } });
+    for (const [k,o] of [['body',b],['hair',h]]) if (now[k] !== o) { if (now[k]) scene.remove(now[k]); if (o) scene.add(o); now[k] = o; }
+    $('msg').hidden = true; tint(); const sx = S.sex; if (first || look.sex !== sx) { first = false; look.sex = sx; if (VIEW[view][0] === 'h') look(view); }
+    stage.dataset.ready = `${S.sex}|${S.body}|${S.face}|${S.hair}`;
+  } catch (e) {
+    if (my !== turn) return; console.error(e); $('msg').hidden = false; $('msg').replaceChildren('Não consegui carregar esta peça. ');
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Tentar de novo'; b.onclick = () => apply(); $('msg').append(b);
+  } finally { clearTimeout(late); }
+}
+/* ---------- início ---------- */
+function start(d) { let old; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {} S = clean(d?.S ?? old); past = Array.isArray(d?.past) ? d.past.map(clean) : []; paint(); apply(); }
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({S, past}));
+if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+</script>
+</body>
+</html>
