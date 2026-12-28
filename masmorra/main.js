@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { lerKit, construir } from './mundo.js';
 import { mover, chao } from './fisica.js';
 import { criarMobs } from './mobs.js';
-import { criarCombate } from './combate.js';
+import { DEFESA, recebido, criarCombate } from './combate.js';
 import { criarHeroi, ARMADURAS, ELEMENTOS } from './heroi.js';
 import { C } from './planta.js';
 
@@ -54,17 +54,25 @@ async function iniciar(salvo) {
   function aviso(titulo, texto, ...bs) { travou = false; document.exitPointerLock?.(); pausar(); document.body.classList.add('fim'); $('fim').firstElementChild.textContent = titulo; $('fim').children[1].textContent = texto;
     [...$('fim').querySelectorAll('button')].forEach((b, i) => { b.textContent = bs[i][0]; b.onclick = () => { document.body.classList.remove('fim'); bs[i][1](); }; }); $('fim').querySelector('button').focus(); }
   const combate = criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som: tipo => golpeSom(tipo),
-    aoCair: m => { const n = atual.sala || 1; aviso('Você caiu', `${m.nome} venceu desta vez. As salas já limpas continuam limpas.`, ['Tentar a sala de novo', () => { combate.renascer(); irPara(n); entrar(); }], ['Renascer na ilha', () => { combate.renascer(); irParaIlha(); }]); },
+    aoCair: m => { const n = atual.sala || 1; aviso('Você caiu', `${m.nome} venceu desta vez. As salas já limpas continuam limpas e a armadura é sua.`, ['Tentar a sala de novo', () => { combate.renascer(); irPara(n); entrar(); }], ['Renascer na ilha', () => { combate.renascer(); irParaIlha(); }]); },
     aoLimpar: a => { if (a.id === 'chefe') setTimeout(() => aviso('Masmorra vencida', 'Draevyra caiu e a catedral está em silêncio.', ['Jogar de novo', () => { combate.recomecar(); irPara(1); entrar(); }], ['Voltar à ilha', () => { combate.recomecar(); irParaIlha(); }]), 3000);
-      else { $('sala').textContent = 'Sala limpa'; $('uso').textContent = 'O caminho está aberto e sua vida voltou'; $('placa').classList.remove('on'); void $('placa').offsetWidth; $('placa').classList.add('on'); } } });
+      const nova = conquistar(a.sala);
+      if (a.id !== 'chefe') { $('sala').textContent = nova ? nova + ' conquistada' : 'Sala limpa'; $('uso').textContent = nova ? `Defesa ${combate.defesa}: você recebe ${Math.round(100 - 100 * recebido(combate.defesa))}% menos dano` : 'O caminho está aberto e sua vida voltou'; $('placa').classList.remove('on'); void $('placa').offsetWidth; $('placa').classList.add('on'); } } });
 
   /* personagem: visto de trás por padrão; V alterna com a primeira pessoa */
   let heroi = null, fora = true, veste = salvo?.veste || lembrar('veste') || 'fogo-1';
+  // salas vencidas em ordem (0 a 5): a sala n entrega o nível n + 1, nos quatro elementos
+  let vencidas = Math.min(5, Math.max(0, Math.floor(+(salvo?.vencidas ?? lembrar('salas')) || 0))); const nivelMax = () => Math.min(5, vencidas + 1);
+  const nivel = () => +veste.split('-')[1]; if (!/^(fogo|agua|raio|espaco)-[1-5]$/.test(veste)) veste = 'fogo-1'; if (nivel() > nivelMax()) veste = veste.replace(/\d$/, nivelMax()); combate.defesa = DEFESA[nivel() - 1];
+  function conquistar(sala) { // devolve o nome da armadura nova, ou nada se a sala já tinha sido vencida
+    if (sala !== vencidas + 1) return; const antes = nivelMax(); vencidas = sala; lembrar('salas', vencidas); listarSalas(); if (nivelMax() === antes) return;
+    const id = veste.replace(/\d$/, nivelMax()); vestirArmadura(id); const [el, n] = id.split('-'); return ARMADURAS[el][n - 1];
+  }
   const alternarCamera = () => { fora = !fora; $('camera').setAttribute('aria-pressed', !fora); };
-  async function vestirArmadura(id) { veste = id; armario(); try { if (await heroi.trocar(id)) { lembrar('veste', id); armario(); } } catch (e) { console.warn('Armadura não carregou:', id, e?.message || e); $('estado').textContent = 'Essa armadura não carregou. Escolha de novo.'; } }
+  async function vestirArmadura(id) { if (+id.split('-')[1] > nivelMax()) return; veste = id; combate.defesa = DEFESA[nivel() - 1]; armario(); try { if (await heroi.trocar(id)) { lembrar('veste', id); armario(); } } catch (e) { console.warn('Armadura não carregou:', id, e?.message || e); $('estado').textContent = 'Essa armadura não carregou. Escolha de novo.'; } }
   function armario() { const [el, n] = veste.split('-');
-    $('armario').innerHTML = `<div role="group" aria-label="Elemento da armadura">${Object.entries(ELEMENTOS).map(([k, nome]) => `<button data-v="${k}-${n}" aria-pressed="${k === el}">${nome}</button>`).join('')}</div><div role="group" aria-label="Armadura">${ARMADURAS[el].map((nome, i) => `<button data-v="${el}-${i + 1}" aria-pressed="${i + 1 == n}">${nome}</button>`).join('')}</div>`; }
-  $('armario').onclick = e => { const v = e.target.dataset?.v; if (v) { vestirArmadura(v); $('armario').querySelector(`[data-v="${v}"]`)?.focus(); } }; $('camera').onclick = alternarCamera;
+    $('armario').innerHTML = `<div role="group" aria-label="Elemento da armadura">${Object.entries(ELEMENTOS).map(([k, nome]) => `<button data-v="${k}-${n}" aria-pressed="${k === el}">${nome}</button>`).join('')}</div><div role="group" aria-label="Armadura">${ARMADURAS[el].map((nome, i) => `<button data-v="${el}-${i + 1}" aria-pressed="${i + 1 == n}"${i < nivelMax() ? '' : ' disabled'}>${nome}<small>${i < nivelMax() ? 'Defesa ' + DEFESA[i] : 'Vença a sala ' + i}</small></button>`).join('')}</div>`; }
+  $('armario').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v) { vestirArmadura(v); $('armario').querySelector(`[data-v="${v}"]`)?.focus(); } }; $('camera').onclick = alternarCamera;
 
   /* criador: abre por cima do menu e devolve a receita do personagem */
   let quem = salvo?.quem || (() => { try { return JSON.parse(lembrar('personagem')); } catch { return null; } })(), elmo = lembrar('elmo') !== 'nao', criador = null, depois = null, semCriar = false;
@@ -152,7 +160,7 @@ async function iniciar(salvo) {
   let travou = false; document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) travou = true; else if (travou) { travou = false; pausar(); } });
   const alternarRunas = () => { runas = !runas; mundo.runas.forEach(r => { r.visible = runas; }); $('runas').setAttribute('aria-pressed', runas); };
   $('runas').onclick = alternarRunas;
-  $('salas').innerHTML = '<button data-s="ilha">Ilha da Paz</button>' + salas.map(s => `<button data-s="${s.sala}">${s.nome}</button>`).join('');
+  function listarSalas() { $('salas').innerHTML = '<button data-s="ilha">Ilha da Paz</button>' + salas.map(s => `<button data-s="${s.sala}"${s.sala > vencidas + 1 ? ` disabled title="Vença a sala ${s.sala - 1}"` : ''}>${s.nome}</button>`).join(''); } listarSalas();
   $('salas').onclick = e => { const n = e.target.dataset?.s; if (n === 'ilha') irParaIlha(); else if (n) { novo = false; irPara(n); entrar(); } };
   addEventListener('keydown', e => { if (!ativo) return; tec.add(e.code); if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (/^Digit[1-4]$/.test(e.code)) combate.equipar(['fogo', 'agua', 'raio', 'espaco'][e.code[5] - 1]); const h = ['KeyQ', 'KeyE', 'KeyR', 'KeyF'].indexOf(e.code); if (h >= 0 && !e.repeat) combate.atacar(h + 1); if (e.code === 'KeyM' && !e.repeat) alternarRunas(); if (e.code === 'KeyV' && !e.repeat) alternarCamera(); if (e.code === 'Escape') pausar(); });
   addEventListener('keyup', e => tec.delete(e.code)); addEventListener('blur', () => tec.clear());
@@ -209,12 +217,12 @@ async function iniciar(salvo) {
   try { heroi = await criarHeroi({ cena, cam, mundo, rend, j, receita: quem, elmo }); combate.heroi = heroi; await vestirArmadura(veste); } catch (e) { console.warn('Personagem não carregou:', e?.message || e); fora = false; $('quem').hidden = $('armario').hidden = $('camera').hidden = true; }
   quadro(0);
   document.body.classList.add('pronto'); $('entrar').disabled = false; $('entrar').textContent = rotulo(); $('estado').textContent = ajuda;
-  window.claude?.hot?.snapshot?.(() => ({ veste, quem, p: { x: j.x, y: j.y, z: j.z, yaw: j.yaw, pitch: j.pitch } }));
+  window.claude?.hot?.snapshot?.(() => ({ vencidas, veste, quem, p: { x: j.x, y: j.y, z: j.z, yaw: j.yaw, pitch: j.pitch } }));
   let ant = performance.now(), lento = 0, manual = false;
   rend.setAnimationLoop(t => { if (manual) return; if (ilha) { ant = t; return; } const dt = Math.min(.05, Math.max(0, (t - ant) / 1000)); lento = lento * .97 + (t - ant) * .03; ant = t;
     if (lento > 30 && pr > .7) { pr = Math.max(.7, pr * .85); rend.setPixelRatio(pr); tamanho(); lento = 16; } // baixa a resolução se o aparelho não aguenta
     quadro(dt); });
-  window.__m = { abrirCriador, trocarHeroi, get quem() { return quem; }, set quem(v) { quem = v; }, mundo, j, rend, cena, cam, mobs, combate, get heroi() { return heroi; }, vestirArmadura, alternarCamera, recortar, chegar, irParaIlha, irPara, quadro, ambiente, mover, chao, parar: () => { manual = true; } };
+  window.__m = { get vencidas() { return vencidas; }, get veste() { return veste; }, abrirCriador, trocarHeroi, get quem() { return quem; }, set quem(v) { quem = v; }, mundo, j, rend, cena, cam, mobs, combate, get heroi() { return heroi; }, vestirArmadura, alternarCamera, recortar, chegar, irParaIlha, irPara, quadro, ambiente, mover, chao, parar: () => { manual = true; } };
 }
 const falha = e => { console.error(e); $('estado').textContent = 'Não consegui abrir a masmorra: ' + (e?.message || e) + '. Este aparelho precisa de WebGL 2.'; };
 const comecar = d => iniciar(d || {}).catch(falha);

@@ -42,6 +42,9 @@ function pose(mov, t) { // primeira pessoa: mão recolhida para caber na tela
 // os efeitos foram feitos para uma etapa final de cor que a masmorra não tem: cada um passa a aplicá-la
 const finalizar = o => o.traverse(x => { for (const m of [x.material].flat()) if (m?.isShaderMaterial && !m.userData.fim) { m.userData.fim = true; const f = m.fragmentShader, i = f.lastIndexOf('}'); m.fragmentShader = f.slice(0, i) + '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n' + f.slice(i); } });
 
+// defesa de cada nível de armadura; 100 de defesa corta o dano pela metade
+export const DEFESA = [0, 15, 35, 60, 90], recebido = d => 100 / (100 + d);
+
 export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoCair, aoLimpar }) {
   const env = new THREE.PMREMGenerator(rend).fromScene(new RoomEnvironment(), .04).texture;
   const fx = new EfeitosCombate(cena); fx.luz.removeFromParent(); fx.luz.distance = 9; cena.add(fx.luz); finalizar(fx.grupo); // luz sempre na cena: ligar e desligar recompilaria tudo
@@ -50,7 +53,7 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
   const vista = new THREE.Group(), apoio = new THREE.Group(), mao = new THREE.Group(); cena.add(vista); vista.add(apoio); apoio.add(mao);
   apoio.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, -1), V(0, 1, 0), V(1, 0, 0))); apoio.position.set(.3, -.42, -.62);
   let heroi = null; const fora = () => heroi?.grupo.visible, forca = t => { const fim = MOV[atual.mov].k.at(-1)[0]; return THREE.MathUtils.smoothstep(t, 0, .13) * (1 - THREE.MathUtils.smoothstep(t, fim - .35, fim)); };
-  const espadas = {}, auras = {}, cargas = {}; let el = 'fogo', atual = null, t = 99, trava = 0, vida = VIDA, folga = 0, calma = 0, alvoHud = null, tHud = 0, relogio = 0, vivo = true;
+  const espadas = {}, auras = {}, cargas = {}; let el = 'fogo', atual = null, t = 99, trava = 0, vida = VIDA, folga = 0, calma = 0, alvoHud = null, tHud = 0, relogio = 0, vivo = true, defesa = 0;
   const carregador = new GLTFLoader(), falhas = [];
   for (const e in ESPADAS) {
     const l = Array.from({ length: 40 }, () => [V(Math.random() * .08 - .04, .2 + Math.random() * .75, Math.random() * .03 - .015), V().randomDirection().multiplyScalar(.09), Math.random() * 2, .5 + Math.random() * .8, .005 + Math.random() * .008]);
@@ -104,7 +107,7 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
     l.forEach((q, i) => { const v = a.dano * (i ? .6 : 1) * (.9 + Math.random() * .2); mobs.ferir(q.m, v, ATORDOA[a.id]); numero(v, V(q.p.x, Math.min(q.m.h * .75, 3.2), q.p.z)); alvoHud = q.m; tHud = 5; });
     if (l.length) som?.('acerto'); return l.length;
   }
-  function ferir(dano, m) { if (!vivo || folga > 0) return; vida -= dano; folga = .35; calma = 4; $('ferida').style.opacity = Math.min(1, .45 + dano / 40); som?.('dor'); if (vida <= 0) { vida = 0; vivo = false; parar(); aoCair?.(m); } }
+  function ferir(dano, m) { if (!vivo || folga > 0) return; dano *= recebido(defesa); vida -= dano; folga = .35; calma = 4; $('ferida').style.opacity = Math.min(1, .45 + dano / 40); som?.('dor'); if (vida <= 0) { vida = 0; vivo = false; parar(); aoCair?.(m); } }
   function parar() { atual = null; t = 99; trava = 0; fx.parar(); fx.luz.intensity = 0; }
   function renascer() { vida = VIDA; vivo = true; folga = 1.5; parar(); for (const k in cargas) cargas[k] = 0; mobs.reiniciar(); }
 
@@ -129,5 +132,5 @@ export function criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som, aoC
     for (const n of numeros) { if (n.t > 1) { if (n.s.style.display !== 'none') n.s.style.display = 'none'; continue; } n.t += dt; ve.copy(n.p); ve.y += n.t * .8; ve.project(cam); n.s.style.display = ve.z < 1 ? 'block' : 'none'; n.s.style.opacity = Math.min(1, 2 - n.t * 2); n.s.style.transform = `translate(${(ve.x + 1) / 2 * innerWidth}px,${(1 - ve.y) / 2 * innerHeight}px)`; }
   }
   equipar(el);
-  return { quadro, atacar, equipar, ferir, renascer, recomecar, mobMorreu, abrir, barreiras, falhas, fx, mao, alvos, set heroi(h) { heroi = h; }, get vida() { return vida; }, set vida(v) { vida = v; }, get vivo() { return vivo; }, get el() { return el; }, get ocupado() { return trava > 0; }, cargas };
+  return { quadro, atacar, equipar, ferir, renascer, recomecar, mobMorreu, abrir, barreiras, falhas, fx, mao, alvos, set heroi(h) { heroi = h; }, get defesa() { return defesa; }, set defesa(v) { defesa = v; }, get vida() { return vida; }, set vida(v) { vida = v; }, get vivo() { return vivo; }, get el() { return el; }, get ocupado() { return trava > 0; }, cargas };
 }

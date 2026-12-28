@@ -24,6 +24,11 @@ Para jogar, sirva a raiz do repositório e abra http://localhost:8000/masmorra/:
 
     python -m http.server
 
+### Armadura por sala
+
+Vencer a sala n, em ordem, entrega o nível n + 1 nos quatro elementos (defesa 0, 15, 35, 60, 90; dano recebido = 100 / (100 + defesa)).
+Os mobs das salas seguintes batem mais forte (`REFORCO` em `mobs.js`). O menu só abre salas já alcançadas; o progresso fica no navegador.
+
 ### Criador de personagem
 
 `personagem/` tem o criador (corpo, rosto, cabelo, maquiagem) e `corpo.js`, que leva a receita para o jogo: troca o esqueleto do corpo

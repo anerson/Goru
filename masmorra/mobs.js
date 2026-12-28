@@ -44,6 +44,9 @@ function suavizar(o, h) {
   }
 }
 
+// cada sala bate mais forte, na conta da armadura que a sala anterior entrega
+const REFORCO = { 1: 1, 2: 1.15, 3: 1.6, 4: 1.6, 5: 1.9 };
+
 export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMorrer }) {
   const env = new THREE.PMREMGenerator(rend).fromScene(new RoomEnvironment(), .04).texture, LIMITE = toque ? 1 : 2;
   const carregador = new GLTFLoader().register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'imagem-simples' }; }); // sem fetch de blob
@@ -57,7 +60,7 @@ export function criarMobs({ cena, mundo, rend, toque, altura, ferirJogador, aoMo
     raiz.position.set(x, 0, z); raiz.rotation.y = yaw; raiz.scale.setScalar(h); raiz.name = tipo; a.grupo.add(raiz);
     const s = new THREE.Mesh(new THREE.PlaneGeometry(CORPO[tipo][0] * 1.25, CORPO[tipo][1] * 1.4).rotateX(-Math.PI / 2), sombra); s.position.y = .06 / h; raiz.add(s);
     m.circ = corpo(m).map(([x, z, r]) => ({ x, z, r: r * TRONCO, y1: 99, mob: true })); mundo.circulos.push(...m.circ);
-    const [vida, dano, vel] = FICHA[tipo === 'wolf' && h < 4 ? 'lobinho' : tipo]; Object.assign(m, { nome: NOMES[tipo], vida, vidaMax: vida, dano, vel, casa: [x, z, yaw], morto: false, tMorte: 0, aviso: 0, anda: 0, passada: 0, atordoado: 0, clarao: 0 });
+    const [vida, dano, vel] = FICHA[tipo === 'wolf' && h < 4 ? 'lobinho' : tipo]; Object.assign(m, { nome: NOMES[tipo], vida, vidaMax: vida, dano: dano * (REFORCO[m.area?.sala] || 1), vel, casa: [x, z, yaw], morto: false, tMorte: 0, aviso: 0, anda: 0, passada: 0, atordoado: 0, clarao: 0 });
     m.marca = new THREE.Group(); const cor = { color: 0xff3a1e, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     m.marca.add(new THREE.Mesh(aro, new THREE.MeshBasicMaterial({ ...cor, opacity: .9 })), new THREE.Mesh(disco, new THREE.MeshBasicMaterial({ ...cor, opacity: .22 }))); m.marca.visible = false; m.marca.position.y = .07; a.grupo.add(m.marca);
     lista.push(m);
