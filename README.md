@@ -11,18 +11,37 @@ Vinte armaduras originais, cinco por elemento, geradas por código em `armaduras
 | Raio (`raio`) | Faísca Veloz | Duelista do Trovão | Bastião da Tempestade | Arauto do Relâmpago | Imperador do Raio |
 | Espaço (`espaco`) | Andarilho Estelar | Cometa Rubro | Guardião do Horizonte | Astrônomo do Vazio | Senhor da Singularidade |
 
-- `armaduras/glb/leve/`: versões para jogo, de 14 a 34 mil triângulos, sem UV.
-- `armaduras/glb/`: versões completas, com UV, de 61 a 125 mil triângulos. Não ficam no git; gere com o comando abaixo.
+- `armaduras/vestir.js`: veste uma armadura em qualquer personagem com esqueleto Mixamo, com física na capa, no manto e no saiote.
+- `armaduras/heroi.js`: personagem provisório original, com Parado, Andar, Correr, Atacar e Pular.
+- `armaduras/glb/leve/`: versões para jogo, de 12 a 36 mil triângulos, sem UV.
+- `armaduras/glb/`: versões completas, com UV. Não ficam no git; gere com o comando abaixo.
 - `armaduras/index.html`: visualizador 3D (precisa de um servidor HTTP e de internet para o three.js).
 
 ```bash
 cd armaduras && npm install && npm run exportar
 ```
 
-### Uso na engine
+### Uso no three.js (0.180)
 
-Escala em metros, Y para cima, frente em +Z, corpo de 1,80 m em pose A. As armaduras não têm skin:
-cada peça é um nó com origem na articulação, e `extras.bone` traz o osso (nomes Mixamo, sem o prefixo
-`mixamorig`) em que ela deve ser presa. Os nós `FX_*` são os efeitos, animados pelo clipe `FX_Loop` (8 s).
+```js
+import { vestir } from './vestir.js';
 
-`node testar.mjs` confere a orientação das faces.
+const gltf = await new GLTFLoader().loadAsync('glb/leve/agua-5.glb');
+const eq = vestir(personagem, gltf.scene, gltf.animations);
+
+// a cada quadro, nesta ordem
+mixerDoPersonagem.update(dt);
+eq.atualizar(dt);
+
+eq.vento.set(0, 0, -12); // opcional, em coordenadas do mundo
+eq.tirar();              // troca de armadura
+```
+
+O personagem precisa olhar para +Z e ter os ossos do Mixamo (com ou sem o prefixo `mixamorig`). A altura e o
+comprimento de braços e pernas são ajustados sozinhos; a largura do corpo, não: um personagem muito musculoso
+pode atravessar as placas.
+
+### Testes
+
+- `node testar.mjs`: orientação das faces.
+- `node testar-corpo.mjs [elemento]`: encaixe, pés no chão e tecido contra as pernas em todas as animações, e GLB leve contra o código. Precisa dos GLB exportados.

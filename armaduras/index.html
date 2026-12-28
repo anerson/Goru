@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Armaduras elementais</title>
-<meta name="claude:search" content="Visualizador 3D de vinte armaduras de fantasia, cinco para cada elemento: água, fogo, raio e espaço. A pessoa escolhe o elemento e a armadura, gira, aproxima, separa as peças e liga ou desliga os efeitos animados. Tela cheia em cor escura do elemento. Também serve como galeria de personagens ou seletor de skins.">
+<meta name="claude:search" content="Visualizador 3D de vinte armaduras de fantasia, cinco para cada elemento: água, fogo, raio e espaço, vestidas em um personagem animado que anda, corre, ataca e pula. A pessoa escolhe a armadura, gira, separa as peças, liga os efeitos e pode abrir o próprio personagem em GLB ou FBX. Tela cheia em cor escura do elemento. Também serve como galeria de personagens ou seletor de skins.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Germania+One&family=Barlow:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#06303a;--ac:#5ff2ff;--ink:#f3f6f7}
@@ -22,6 +22,7 @@ button:hover{background:#ffffff1a}
 button:focus-visible{outline:3px solid var(--ac);outline-offset:1px}
 nav button[aria-pressed=true],.op button[aria-pressed=true]{background:var(--ac);color:#0b0b12}
 .op button{background:#0000004d}
+#aviso{opacity:.85}
 #lista{align-self:center;display:grid;gap:2px;margin:0;padding:0;list-style:none}
 #lista button{width:100%;font-weight:400;font-size:17px}
 #lista button[aria-pressed=true]{font:400 32px/1.05 "Germania One",Georgia,serif;color:var(--ac)}
@@ -33,7 +34,7 @@ nav button[aria-pressed=true],.op button[aria-pressed=true]{background:var(--ac)
  nav{justify-content:space-between;flex-wrap:nowrap}nav button{padding:8px 12px}
  #lista{grid-row:4;display:flex;overflow-x:auto;scroll-snap-type:x proximity}#lista li{flex:none;scroll-snap-align:start}
  #lista button,#lista button[aria-pressed=true]{font:600 16px/1.2 Barlow,system-ui,sans-serif;width:auto;background:#0000004d;margin-right:6px}
- .info{grid-row:5}.op{flex-wrap:nowrap;width:100%}.op button{flex:1;padding:8px 6px;font-size:14px;text-align:center}}
+ .info{grid-row:5;gap:8px}.op{flex-wrap:nowrap;width:100%}.op button{flex:1;padding:8px 6px;font-size:14px;text-align:center}}
 @media(prefers-reduced-motion:reduce){body{transition:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
@@ -45,12 +46,13 @@ nav button[aria-pressed=true],.op button[aria-pressed=true]{background:var(--ac)
   <nav id="elementos" aria-label="Elemento"></nav>
   <ul id="lista" aria-label="Armaduras do elemento"></ul>
   <div class="info">
-    <p aria-live="polite"><span id="classe"></span> <span id="texto">Carregando as armaduras…</span></p>
+    <p aria-live="polite"><span id="classe"></span> <span id="texto">Carregando as armaduras…</span> <span id="aviso"></span></p>
+    <div class="op" id="acoes" role="group" aria-label="Animação"></div>
     <div class="op">
-      <button id="girar" aria-pressed="true">Girar</button>
+      <button id="girar" aria-pressed="true">Giro</button>
       <button id="efeitos" aria-pressed="true">Efeitos</button>
-      <button id="corpo" aria-pressed="true">Manequim</button>
-      <button id="separar" aria-pressed="false">Separar peças</button>
+      <button id="separar" aria-pressed="false">Separar</button>
+      <button id="abrir" aria-describedby="aviso">Usar meu personagem</button><input id="arquivo" type="file" accept=".glb,.fbx" hidden>
     </div>
   </div>
 </main>
@@ -65,12 +67,14 @@ const { EffectComposer } = await import('three/addons/postprocessing/EffectCompo
 const { RenderPass } = await import('three/addons/postprocessing/RenderPass.js');
 const { UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js');
 const { OutputPass } = await import('three/addons/postprocessing/OutputPass.js');
-const { ELEMENTOS, CLASSES, criarArmadura, criarManequim, id } = await import('./armaduras.js');
+const { ELEMENTOS, CLASSES, criarArmadura, id } = await import('./armaduras.js');
+const { criarHeroi } = await import('./heroi.js');
+const { vestir } = await import('./vestir.js');
 
 const $ = i => document.getElementById(i), tela = $('tela');
 const COR = { agua: ['#06303a', '#5ff2ff'], fogo: ['#3a0d08', '#ffa04a'], raio: ['#17206b', '#ffe94a'], espaco: ['#160d2b', '#cda4ff'] };
 const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const est = { el: 'agua', i: 4, girar: !calmo, efeitos: true, corpo: true, separar: false };
+const est = { el: 'agua', i: 4, girar: !calmo, efeitos: true, separar: false, acao: calmo ? 'Parado' : 'Andar' };
 
 const r = new THREE.WebGLRenderer({ canvas: tela, antialias: true });
 r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
@@ -84,7 +88,7 @@ const contraE = new THREE.SpotLight('#fff', 60, 9, .7, .8), contraD = contraE.cl
 for (const l of [contraE, contraD]) { l.target.position.set(0, 1.1, 0); cena.add(l, l.target); }
 const chao = new THREE.Mesh(new THREE.CylinderGeometry(.85, .95, .08, 72), new THREE.MeshStandardMaterial({ roughness: .55, metalness: .4 })); chao.position.y = -.041; chao.receiveShadow = true;
 const aro = new THREE.Mesh(new THREE.TorusGeometry(.85, .006, 8, 96).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial());
-const boneco = criarManequim(); cena.add(sol, sol.target, chao, aro, boneco);
+cena.add(sol, sol.target, chao, aro);
 
 // Partículas do elemento: bolhas sobem, brasas ondulam, faíscas piscam, estrelas orbitam.
 const N = 260, sem = new Float32Array(N * 3); for (let k = 0; k < N * 3; k++) sem[k] = Math.random();
@@ -103,16 +107,14 @@ const comp = new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THR
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .42, .55, .82); comp.addPass(new RenderPass(cena, cam)); comp.addPass(bloom); comp.addPass(new OutputPass());
 const ctl = new OrbitControls(cam, tela); Object.assign(ctl, { enableDamping: true, enablePan: false, minDistance: 1.6, maxDistance: 9, minPolarAngle: .5, maxPolarAngle: 1.75, autoRotateSpeed: 1.4 });
 
-let atual, mix, abre = 0, pecas = [];
+let atual, eq, abre = 0, corpo, mixCorpo, tocando;
 const cache = new Map();
 function soltar(a) { a.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
 function mostrar() {
   const { el, i } = est, k = id(el, i), [fundo, ac] = COR[el], dados = ELEMENTOS[el].itens[i];
-  if (atual) cena.remove(atual);
+  eq?.tirar();
   if (!cache.has(k)) { cache.set(k, criarArmadura(el, i)); if (cache.size > 6) { const v = cache.keys().next().value; soltar(cache.get(v)); cache.delete(v); } }
-  atual = cache.get(k); cena.add(atual);
-  mix = new THREE.AnimationMixer(atual); mix.clipAction(atual.animations[0]).play();
-  pecas = atual.children.filter(o => !o.name.startsWith('FX_')); pecas.forEach(o => { o.userData.p0 ||= o.position.clone(); });
+  atual = cache.get(k); eq = vestir(corpo, atual); eq.pecas.forEach(o => { o.userData.p0 ||= o.position.clone(); }); vento();
   document.documentElement.style.setProperty('--bg', fundo); document.documentElement.style.setProperty('--ac', ac);
   cena.background.set(fundo); chao.material.color.set(fundo).multiplyScalar(1.6); aro.material.color.set(dados[6]); contraE.color.set(dados[6]); contraD.color.set(dados[4]);
   pm.uniforms.k.value = Object.keys(ELEMENTOS).indexOf(el); pm.uniforms.c.value.set(dados[6]);
@@ -123,15 +125,40 @@ function mostrar() {
   opcoes();
 }
 function opcoes() {
-  for (const o of ['girar', 'efeitos', 'corpo', 'separar']) $(o).setAttribute('aria-pressed', est[o]);
-  ctl.autoRotate = est.girar; pontos.visible = est.efeitos; boneco.visible = est.corpo && !est.separar;
-  atual.children.forEach(o => { if (o.name.startsWith('FX_')) o.visible = est.efeitos && !est.separar; });
+  for (const o of ['girar', 'efeitos', 'separar']) $(o).setAttribute('aria-pressed', est[o]);
+  ctl.autoRotate = est.girar; pontos.visible = est.efeitos; corpo.traverse(o => { if (o.isSkinnedMesh && !o.name.startsWith('Capa') && !o.name.startsWith('Saia')) o.visible = !est.separar; });
+  $('acoes').innerHTML = corpo.animations.slice(0, 8).map((c, j) => `<button id="ac-${j}" aria-pressed="${c.name === est.acao}"></button>`).join(''); corpo.animations.slice(0, 8).forEach((c, j) => { $('ac-' + j).textContent = c.name; });
+  eq.pecas.forEach(o => { if (o.name.startsWith('FX_')) o.visible = est.efeitos && !est.separar; });
 }
+function tocar(nome, mescla = .25) {
+  const c = corpo.animations.find(x => x.name === nome) || corpo.animations[0]; if (!c) return; est.acao = c.name;
+  const a = mixCorpo.clipAction(c); if (a !== tocando) { a.reset().fadeIn(tocando ? mescla : 0).play(); tocando?.fadeOut(mescla); tocando = a; } if (eq) vento();
+}
+const vento = () => eq.vento.set(0, 0, /corr|run/i.test(est.acao) ? -16 : /andar|walk/i.test(est.acao) ? -5 : 0);
+function trocarCorpo(novo) { // normaliza para 1,80 m com os pés no chão
+  const b = new THREE.Box3().setFromObject(novo, true), h = b.max.y - b.min.y, g = new THREE.Group(), s = 1.8 / h; g.add(novo); g.scale.setScalar(s); g.position.set(-(b.min.x + b.max.x) / 2 * s, -b.min.y * s, 0);
+  novo.traverse(o => { if (o.isMesh) o.castShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; });
+  const antigo = corpo, base = corpo?.parent, eqAntigo = eq; eqAntigo?.tirar(); eq = null;
+  cena.add(g); corpo = novo; mixCorpo = new THREE.AnimationMixer(novo); tocando = null; 
+  try { if (atual) mostrar(); tocar(est.acao); if (atual) opcoes(); base?.removeFromParent(); }
+  catch (e) { g.removeFromParent(); corpo = antigo; mixCorpo = new THREE.AnimationMixer(antigo); tocando = null; if (atual) { mostrar(); tocar(est.acao); opcoes(); } throw e; }
+}
+$('abrir').onclick = () => $('arquivo').click();
+$('arquivo').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; $('aviso').textContent = 'Abrindo…';
+  try {
+    const d = await f.arrayBuffer(); let o;
+    if (/\.fbx$/i.test(f.name)) o = new (await import('three/addons/loaders/FBXLoader.js')).FBXLoader().parse(d, '');
+    else { const g = await new (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader().parseAsync(d, ''); o = g.scene; o.animations = g.animations; }
+    trocarCorpo(o); $('aviso').textContent = 'Personagem: ' + f.name;
+  } catch (x) { console.warn(x); $('aviso').textContent = 'Não deu para vestir este arquivo. ' + (x.message || ''); }
+};
+$('acoes').onclick = e => { const b = e.target.closest('button'); if (b) { tocar(b.textContent); opcoes(); $(b.id).focus(); } };
 function ir(el, i, foco) { est.el = el; est.i = (i + 5) % 5; history.replaceState(null, '', '#' + id(el, est.i)); mostrar(); if (foco) $(foco)?.focus(); $('it-' + est.i).scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 function doHash() { const m = location.hash.match(/^#(agua|fogo|raio|espaco)-([1-5])$/); if (m) { est.el = m[1]; est.i = m[2] - 1; } mostrar(); }
 $('elementos').onclick = e => { const b = e.target.closest('button'); if (b) ir(b.id.slice(3), est.i, b.id); };
 $('lista').onclick = e => { const b = e.target.closest('button'); if (b) ir(est.el, +b.id.slice(3), b.id); };
-for (const o of ['girar', 'efeitos', 'corpo', 'separar']) $(o).onclick = () => { est[o] = !est[o]; opcoes(); };
+for (const o of ['girar', 'efeitos', 'separar']) $(o).onclick = () => { est[o] = !est[o]; opcoes(); };
 addEventListener('keydown', e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); ir(est.el, est.i + d, document.activeElement?.id.startsWith('it-') ? 'it-' + (est.i + d + 5) % 5 : ''); } });
 addEventListener('hashchange', doHash);
 
@@ -140,12 +167,14 @@ function medir() {
   cam.aspect = w / h; if (!fino) cam.setViewOffset(w, h, -Math.min(120, w * .08), 0, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix();
   const d = Math.max(4.7, 3.7 / Math.max(.45, Math.min(cam.aspect, 1))); const v = cam.position.clone().sub(ctl.target); if (v.lengthSq() < .01) v.set(.42, .12, 1); ctl.target.set(0, .98, 0); cam.position.copy(ctl.target).add(v.setLength(d)); ctl.update();
 }
-cam.position.copy(ctl.target); medir(); addEventListener('resize', medir); doHash();
+cam.position.copy(ctl.target); medir(); addEventListener('resize', medir); trocarCorpo(criarHeroi()); doHash(); tocar(est.acao); opcoes();
 const rel = new THREE.Clock(); let T = 0;
 r.setAnimationLoop(() => {
-  const dt = Math.min(.05, rel.getDelta()); if (!calmo) { mix.update(dt); T += dt; } pm.uniforms.t.value = T + 20;
+  const dt = Math.min(.05, rel.getDelta()); if (!calmo) T += dt; pm.uniforms.t.value = T + 20;
   abre += ((est.separar ? 1 : 0) - abre) * (calmo ? 1 : 1 - Math.exp(-dt * 7));
-  for (const o of pecas) { const p = o.userData.p0; o.position.set(p.x * (1 + abre * 1.1), 1 + (p.y - 1) * (1 + abre * .38), p.z + (o.name === 'Capa' ? -abre * .5 : 0)); }
+  if (!est.separar) mixCorpo.update(dt);
+  for (const o of eq.pecas) { const p = o.userData.p0; o.position.set(p.x * (1 + abre * 1.1), p.y + (p.y - 1) * abre * .38, p.z + (o.name === 'Capa' ? -abre * .5 : 0)); }
+  eq.atualizar(dt, !calmo);
   ctl.update(); comp.render();
 });
 } catch (e) { falha(e); }

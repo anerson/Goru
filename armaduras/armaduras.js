@@ -256,11 +256,32 @@ const MOTIVO = {
 
 /* ---------- peças ---------- */
 class Peca {
-  constructor(nome, osso, origem, giro = 0) { Object.assign(this, { nome, osso, origem, giro, partes: [] }); }
+  constructor(nome, osso, origem, giro = 0) { Object.assign(this, { nome, osso, origem, giro, partes: [], juntas: [], dados: {} }); }
   // mundo=true: geometria em coordenadas do corpo; senão, já no espaço local da articulação
   add(g, mat, mundo = false) {
     for (const x of [].concat(g)) { if (mundo) x.translate(-this.origem.x, -this.origem.y, -this.origem.z); this.partes.push([indexada(x), mat]); }
     return this;
+  }
+  // Cria juntas de mola ao longo da superfície f(u,v) e devolve a função que pesa a geometria (coordenadas do corpo).
+  // tipo: { rigidez, freio, peso, raio, limite }
+  flexivel(f, colunas, linhas, tipo) {
+    const base = this.juntas.length, U = c => colunas === 1 ? .5 : c / (colunas - 1);
+    for (let c = 0; c < colunas; c++) for (let l = 0; l < linhas; l++)
+      this.juntas.push({ pos: f(U(c), l / linhas).clone().sub(this.origem), fim: f(U(c), (l + 1) / linhas).clone().sub(this.origem), pai: l ? this.juntas.length - 1 : -1, tipo });
+    const nu = colunas === 1 ? 8 : 60, nv = 24, am = [];
+    for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) am.push([f(j / nu, i / nv), j / nu, i / nv]);
+    return g => {
+      const P = g.attributes.position, si = [], sw = [], q = V();
+      for (let k = 0; k < P.count; k++) {
+        q.fromBufferAttribute(P, k); let m = 1e9, a; for (const x of am) { const d = q.distanceToSquared(x[0]); if (d < m) { m = d; a = x; } }
+        const c = a[1] * (colunas - 1), l = min(linhas - 1, max(0, a[2] * linhas - .5)), c0 = c | 0, l0 = l | 0, c1 = min(colunas - 1, c0 + 1), l1 = min(linhas - 1, l0 + 1), fc = c - c0, fl = l - l0;
+        const w = {}; // sem ossos repetidos nem pesos zerados, como o glTF exige
+        for (const [cc, ll, v] of [[c0, l0, (1 - fc) * (1 - fl)], [c1, l0, fc * (1 - fl)], [c0, l1, (1 - fc) * fl], [c1, l1, fc * fl]]) if (v > 1e-4) { const o = base + 1 + cc * linhas + ll; /* 0 é a raiz */ w[o] = (w[o] || 0) + v; }
+        const e = Object.entries(w), t = e.reduce((a, x) => a + x[1], 0);
+        for (let n = 0; n < 4; n++) { si.push(e[n] ? +e[n][0] : 0); sw.push(e[n] ? e[n][1] / t : 0); }
+      }
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); return g;
+    };
   }
   por(lista, p, dir, curva, mundo = false) { // encaixa um ornamento: +Y -> dir, +X -> curva
     const y = dir.clone().normalize(), z = curva.clone().cross(y).normalize(), x = y.clone().cross(z);
@@ -280,20 +301,36 @@ class Peca {
   }
   no(mats) {
     const n = new THREE.Group(); n.name = this.nome; n.position.copy(this.origem); n.rotation.z = this.giro;
-    if (this.osso) n.userData = { bone: this.osso };
+    if (this.osso) n.userData = { bone: this.osso, ...this.dados };
+    const ossos = this.juntas.map((j, i) => { const b = new THREE.Bone(); b.name = `${this.nome}_j${i}`; b.userData = { mola: { ...j.tipo, fim: j.fim.clone().sub(j.pos).toArray() } }; return b; });
+    const tronco = new THREE.Bone(); tronco.name = `${this.nome}_raiz`; if (ossos.length) n.add(tronco);
+    this.juntas.forEach((j, i) => { const pai = j.pai < 0 ? tronco : ossos[j.pai]; ossos[i].position.copy(j.pos); if (j.pai >= 0) ossos[i].position.sub(this.juntas[j.pai].pos); pai.add(ossos[i]); });
+    const esq = ossos.length && new THREE.Skeleton([tronco, ...ossos], [new THREE.Matrix4(), ...this.juntas.map(j => new THREE.Matrix4().makeTranslation(-j.pos.x, -j.pos.y, -j.pos.z))]);
     const por = {};
     for (const [g, m] of this.partes) {
       const c = new THREE.BufferGeometry(); // só os atributos comuns
-      for (const a of ['position', 'normal', 'uv']) c.setAttribute(a, g.attributes[a]);
+      for (const a of ['position', 'normal', 'uv', ...(esq ? ['skinIndex', 'skinWeight'] : [])]) c.setAttribute(a, g.attributes[a]);
       c.setIndex([...g.index.array]); (por[m] ||= []).push(c);
     }
-    for (const m in por) { const k = new THREE.Mesh(mergeGeometries(por[m]), mats[m]); k.name = `${this.nome}_${m}`; k.castShadow = m !== 'energia'; n.add(k); }
+    for (const m in por) { const geo = mergeGeometries(por[m]), k = esq ? new THREE.SkinnedMesh(geo, mats[m]) : new THREE.Mesh(geo, mats[m]); if (esq) { k.bind(esq, new THREE.Matrix4()); k.frustumCulled = false; } k.name = `${this.nome}_${m}`; k.castShadow = m !== 'energia'; n.add(k); }
     return n;
   }
 }
 
 const OMBRO = V(.205, 1.445, -.005), BRACO = .56, CABECA = V(0, 1.69, .005);
 const COTOVELO = OMBRO.clone().add(V(sin(BRACO) * .27, -cos(BRACO) * .27)), QUADRIL = V(.095, .93, 0), JOELHO = V(.112, .5, 0);
+
+const MAO = COTOVELO.clone().add(V(sin(BRACO) * .262, -cos(BRACO) * .262)), PE = V(.112, .1, 0);
+// Posição das articulações para as quais as peças foram modeladas (nomes Mixamo).
+export const ESQUELETO = {
+  Hips: [V(0, .95, 0), null], Spine: [V(0, 1.04, 0), 'Hips'], Spine1: [V(0, 1.14, 0), 'Spine'], Spine2: [V(0, 1.26, 0), 'Spine1'],
+  Neck: [V(0, 1.5, -.008), 'Spine2'], Head: [V(0, 1.59, 0), 'Neck'],
+};
+for (const [l, s] of [['Left', 1], ['Right', -1]]) {
+  const e = p => V(p.x * s, p.y, p.z);
+  Object.assign(ESQUELETO, { [l + 'Shoulder']: [V(s * .05, 1.445, -.005), 'Spine2'], [l + 'Arm']: [e(OMBRO), l + 'Shoulder'], [l + 'ForeArm']: [e(COTOVELO), l + 'Arm'], [l + 'Hand']: [e(MAO), l + 'ForeArm'],
+    [l + 'UpLeg']: [e(QUADRIL), 'Hips'], [l + 'Leg']: [e(JOELHO), l + 'UpLeg'], [l + 'Foot']: [e(PE), l + 'Leg'], [l + 'ToeBase']: [V(s * .12, .03, .12), l + 'Foot'] });
+}
 
 export function materiais(cores) {
   const [metal, escuro, friso, tecido, brilho] = cores;
@@ -311,8 +348,6 @@ export function materiais(cores) {
 
 function peito(m, c) {
   const p = new Peca('Peitoral', 'Spine2', V(0, 1.3, 0)), pesado = c === 2 || c === 4, F = pesado ? .034 : .02;
-  p.add(placa((u, v) => noTorso(lerp(.93, 1.54, v), lerp(-PI, PI, u), .007), { nu: 40, nv: 24, esp: .003 }), 'malha', true);
-  p.add(varrer([V(0, 1.5, -.008), V(0, 1.56, -.004), V(0, 1.625, 0)], { w: t => .064 - .006 * t, h: t => .066 - .006 * t, lados: 18 }), 'malha', true); // gola da malha
   const lim = c === 0 ? 1.05 : 1.3, base = c === 0 ? 1.25 : 1.19;
   const frente = placa((u, v) => {
     const th = lerp(-lim, lim, u), k = abs(th) / lim;
@@ -328,10 +363,11 @@ function peito(m, c) {
   p.add(frente, 'metal', true).add(bf, 'friso', true).add(veios, 'brilho', true);
   const costas = placa((u, v) => { const th = PI + lerp(-1.25, 1.25, u), k = abs(u - .5) * 2; return noTorso(lerp(base - .04 * (1 - k), 1.475 - .02 * k ** 4, v), th, F); }, { nu: 32, nv: 12, esp: .012 });
   p.add(bordas(costas), 'friso', true).add(costas, 'metal', true);
-  // lâminas do abdômen, sobrepostas
+  // lâminas do abdômen, sobrepostas, em peça própria para a cintura dobrar
+  const ab = new Peca('Abdomen', 'Spine1', V(0, 1.12, 0));
   if (c !== 0) for (let i = 0; i < 3; i++) {
     const g = placa((u, v) => { const th = lerp(-1.2, 1.2, u), y0 = 1.03 + i * .05; return noTorso(y0 + v * .062 - .025 * cos(th * 1.3), th, .013 + .006 * (1 - v) + i * .002); }, { nu: 28, nv: 4, esp: .006 });
-    p.add(relevo(g, linhaV(0), .003), 'friso', true).add(g, i % 2 ? 'metal' : 'escuro', true);
+    ab.add(relevo(g, linhaV(0), .003), 'friso', true).add(g, i % 2 ? 'metal' : 'escuro', true);
   } else for (const s of [-1, 1]) { // correias cruzadas no Batedor
     const g = placa((u, v) => noTorso(lerp(1.02, 1.3, u) + (v - .5) * .03, s * lerp(-1.1, 1, u), .013), { nu: 28, nv: 2, esp: .005 }); p.add(g, 'tecido', true);
   }
@@ -347,7 +383,7 @@ function peito(m, c) {
     const g = placa((u, v) => { const th = PI + lerp(-2.25, 2.25, u), k = abs(u - .5) * 2; const [x, zz] = elipse(th, .105 + v * alt * .55, .1 + v * alt * .5, 2); return V(x, 1.475 + v * alt * (1 - k ** 3 * .75), zz - .012); }, { nu: 34, nv: 7, esp: .007 });
     p.add(relevo(g, linhaV(1), .005), 'friso', true).add(g, 'escuro', true);
   }
-  return p;
+  return c ? [p, ab] : [p];
 }
 
 function elmo(m, c) {
@@ -399,7 +435,8 @@ function elmo(m, c) {
 }
 
 function ombreira(m, c, forte) {
-  const p = new Peca('Ombreira_E', 'LeftShoulder', OMBRO.clone());
+  const p = new Peca('Ombreira_E', 'LeftShoulder', OMBRO.clone()); p.dados = { segue: .55 }; // acompanha parte do giro do braço
+ 
   const S = forte ? [.9, 1.18, 1.25, .95, 1.22][c] : .8, n = forte ? [1, 3, 4, 2, 3][c] : 1, giro = -.62;
   const pos = g => g.rotateZ(giro).translate(.02, .0, 0);
   for (let i = n; i >= 1; i--) { // lamelas descendo o braço
@@ -427,20 +464,19 @@ function braco(m, c) {
   p.add(relevo(g, vei, .0035), 'brilho').add(g, 'metal');
   const cot = cupula(.05 * k, .035 * k, .052 * k, .03, 1.5, { nu: 20, nv: 6 }); cot.rotateX(-PI / 2).translate(0, -.002, -.036); p.add(cot, c === 0 ? 'escuro' : 'friso');
   if (c) p.por(m.ponta([0, .13, .11, .1, .16][c], .02 * k), V(.05 * k, -.075, -.01), V(.75, .8, -.3), V(1, .3, 0));
-  // braço superior e mão
-  p.add(tubo([[.05, .049, .05], [.16, .054, .056], [.19, .055, .056]], -PI, PI, { nv: 4 }), 'escuro');
-  p.add(tubo([[-.02, .044, .045], [.05, .046, .047], [.24, .052, .054]], -PI, PI, { nv: 5, esp: .003 }), 'malha');
-  p.add(varrer([V(0, -.25), V(0, -.28), V(0, -.315), V(0, -.35)], { w: t => .024 + .008 * sin(t * PI), h: t => .032 + .012 * t, n: Z, lados: 10 }), 'malha');
-  const dorso = tubo([[-.35, .032, .045], [-.3, .035, .043], [-.258, .037, .037]], .35, PI - .35, { nu: 12, nv: 5, esp: .005 }); p.add(relevo(dorso, linhaV(0, 0, 1, 12), .003), 'friso').add(dorso, 'metal');
-  for (let i = 0; i < 4; i++) { const z = .033 - i * .022, l = [.07, .08, .076, .06][i]; p.add(varrer(suave([V(.004, -.342, z), V(.006, -.342 - l * .5, z), V(-.012, -.342 - l, z)], 7), { w: t => .0115 - .003 * t, lados: 7 }), i % 2 ? 'escuro' : 'metal'); }
-  p.add(varrer(suave([V(-.004, -.275, .036), V(-.006, -.31, .062), V(-.012, -.35, .066)], 7), { w: t => .013 - .003 * t, lados: 7 }), 'escuro');
-  return p;
+  const sup = new Peca('Braco_E', 'LeftArm', OMBRO.clone(), BRACO), mao = new Peca('Luva_E', 'LeftHand', MAO.clone(), BRACO);
+  const mv = (g, y) => g.translate(0, y, 0);
+  if (c) sup.add(mv(tubo([[.05, .049, .05], [.16, .054, .056], [.19, .055, .056]], -PI, PI, { nv: 4 }), -.27), 'escuro');
+  mao.add(mv(varrer([V(0, -.25), V(0, -.28), V(0, -.315), V(0, -.35)], { w: t => .024 + .008 * sin(t * PI), h: t => .032 + .012 * t, n: Z, lados: 10 }), .262), 'malha');
+  const dorso = tubo([[-.35, .032, .045], [-.3, .035, .043], [-.258, .037, .037]], .35, PI - .35, { nu: 12, nv: 5, esp: .005 }); mao.add(mv(relevo(dorso, linhaV(0, 0, 1, 12), .003), .262), 'friso').add(mv(dorso, .262), 'metal');
+  for (let i = 0; i < 4; i++) { const z = .033 - i * .022, l = [.07, .08, .076, .06][i]; mao.add(mv(varrer(suave([V(.004, -.342, z), V(.006, -.342 - l * .5, z), V(-.012, -.342 - l, z)], 7), { w: t => .0115 - .003 * t, lados: 7 }), .262), i % 2 ? 'escuro' : 'metal'); }
+  mao.add(mv(varrer(suave([V(-.004, -.275, .036), V(-.006, -.31, .062), V(-.012, -.35, .066)], 7), { w: t => .013 - .003 * t, lados: 7 }), .262), 'escuro');
+  return [sup, p, mao].filter(x => x.partes.length);
 }
 
 function perna(m, c) {
   const pes = c === 2 || c === 4, k = pes ? 1.16 : 1;
   const coxa = new Peca('Coxote_E', 'LeftUpLeg', QUADRIL.clone(), .04);
-  coxa.add(tubo([[-.46, .055, .058], [-.38, .06, .064], [-.1, .083, .088], [.02, .08, .088]], -PI, PI, { nv: 8, esp: .003 }), 'malha');
   if (c !== 3) {
     const g = tubo([[-.37, .068 * k, .073 * k], [-.24, .08 * k, .086 * k], [-.12, .09 * k, .095 * k]], c === 0 ? -.3 : -1.1, 2.4, { nv: 8 });
     coxa.add([[0], [1]].map(([v]) => relevo(g, linhaV(v), .0045)), 'friso').add([0, 1].map(u => relevo(g, linhaU(u), .0045)), 'friso').add(g, c === 0 ? 'escuro' : 'metal');
@@ -454,10 +490,11 @@ function perna(m, c) {
   if (c) p.por(m.ponta([0, .1, .1, .08, .14][c], .018 * k), V(0, .03, .068), V(0, 1, .35), V(0, 0, c === 2 ? 1 : -1));
   if (c === 1 || c === 4) p.por(m.ponta(.14, .02), V(.05, -.1, -.02), V(1, .9, -.5), V(0, 1, -.3));
   // sabatão em lamelas
-  p.add(varrer(suave([V(.0, -.44, -.055), V(.002, -.435, 0), V(.006, -.455, .08), V(.01, -.475, .175)], 14), { w: t => (.036 + .012 * sin(t * PI)) * k * (t > .93 ? .75 : 1), h: t => lerp(.052, .02, t), n: Y, lados: 12 }), 'escuro');
-  for (let i = 0; i < 4; i++) { const t = .2 + i * .2; p.add(varrer([V(.002, -.425 - t * .018, -.03 + t * .16), V(.004, -.434 - t * .024, -.03 + t * .16 + .055)], { w: (.049 - .003 * i) * k, h: .046 - i * .0075, n: Y, lados: 14 }), i % 2 ? 'metal' : 'friso'); }
-  const sola = varrer([V(.0, -.488, -.085), V(.002, -.488, .0), V(.006, -.488, .1), V(.01, -.488, .195)], { w: t => .042 + .01 * sin(t * PI), h: .011, n: Y, lados: 8 }); p.add(sola, 'malha');
-  return [coxa, p];
+  const bota = new Peca('Bota_E', 'LeftFoot', PE.clone()), sobe = g => g.translate(0, .4, 0);
+  bota.add(sobe(varrer(suave([V(.0, -.44, -.055), V(.002, -.435, 0), V(.006, -.455, .08), V(.01, -.475, .175)], 14), { w: t => (.036 + .012 * sin(t * PI)) * k * (t > .93 ? .75 : 1), h: t => lerp(.052, .02, t), n: Y, lados: 12 })), 'escuro');
+  for (let i = 0; i < 4; i++) { const t = .2 + i * .2; bota.add(sobe(varrer([V(.002, -.425 - t * .018, -.03 + t * .16), V(.004, -.434 - t * .024, -.03 + t * .16 + .055)], { w: (.049 - .003 * i) * k, h: .046 - i * .0075, n: Y, lados: 14 })), i % 2 ? 'metal' : 'friso'); }
+  const sola = varrer([V(.0, -.488, -.085), V(.002, -.488, .0), V(.006, -.488, .1), V(.01, -.488, .195)], { w: t => .042 + .01 * sin(t * PI), h: .011, n: Y, lados: 8 }); bota.add(sobe(sola), 'malha');
+  return [coxa, p, bota].filter(x => x.partes.length);
 }
 
 function cinto(m, c) {
@@ -465,28 +502,32 @@ function cinto(m, c) {
   const g = placa((u, v) => noTorso(.975 + v * .055, lerp(-PI, PI, u), .022), { nu: 44, nv: 4 });
   p.add([0, 1].map(v => relevo(g, linhaV(v, 0, 1, 44), .004)), 'friso', true).add(g, 'escuro', true);
   const z = noTorso(1, 0, .022).z + .008; p.add(anel(.032, .006, 28).translate(0, 1.002, z), 'friso', true); p.por(m.joia(.019), V(0, 1.002, z), Y, X, true);
+  // Tudo que balança abaixo da cintura fica em uma peça com juntas de mola.
+  const sa = new Peca('Saia', 'Hips', V(0, .98, 0)), PLACA = { rigidez: 26, freio: .3, peso: 1, raio: .012, limite: 1.2 }, PANO = { rigidez: 5, freio: .2, peso: 3, raio: .018, limite: .6 };
   const abas = c === 0 ? [[.95, .5, .2], [2.5, .4, .16]] : c === 3 ? [[.75, .4, .22]] : [[.62, .42, .26], [1.4, .42, .3], [2.25, .42, .25]];
   for (const [t, a, L] of abas) for (const s of [-1, 1]) for (let i = pes ? 1 : 0; i >= 0; i--) {
     const l = L * (pes ? 1.15 : 1) * (i ? 1 : pes ? .62 : 1);
     const q = placa((u, v) => { const th = s * t + lerp(-a, a, u), w = abs(u - .5) * 2, y = .995 - v * l * (1 - .28 * w ** 1.6); return noTorso(max(y, .8), th, .024 - i * .009 + v * l * .32).setY(y); }, { nu: 14, nv: 10, esp: .007 });
-    p.add([relevo(q, linhaV(1, 0, 1, 14), .0045), relevo(q, linhaU(0), .004), relevo(q, linhaU(1), .004)], 'friso', true);
-    if (!i) p.add(relevo(q, linhaU(.5, .2, .8), t => .0042 * sin(PI * t) + .001), 'brilho', true);
-    p.add(q, i ? 'escuro' : 'metal', true);
+    const pe = sa.flexivel(q.f, 1, 1, PLACA);
+    sa.add([relevo(q, linhaV(1, 0, 1, 14), .0045), relevo(q, linhaU(0), .004), relevo(q, linhaU(1), .004)].map(pe), 'friso', true);
+    if (!i) sa.add(pe(relevo(q, linhaU(.5, .2, .8), t => .0042 * sin(PI * t) + .001)), 'brilho', true);
+    sa.add(pe(q), i ? 'escuro' : 'metal', true);
   }
   if (c === 3) { // manto aberto na frente
     const q = placa((u, v) => { const th = lerp(.32 + .12, 2 * PI - .44, u), y = lerp(1.0, .1, v), f = .012 + v * .19 + v * .022 * sin(th * 13); return noTorso(max(y, .9), th, f).setY(y); }, { nu: 110, nv: 14, esp: .004 });
-    p.add([relevo(q, linhaV(1, 0, 1, 110), .006), relevo(q, linhaU(0), .006), relevo(q, linhaU(1), .006)], 'friso', true).add(relevo(q, linhaV(.92, 0, 1, 110), .003), 'brilho', true).add(q, 'tecido', true);
+    const pe = sa.flexivel(q.f, 10, 5, PANO);
+    sa.add([relevo(q, linhaV(1, 0, 1, 110), .006), relevo(q, linhaU(0), .006), relevo(q, linhaU(1), .006)].map(pe), 'friso', true).add(pe(relevo(q, linhaV(.92, 0, 1, 110), .003)), 'brilho', true).add(pe(q), 'tecido', true);
   }
   // pano frontal
-  if (c !== 0) { const L = [0, .34, .3, .75, .5][c], q = placa((u, v) => { const x = (u - .5) * .11 * (1 + v * .3), w = abs(u - .5) * 2; return V(x, .985 - v * L * (1 - .1 * w), .148 + .05 * sin(v * 1.8) + .006 * cos(u * 14) * v); }, { nu: 14, nv: 12, esp: .003 }); p.add([linhaU(0), linhaU(1), linhaV(1, 0, 1, 14)].map(l => relevo(q, l, .0035)), 'friso', true).add(q, 'tecido', true); }
-  return p;
+  if (c !== 0) { const L = [0, .34, .3, .75, .5][c], q = placa((u, v) => { const x = (u - .5) * .11 * (1 + v * .3), w = abs(u - .5) * 2; return V(x, .985 - v * L * (1 - .1 * w), .148 + .05 * sin(v * 1.8) + .006 * cos(u * 14) * v); }, { nu: 14, nv: 12, esp: .003 }), pe = sa.flexivel(q.f, 1, 4, PANO); sa.add([linhaU(0), linhaU(1), linhaV(1, 0, 1, 14)].map(l => pe(relevo(q, l, .0035))), 'friso', true).add(pe(q), 'tecido', true); }
+  return [p, sa];
 }
 
 function capa(c, m) {
   const p = new Peca('Capa', 'Spine2', V(0, 1.44, -.13)), meia = c === 1, L = meia ? .85 : 1.22;
   const q = placa((u, v) => { const a = meia ? -.02 : -.2, b = .2, k = 1 + v * (meia ? .35 : .75), x = lerp(a, b, u) * k + (meia ? v * .06 : 0); return V(x, 1.455 - v * L * (1 - (meia ? .16 * (1 - u) : .07 * abs(cos(u * PI)))), -.155 - v * .16 - .03 * sin(v * 3) + .022 * v ** .6 * sin(u * (meia ? 17 : 32)) - .05 * v * v); }, { nu: meia ? 36 : 64, nv: 22, esp: .004 });
-  p.add([linhaU(0, 0, 1, 22), linhaU(1, 0, 1, 22), linhaV(1, 0, 1, 60)].map(l => relevo(q, l, .0055)), 'friso', true).add(relevo(q, linhaV(.93, .02, .98, 60), .003), 'brilho', true).add(q, 'tecido', true);
-  for (const s of meia ? [1] : [-1, 1]) p.por(m.joia(.018), V(s * .15, 1.45, -.135), Y, X, true);
+  const pe = p.flexivel(q.f, meia ? 3 : 6, 6, { rigidez: 4, freio: .2, peso: 4, raio: .02, limite: .5 });
+  p.add([linhaU(0, 0, 1, 22), linhaU(1, 0, 1, 22), linhaV(1, 0, 1, 60)].map(l => pe(relevo(q, l, .0055))), 'friso', true).add(pe(relevo(q, linhaV(.93, .02, .98, 60), .003)), 'brilho', true).add(pe(q), 'tecido', true);
   return p;
 }
 
@@ -500,7 +541,7 @@ function efeitos(m, el, c, mats, raiz, trilhas) {
 
   // satélites em volta do corpo
   const qtd = [4, 5, 4, 6, 8][c], R = [.42, .5, .56, .58, .72][c];
-  const orb = no('FX_Orbita', V(0, 1.05, 0), 'Hips'); gira(orb, Y, 1);
+  const orb = no('FX_Orbita', V(0, 1.05, 0), 'Root'); gira(orb, Y, 1);
   for (let i = 0; i < qtd; i++) {
     const a = i / qtd * 2 * PI, n = no(`FX_Satelite_${i + 1}`, V(sin(a) * R, .32 * sin(i * 2.4), cos(a) * R), null, orb); boia(n, .05, i * 1.3); n.rotation.y = a;
     encher(n, p => p.por(m.orbe([.018, .02, .022, .02, .026][c] * (i % 2 ? .7 : 1.15)), V(), Y, X));
@@ -530,7 +571,7 @@ function efeitos(m, el, c, mats, raiz, trilhas) {
       p.por(m.ponta(.2, .035), V(), V(.8, 1, -.1), V(1, -.3, 0));
       const g = (s > 0 ? p : p.espelho(p.nome)).no(mats); [...g.children].forEach(x => n.add(x));
     }
-    const e = no('FX_Espiral', V(0, 0, 0), 'Hips'); gira(e, Y, -1);
+    const e = no('FX_Espiral', V(0, 0, 0), 'Root'); gira(e, Y, -1);
     encher(e, p => { for (const f of [0, PI]) {
       const N = el === 'raio' ? 34 : 90, pts = Array.from({ length: N + 1 }, (_, i) => { const t = i / N, a = f + t * 2 * PI * 1.25, r = .5 - .1 * sin(t * PI) + (el === 'raio' ? .5 : 1) * m.fita(t, i); return V(sin(a) * r, .12 + t * 1.25 + m.fita(t, i) * .6, cos(a) * r); });
       const w = el === 'agua' ? .03 : el === 'fogo' ? .034 : el === 'raio' ? .012 : .008;
@@ -545,8 +586,8 @@ export function criarArmadura(el, i) {
   const [nome, , ...cores] = ELEMENTOS[el].itens[i], m = MOTIVO[el], mats = materiais(cores), raiz = new THREE.Group();
   raiz.name = `Armadura_${id(el, i)}`; raiz.userData = { nome, elemento: el, classe: CLASSES[i] };
   const dir = (p, o) => p.espelho(p.nome.replace('_E', '_D'), o || p.osso.replace('Left', 'Right'));
-  const br = braco(m, i), [cx, gr] = perna(m, i), oe = ombreira(m, i, true);
-  const pecas = [elmo(m, i), peito(m, i), oe, i === 1 ? dir(ombreira(m, i, false)) : dir(oe), br, dir(br), cinto(m, i), cx, dir(cx), gr, dir(gr)];
+  const pares = [...braco(m, i), ...perna(m, i)], oe = ombreira(m, i, true);
+  const pecas = [elmo(m, i), ...peito(m, i), oe, i === 1 ? dir(ombreira(m, i, false)) : dir(oe), ...cinto(m, i), ...pares, ...pares.map(p => dir(p))];
   if (i === 1 || i === 4) pecas.push(capa(i, m));
   pecas.forEach(p => raiz.add(p.no(mats)));
   const trilhas = []; efeitos(m, el, i, mats, raiz, trilhas);
@@ -554,19 +595,16 @@ export function criarArmadura(el, i) {
   return raiz;
 }
 
-// Corpo neutro, só para referência de escala. Não entra no GLB das armaduras.
-export function criarManequim() {
-  const g = new THREE.Group(); g.name = 'Manequim';
-  const mat = new THREE.MeshStandardMaterial({ color: '#3b3a40', roughness: .8, metalness: .05, name: 'Manequim' });
-  const a = (geo, p) => { const k = new THREE.Mesh(geo, mat); if (p) k.position.copy(p); k.castShadow = true; g.add(k); return k; };
-  a(placa((u, v) => noTorso(lerp(.86, 1.56, v), lerp(-PI, PI, u), 0), { nu: 32, nv: 24, esp: .003 }));
-  const cab = esfera(1, 28); cab.scale(.086, .12, .102); a(cab, CABECA);
-  a(varrer([V(0, 1.5, -.008), V(0, 1.62, 0)], { w: .05, lados: 14 }));
-  for (const s of [-1, 1]) {
-    const o = OMBRO.clone().setX(s * OMBRO.x), c = COTOVELO.clone().setX(s * COTOVELO.x), d = c.clone().sub(o).normalize(), pu = c.clone().addScaledVector(d, .27);
-    a(varrer([o, c, pu, pu.clone().addScaledVector(d, .09)], { w: t => lerp(.045, .026, t), lados: 12 })); a(esfera(.05), o);
-    a(varrer([V(s * QUADRIL.x, QUADRIL.y, 0), V(s * JOELHO.x, JOELHO.y, 0), V(s * .112, .06, 0)], { w: t => lerp(.078, .034, t), lados: 14 }));
-    a(varrer([V(s * .112, .045, -.04), V(s * .118, .03, .15)], { w: .035, h: .025, n: Y, lados: 10 }));
+// Malha do corpo em partes, com os ossos que influenciam cada uma. Usada por heroi.js.
+export function partesDoCorpo() {
+  const r = [[placa((u, v) => noTorso(lerp(.86, 1.56, v), lerp(-PI, PI, u), .005), { nu: 32, nv: 28, esp: .003 }), ['Hips', 'Spine', 'Spine1', 'Spine2']],
+    [esfera(1, 28).scale(.086, .12, .102).translate(CABECA.x, CABECA.y, CABECA.z), ['Head']],
+    [varrer(Array.from({ length: 7 }, (_, i) => V(0, 1.48 + i * .025, -.006)), { w: .058, lados: 16 }), ['Spine2', 'Neck', 'Head']]];
+  for (const [l, s] of [['Left', 1], ['Right', -1]]) {
+    const e = p => V(s * p.x, p.y, p.z), reta = (a, b, n) => Array.from({ length: n }, (_, i) => e(a.clone().lerp(b, i / (n - 1))));
+    r.push([varrer([...reta(OMBRO, COTOVELO, 9), ...reta(COTOVELO, MAO, 9).slice(1)], { w: t => lerp(.05, .029, t), lados: 14 }), [l + 'Arm', l + 'ForeArm']], [esfera(.053).translate(s * OMBRO.x, OMBRO.y, OMBRO.z), [l + 'Shoulder', l + 'Arm']]);
+    r.push([varrer([...reta(V(QUADRIL.x, .95), JOELHO, 11), ...reta(JOELHO, V(.112, .06), 9).slice(1)], { w: t => lerp(.082, .034, t), lados: 16 }), ['Hips', l + 'UpLeg', l + 'Leg', l + 'Foot']]);
+    r.push([varrer([e(V(.112, .05, -.04)), e(V(.115, .045, .05)), e(V(.118, .03, .15))], { w: .034, h: .025, n: Y, lados: 10 }), [l + 'Foot', l + 'ToeBase']]);
   }
-  return g;
+  return r.map(([g, o]) => [indexada(g), o]);
 }
