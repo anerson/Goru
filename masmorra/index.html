@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Masmorra gótica</title>
-<meta name="claude:search" content="Masmorra gótica em 3D em primeira pessoa no navegador. O personagem nasce numa ilha tropical, atravessa um portal e anda por cinco salas com lobos, ursos, guerreiros e uma chefe na catedral; todos viram para a pessoa e atacam com efeitos. Visual escuro de pedra, abóbadas, vitrais e estátuas. Também: dungeon walkthrough, level design, fase de RPG.">
+<meta name="claude:search" content="Masmorra gótica em 3D em primeira pessoa no navegador. O personagem nasce numa ilha tropical, atravessa um portal e anda por cinco salas com lobos, ursos, guerreiros e uma chefe na catedral; todos perseguem e atacam com efeitos. A pessoa luta com quatro espadas elementais, cinco golpes cada, e cada sala limpa abre a próxima. Visual escuro de pedra, abóbadas, vitrais e estátuas. Também: dungeon walkthrough, level design, fase de RPG.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600;700&display=swap">
 <style>
@@ -32,9 +32,23 @@ body:not(.pronto) #salas{visibility:hidden}
 #alav i{position:absolute;inset:30px;border-radius:50%;background:#efe4cf66}
 body:not(.jogo) #alav{display:none!important}
 #ilha{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2}#pular{position:fixed;top:12px;right:12px;z-index:3;display:none}.na-ilha #pular{display:block}
+#esq{position:fixed;left:12px;top:12px;flex-direction:column;gap:8px;width:min(300px,calc(100vw - 174px))}
+.barra{height:16px;background:#0a0c12cc;border:1px solid #6d6250}.barra i{display:block;height:100%;background:var(--brasa)}
+#espadas{display:flex;flex-wrap:wrap;gap:6px}#espadas button{padding:6px 10px;font-size:16px}#espadas [aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 -3px var(--c)}
+kbd{font:inherit;font-size:14px;opacity:.75}
+#golpes{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);gap:8px}#golpes button{position:relative;overflow:hidden;width:112px;min-height:58px;padding:6px;font-size:15px;border-color:var(--c)}
+#golpes i{position:absolute;inset:auto 0 0;background:#000000b8;pointer-events:none}#golpes b,#golpes kbd{position:relative;display:block}
+#alvo{position:fixed;top:14px;left:50%;width:min(340px,34vw);transform:translateX(-50%);flex-direction:column;text-align:center;visibility:hidden;pointer-events:none;text-shadow:0 1px 6px #000}
+#danos{position:fixed;inset:0;pointer-events:none;overflow:hidden}#danos span{position:absolute;left:0;top:0;display:none;font-weight:700;font-size:26px;color:#ffe08a;text-shadow:0 2px 4px #000}
+#ferida{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 120px 30px #b01008}
+#fim{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#0a0c12d9;z-index:1}.fim #fim{display:flex}.fim #capa{display:none}#fim p{margin:0}
+@media(pointer:coarse){#golpes{left:auto;right:10px;transform:none;display:none;grid-template-columns:repeat(2,96px);gap:6px}.jogo #golpes{display:grid}#golpes button{width:auto;min-height:50px;font-size:14px}#golpes button:first-child{grid-column:1/3;min-height:62px;font-size:18px}kbd{display:none!important}}
+@media(max-width:1000px){#alvo{top:176px;width:min(300px,60vw)}}
+@media(pointer:coarse){#runas{display:none}}
 @media(max-width:600px){#mapa{width:138px;height:84px}}
+@media(max-height:480px){#mapa{width:100px;height:61px}#esq{width:240px}#alvo{top:12px;width:210px}#golpes button{min-height:44px!important}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","mobs/":"../mobs/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","mobs/":"../mobs/","espada/":"../espada/"}}</script>
 </head>
 <body>
 <canvas id="tela" aria-label="Vista em primeira pessoa da masmorra"></canvas>
@@ -44,10 +58,16 @@ body:not(.jogo) #alav{display:none!important}
   <button id="entrar" disabled>Carregando</button>
   <div id="salas"></div>
 </div>
-<div id="topo" class="hud"><canvas id="mapa" width="368" height="224" aria-label="Mapa"></canvas><div><button id="runas" aria-pressed="true">Spawns</button><button id="menu">Menu</button></div></div>
+<div id="topo" class="hud"><canvas id="mapa" width="368" height="224" aria-label="Mapa"></canvas><div><button id="runas" aria-pressed="false">Spawns</button><button id="menu">Menu</button></div></div>
 <div id="placa" class="hud"><span id="sala"></span><span id="uso"></span></div>
+<div id="ferida"></div>
+<div id="danos"></div>
 <div id="mira" class="hud"></div>
+<div id="esq" class="hud"><div id="vida" class="barra" role="meter" aria-label="Sua vida" aria-valuemin="0" aria-valuemax="100"><i></i></div><div id="espadas"></div></div>
+<div id="alvo" class="hud"><span></span><div class="barra"><i></i></div></div>
+<div id="golpes" class="hud"></div>
 <div id="alav"><i></i></div>
+<div id="fim" role="alertdialog" aria-labelledby="fimt"><h1 id="fimt"></h1><p></p><button></button><button></button></div>
 <button id="pular">Pular para a masmorra</button>
 <script type="module" src="./main.js"></script>
 </body>

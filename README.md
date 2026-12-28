@@ -23,3 +23,12 @@ Os mobs são carregados por `masmorra/mobs.js`, com modelos em `mobs/modelos/lev
 Para jogar, sirva a raiz do repositório e abra http://localhost:8000/masmorra/:
 
     python -m http.server
+
+### Combate
+
+`masmorra/combate.js` guarda as regras: vida, dano, recarga e alcance dos 20 golpes (tabela `ESPADAS`) e as barreiras entre as salas.
+Vida, dano e velocidade dos mobs ficam em `FICHA`, em `masmorra/mobs.js`. Os efeitos dos golpes e as espadas vêm de `espada/`
+(modelos refeitos com `python3 espada/gerar_espada.py`).
+
+Controles: clique golpeia, Q, E, R e F são habilidades, 1 a 4 troca de espada. No toque, tudo tem botão.
+Cada sala só libera a próxima quando todos os mobs dela caem.

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { lerKit, construir } from './mundo.js';
 import { mover, chao } from './fisica.js';
 import { criarMobs } from './mobs.js';
+import { criarCombate } from './combate.js';
 import { C } from './planta.js';
 
 const $ = i => document.getElementById(i), toque = matchMedia('(pointer:coarse)').matches, calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -33,7 +34,7 @@ async function iniciar(salvo) {
   });
   const mundo = construir(cena, kit, matChama), salas = mundo.areas.filter(a => a.sala);
 
-  const mobs = criarMobs({ cena, mundo, rend, toque, altura });
+  const mobs = criarMobs({ cena, mundo, rend, toque, altura, ferirJogador: (d, m) => combate.ferir(d, m), aoMorrer: m => combate.mobMorreu(m) });
 
   /* luzes: um conjunto fixo que acompanha o jogador */
   cena.add(new THREE.HemisphereLight(0x8c98b8, 0x3a2c22, .42));
@@ -43,8 +44,16 @@ async function iniciar(salvo) {
     l.shadow.camera.near = .5; l.shadow.bias = -.0004; l.shadow.normalBias = .05; cena.add(l, l.target); l.sala = null; return l;
   });
   const p0 = { x: 8, y: 0, z: -6.8 }, j = { ...p0, yaw: Math.PI, pitch: 0, vy: 0, ar: false, passo: 0 };
-  let ativo = false, atual = null, runas = true;
+  let ativo = false, atual = null, runas = false; mundo.runas.forEach(r => { r.visible = false; });
   if (salvo?.p) Object.assign(j, salvo.p);
+
+  /* combate: morrer ou vencer abre o aviso do fim */
+  function aviso(titulo, texto, ...bs) { travou = false; document.exitPointerLock?.(); pausar(); document.body.classList.add('fim'); $('fim').firstElementChild.textContent = titulo; $('fim').children[1].textContent = texto;
+    [...$('fim').querySelectorAll('button')].forEach((b, i) => { b.textContent = bs[i][0]; b.onclick = () => { document.body.classList.remove('fim'); bs[i][1](); }; }); $('fim').querySelector('button').focus(); }
+  const combate = criarCombate({ cena, cam, mundo, mobs, j, rend, altura, som: tipo => golpeSom(tipo),
+    aoCair: m => { const n = atual.sala || 1; aviso('Você caiu', `${m.nome} venceu desta vez. As salas já limpas continuam limpas.`, ['Tentar a sala de novo', () => { combate.renascer(); irPara(n); entrar(); }], ['Renascer na ilha', () => { combate.renascer(); irParaIlha(); }]); },
+    aoLimpar: a => { if (a.id === 'chefe') setTimeout(() => aviso('Masmorra vencida', 'Draevyra caiu e a catedral está em silêncio.', ['Jogar de novo', () => { combate.recomecar(); irPara(1); entrar(); }], ['Voltar à ilha', () => { combate.recomecar(); irParaIlha(); }]), 3000);
+      else { $('sala').textContent = 'Sala limpa'; $('uso').textContent = 'O caminho está aberto e sua vida voltou'; $('placa').classList.remove('on'); void $('placa').offsetWidth; $('placa').classList.add('on'); } } });
 
   const areaEm = (x, z) => mundo.areas[mundo.solo.get(Math.floor(x / C) + ',' + Math.floor(z / C))];
   const dist = a => Math.hypot(Math.max(a.x0 - j.x, 0, j.x - a.x1), Math.max(a.z0 - j.z, 0, j.z - a.z1));
@@ -91,15 +100,15 @@ async function iniciar(salvo) {
   function seta() { g.putImageData(limpo, 0, 0); g.save(); g.translate(MX(j.x / 2), MZ(j.z / 2)); g.rotate(-j.yaw); g.fillStyle = '#ffe9c4'; g.strokeStyle = '#14110f'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -6); g.lineTo(4, 4); g.lineTo(0, 2); g.lineTo(-4, 4); g.closePath(); g.fill(); g.stroke(); g.restore(); }
 
   /* entrada do jogador */
-  const tec = new Set(), alav = { x: 0, y: 0 };
+  let segura = false; const tec = new Set(), alav = { x: 0, y: 0 };
   const olhar = (dx, dy, s) => { j.yaw -= dx * s; j.pitch = Math.max(-1.45, Math.min(1.45, j.pitch - dy * s)); };
   const ENTRADAS = { 1: [8, 1.6, Math.PI], 2: [8, 39.6, Math.PI], 3: [33.6, 56, -Math.PI / 2], 4: [46, 30.4, 0], 5: [73.6, 16, -Math.PI / 2] };
-  function irPara(n) { [j.x, j.z, j.yaw] = ENTRADAS[n]; j.pitch = 0.06; j.y = 0; j.vy = 0; if (n == 5) mundo.portao.abre = 1; ambiente(1); }
+  function irPara(n) { if (!combate.vivo) combate.renascer(); [j.x, j.z, j.yaw] = ENTRADAS[n]; j.pitch = 0.06; j.y = 0; j.vy = 0; if (n == 5) mundo.portao.abre = 1; ambiente(1); }
   function entrar() { ativo = true; document.body.classList.add('jogo'); som(); if (!toque) try { $('tela').requestPointerLock()?.catch?.(() => {}); } catch { /* sem trava: arrastar para olhar */ } }
-  function pausar() { ativo = false; tec.clear(); alav.x = alav.y = 0; document.body.classList.remove('jogo'); $('entrar').textContent = 'Continuar'; }
+  function pausar() { ativo = segura = false; tec.clear(); alav.x = alav.y = 0; document.body.classList.remove('jogo'); $('entrar').textContent = 'Continuar'; }
   let novo = !salvo?.p; // primeira vez: começa na entrada
   /* ilha: o personagem nasce lá e o portal traz para a entrada da masmorra */
-  let ilha = null; const ajuda = toque ? 'Polegar esquerdo anda, direito olha.' : 'WASD anda, mouse olha, Shift corre, espaço pula, 1 a 5 troca de sala, M mostra os spawns.';
+  let ilha = null; const ajuda = toque ? 'Polegar esquerdo anda, direito olha.' : 'WASD anda, mouse olha, Shift corre, espaço pula, clique golpeia, Q, E, R e F são habilidades, 1 a 4 troca de espada.';
   async function irParaIlha() {
     if (ilha) return; pausar(); $('entrar').disabled = true; $('estado').textContent = 'Abrindo a Ilha da Paz';
     const tem = await fetch('./ilha/index.html').then(r => r.ok, () => false); $('entrar').disabled = false;
@@ -107,7 +116,7 @@ async function iniciar(salvo) {
     ilha = document.createElement('iframe'); ilha.id = 'ilha'; ilha.title = 'Ilha da Paz, onde o personagem nasce'; ilha.allow = 'fullscreen; autoplay'; ilha.src = './ilha/index.html'; ilha.onload = () => ilha?.contentWindow.focus();
     document.body.append(ilha); document.body.classList.add('na-ilha');
   }
-  function chegar() { ilha?.remove(); ilha = null; document.body.classList.remove('na-ilha'); novo = false; Object.assign(j, p0, { yaw: Math.PI, pitch: 0, vy: 0, ar: false }); ambiente(1); $('estado').textContent = ajuda; focus(); entrar(); }
+  function chegar() { ilha?.remove(); ilha = null; document.body.classList.remove('na-ilha'); novo = false; if (!combate.vivo) combate.renascer(); Object.assign(j, p0, { yaw: Math.PI, pitch: 0, vy: 0, ar: false }); ambiente(1); $('estado').textContent = ajuda; focus(); entrar(); }
   addEventListener('message', e => { if (!ilha || e.source !== ilha.contentWindow) return;
     if (e.data?.goru === 'portal') chegar(); else if (e.data?.goru === 'ilha-pronta') mobs.lista.filter(m => m.area.id === 'guardioes').forEach(mobs.vestir); });
   $('pular').onclick = chegar;
@@ -117,10 +126,10 @@ async function iniciar(salvo) {
   $('runas').onclick = alternarRunas;
   $('salas').innerHTML = '<button data-s="ilha">Ilha da Paz</button>' + salas.map(s => `<button data-s="${s.sala}">${s.nome}</button>`).join('');
   $('salas').onclick = e => { const n = e.target.dataset?.s; if (n === 'ilha') irParaIlha(); else if (n) { novo = false; irPara(n); entrar(); } };
-  addEventListener('keydown', e => { if (!ativo) return; tec.add(e.code); if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (/^Digit[1-5]$/.test(e.code)) irPara(+e.code[5]); if (e.code === 'KeyM' && !e.repeat) alternarRunas(); if (e.code === 'Escape') pausar(); });
+  addEventListener('keydown', e => { if (!ativo) return; tec.add(e.code); if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); if (/^Digit[1-4]$/.test(e.code)) combate.equipar(['fogo', 'agua', 'raio', 'espaco'][e.code[5] - 1]); const h = ['KeyQ', 'KeyE', 'KeyR', 'KeyF'].indexOf(e.code); if (h >= 0 && !e.repeat) combate.atacar(h + 1); if (e.code === 'KeyM' && !e.repeat) alternarRunas(); if (e.code === 'Escape') pausar(); });
   addEventListener('keyup', e => tec.delete(e.code)); addEventListener('blur', () => tec.clear());
   const dedos = new Map(), tela = $('tela');
-  tela.addEventListener('pointerdown', e => { if (!ativo) return; if (e.pointerType === 'mouse' && !document.pointerLockElement) try { tela.requestPointerLock()?.catch?.(() => {}); } catch { /* arrastar para olhar */ }
+  tela.addEventListener('pointerdown', e => { if (!ativo) return; if (e.pointerType === 'mouse' && e.button === 0) segura = true; if (e.pointerType === 'mouse' && !document.pointerLockElement) try { tela.requestPointerLock()?.catch?.(() => {}); } catch { /* arrastar para olhar */ }
     const andar = e.pointerType !== 'mouse' && e.clientX < innerWidth * .45 && ![...dedos.values()].some(d => d.andar);
     dedos.set(e.pointerId, { andar, x: e.clientX, y: e.clientY }); if (!document.pointerLockElement) try { tela.setPointerCapture(e.pointerId); } catch { /* ok */ } if (andar) { $('alav').style.cssText = `display:block;left:${e.clientX}px;top:${e.clientY}px`; } });
   tela.addEventListener('pointermove', e => {
@@ -128,7 +137,7 @@ async function iniciar(salvo) {
     const d = dedos.get(e.pointerId); if (!d) return;
     if (d.andar) { let x = (e.clientX - d.x) / 52, y = (e.clientY - d.y) / 52; const n = Math.max(1, Math.hypot(x, y)); alav.x = x / n; alav.y = y / n; $('alav').firstElementChild.style.transform = `translate(${alav.x * 36}px,${alav.y * 36}px)`; }
     else { olhar(e.clientX - d.x, e.clientY - d.y, .0048); d.x = e.clientX; d.y = e.clientY; } });
-  const solta = e => { if (dedos.get(e.pointerId)?.andar) { alav.x = alav.y = 0; $('alav').style.display = 'none'; $('alav').firstElementChild.style.transform = ''; } dedos.delete(e.pointerId); };
+  const solta = e => { if (e.pointerType === 'mouse') segura = false; if (dedos.get(e.pointerId)?.andar) { alav.x = alav.y = 0; $('alav').style.display = 'none'; $('alav').firstElementChild.style.transform = ''; } dedos.delete(e.pointerId); };
   tela.addEventListener('pointerup', solta); tela.addEventListener('pointercancel', solta);
 
   /* som sintetizado: vento grave e passos com eco */
@@ -143,6 +152,9 @@ async function iniciar(salvo) {
     } catch { ac = null; }
   }
   function pisada() { if (!ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(), t = ac.currentTime; s.buffer = bruto; f.type = 'bandpass'; f.frequency.value = 260 + Math.random() * 160; v.gain.setValueAtTime(.22, t); v.gain.exponentialRampToValueAtTime(.001, t + .11); s.connect(f).connect(v); v.connect(ac.destination); v.connect(eco); s.start(t, Math.random() * 3, .14); }
+
+  function golpeSom(tipo) { if (!ac) return; const [f0, f1, dur, vol] = { corte: [900, 2600, .16, .16], acerto: [420, 90, .22, .5], dor: [180, 60, .3, .6] }[tipo], s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(), t = ac.currentTime;
+    s.buffer = bruto; f.type = 'bandpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(v); v.connect(ac.destination); v.connect(eco); s.start(t, Math.random() * 3, dur + .05); }
 
   function passo(dt) {
     let x = alav.x, z = alav.y; const K = (...c) => c.some(k => tec.has(k));
@@ -160,7 +172,7 @@ async function iniciar(salvo) {
     const P = mundo.portao; if (P.abre) { P.abre = Math.min(1, P.abre + dt / 2.2); P.g.position.y = .1 + 4.1 * P.abre; P.caixa.y0 = 4 * P.abre; P.caixa.y1 = 4 + 4 * P.abre; }
     olhoY += (j.y - olhoY) * Math.min(1, dt * 14); const b = ativo && !calmo ? Math.sin(j.passo / 2.1 * 6.283) * .025 : 0;
     cam.position.set(j.x, olhoY + 1.66 + b, j.z); cam.rotation.set(j.pitch, j.yaw, 0); if (!ativo && !calmo) cam.rotation.y += Math.sin(tempo.value * .2) * .12;
-    if (atual) recortar(); ambiente(dt); mobs.quadro(dt, j, cam, atual, ativo); rend.render(cena, cam); for (const f of focos) if (f.volta) { f.volta(); f.volta = null; } seta();
+    if (atual) recortar(); ambiente(dt); mobs.quadro(dt, j, cam, atual, ativo); if (ativo && segura) combate.atacar(0); combate.quadro(dt, atual, ativo); rend.render(cena, cam); for (const f of focos) if (f.volta) { f.volta(); f.volta = null; } seta();
   }
   function tamanho() { const w = innerWidth, h = innerHeight; rend.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 84 : 72; cam.updateProjectionMatrix(); altura.value = h * pr; }
   addEventListener('resize', tamanho); tamanho();
@@ -171,7 +183,7 @@ async function iniciar(salvo) {
   rend.setAnimationLoop(t => { if (manual) return; if (ilha) { ant = t; return; } const dt = Math.min(.05, Math.max(0, (t - ant) / 1000)); lento = lento * .97 + (t - ant) * .03; ant = t;
     if (lento > 30 && pr > .7) { pr = Math.max(.7, pr * .85); rend.setPixelRatio(pr); tamanho(); lento = 16; } // baixa a resolução se o aparelho não aguenta
     quadro(dt); });
-  window.__m = { mundo, j, rend, cena, cam, mobs, chegar, irParaIlha, irPara, quadro, ambiente, mover, chao, parar: () => { manual = true; } };
+  window.__m = { mundo, j, rend, cena, cam, mobs, combate, chegar, irParaIlha, irPara, quadro, ambiente, mover, chao, parar: () => { manual = true; } };
 }
 const falha = e => { console.error(e); $('estado').textContent = 'Não consegui abrir a masmorra: ' + (e?.message || e) + '. Este aparelho precisa de WebGL 2.'; };
 const comecar = d => iniciar(d || {}).catch(falha);
