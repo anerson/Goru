@@ -1,7 +1,7 @@
 // Portal da Ilha da Paz para a masmorra: arco de pedra com o interior do cristal girando no vão.
 // Roda dentro da página da ilha (three.js 0.147, script comum), chamado pelo gancho de tools/preparar_ilha.py.
 // Efeito original em três passadas (portal.js da entrada); aqui é uma só: máscara, limpeza de profundidade e cristal, em ordem.
-self.nascimento = ({ THREE, S, U, eu, cam, chao, muros, modo, ligaSom, cv, LUG }) => {
+self.nascimento = ({ THREE, S, U, R, eu, cam, chao, muros, modo, ligaSom, cv, LUG }) => {
   const COR = 0x19d3c5, VELOCIDADE = .55, ESCALA = 2.2, FUNDO = 5, BOCA_Z = .95, FUNDO_Z = -3.63; // iguais aos do portal.js original
   const TAM = 1.6, DEGRAU = .68, MEIO = .82 * TAM, FORA = 1.55 * TAM, GROSSO = .47 * TAM; // degrau de .72 da base fica enterrado
   const PX = -73.5, PZ = 187.8, [NX, NZ] = LUG.praia, giro = Math.atan2(NX - PX, NZ - PZ), c = Math.cos(giro), s = Math.sin(giro);
@@ -69,7 +69,9 @@ self.nascimento = ({ THREE, S, U, eu, cam, chao, muros, modo, ligaSom, cv, LUG }
   Promise.all(['portal', 'cristal'].map(n => carregador.loadAsync('../portal/' + n + '.glb'))).then(([a, b]) => { let m; b.scene.traverse(q => { if (q.isMesh) m = q; }); montar(a.scene, m); })
     .catch(e => { console.error(e); o.textContent = 'O portal não carregou. Use "Pular para a masmorra", no alto da tela.'; });
 
-  modo(true); cv.addEventListener('pointerdown', () => ligaSom());
+  modo(true);
+  import('./montaria.js').then(m => m.criarCavaleiro({ THREE, S, eu, cam, chao, muros, R })).then(c => { self.__ilha.cavaleiro = c; o.textContent = 'O portal à sua frente leva à masmorra. Dá para explorar a ilha montado.'; }).catch(e => { eu.fora = eu.vel = undefined; console.warn('Personagem não carregou na ilha:', e?.message || e); }); // sem ele, segue em primeira pessoa
+  cv.addEventListener('pointerdown', () => ligaSom());
   let foi = false, antes = 0, t = 0;
   (function ver(agora) { const dt = Math.min(.1, (agora - antes) / 1000 || 0); antes = agora || 0; if (!calmo) t += dt; anima?.(t);
     const [x, z] = local(eu.x, eu.z); if (!foi && Math.abs(x) < MEIO && Math.abs(z) < .6) { foi = true; document.exitPointerLock?.(); parent.postMessage({ goru: 'portal' }, '*'); }

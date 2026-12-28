@@ -10,8 +10,13 @@ import pathlib, sys, zipfile
 PASTA = '4-codigo-fonte/site/'
 TROCAS = [  # (trecho da página, o que entra no lugar); cada trecho tem de aparecer uma vez só
     ('<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>',
-     '<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>\n<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>\n<script src="../nascimento.js"></script>'),
-    (" $('msg').remove();\n}", " $('msg').remove();\n self.nascimento?.({THREE,S,U,eu,cam,chao,muros,modo,ligaSom,cv,LUG});\n}"),
+     '<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>\n<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>\n<script type="importmap">{"imports":{"three":"../three-global.js","three/addons/utils/BufferGeometryUtils.js":"../three-global.js","armaduras/":"../../armaduras/"}}</script>\n<script src="../nascimento.js"></script>'),
+    (" $('msg').remove();\n}", " $('msg').remove();\n self.nascimento?.({THREE,S,U,R,eu,cam,chao,muros,modo,ligaSom,cv,LUG});\n}"),
+    # personagem e montaria (masmorra/montaria.js): velocidade, pulo, folga nas árvores e atualização por quadro
+    ("k('ShiftLeft','ShiftRight')?8:4)*dt", "eu.vel?eu.vel(k('ShiftLeft','ShiftRight'),dedo?L:0):k('ShiftLeft','ShiftRight')?8:4)*dt"),
+    ("if(eu.chao&&k('Space')){eu.vy=6.9;", "if(eu.chao&&eu.pulo!==0&&k('Space')){eu.vy=eu.pulo||6.9;"),
+    ("d=Math.hypot(dx,dz),q=L[i+2];", "d=Math.hypot(dx,dz),q=L[i+2]+(eu.raio||0);"),
+    ("ouve(d0,", "eu.fora?.(d0);ouve(d0,"),
 ]
 
 

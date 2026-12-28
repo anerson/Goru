@@ -124,7 +124,7 @@ async function iniciar(salvo) {
     if (ilha) return; pausar(); $('entrar').disabled = true; $('estado').textContent = 'Abrindo a Ilha da Paz';
     const tem = await fetch('./ilha/index.html').then(r => r.ok, () => false); $('entrar').disabled = false;
     if (!tem) { chegar(); return; } // sem os arquivos da ilha, começa direto na masmorra
-    ilha = document.createElement('iframe'); ilha.id = 'ilha'; ilha.title = 'Ilha da Paz, onde o personagem nasce'; ilha.allow = 'fullscreen; autoplay'; ilha.src = './ilha/index.html'; ilha.onload = () => ilha?.contentWindow.focus();
+    ilha = document.createElement('iframe'); ilha.id = 'ilha'; ilha.title = 'Ilha da Paz, onde o personagem nasce'; ilha.allow = 'fullscreen; autoplay'; ilha.src = './ilha/index.html#veste=' + veste; ilha.onload = () => ilha?.contentWindow.focus();
     document.body.append(ilha); document.body.classList.add('na-ilha');
   }
   function chegar() { ilha?.remove(); ilha = null; document.body.classList.remove('na-ilha'); novo = false; if (!combate.vivo) combate.renascer(); Object.assign(j, p0, { yaw: Math.PI, pitch: 0, vy: 0, ar: false }); ambiente(1); $('estado').textContent = ajuda; focus(); entrar(); }

@@ -24,6 +24,13 @@ Para jogar, sirva a raiz do repositório e abra http://localhost:8000/masmorra/:
 
     python -m http.server
 
+### Montarias na ilha
+
+`masmorra/montaria.js` mostra o personagem na Ilha da Paz, a pé ou em uma de oito montarias (G monta, H troca, V muda a câmera).
+Extraia a pasta `montarias/` de `montarias-completo.zip` para `masmorra/montarias/` (bastam `modelo.glb` e `texture-*.webp`).
+A arte é do Forsaken World: fica fora do git, e uso público ou comercial exige autorização dos donos.
+Quem já tinha a ilha montada precisa rodar `tools/preparar_ilha.py` de novo.
+
 ### Combate
 
 `masmorra/combate.js` guarda as regras: vida, dano, recarga e alcance dos 20 golpes (tabela `ESPADAS`) e as barreiras entre as salas.
