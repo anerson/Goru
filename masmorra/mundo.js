@@ -191,7 +191,7 @@ export function construir(cena, kit, matChama) {
         for (let t = 0; t < (A.andares || 1); t++) {
           if (aberto && !t) continue;
           const jan = A.sala && (t ? i % 2 === (t + (n % 4 ? 1 : 0)) % 2 : A.id === 'guardioes' && (i === 1 || i === n - 2));
-          por(jan ? 'janela' : 'parede', wx, t * ANDAR, wz, L[2]);
+          por((jan ? 'janela' : 'parede') + (t ? '_leve' : ''), wx, t * ANDAR, wz, L[2]); // andares de cima usam a peça leve
           if (jan) {
             const [vx, vz] = naParede(L, wx, wz, 0, -.29); por('vid', vx, t * ANDAR + 2.2, vz, L[2], 1.3, 1.2, 1, A.vidro);
             if (L === LADOS[0] || L === LADOS[1]) por('feixe', wx, t * ANDAR, wz, L[2], 1, 1, 1, A.vidro);
@@ -203,7 +203,7 @@ export function construir(cena, kit, matChama) {
         if (portas.includes(i) && portas.includes(i - 1)) continue;
         const px = horiz ? X0 + i * 2 : L[0] < 0 ? X0 : X0 + LX, pz = horiz ? (L[1] < 0 ? Z0 : Z0 + LZ) : Z0 + i * 2;
         const ponta = i === 0 || i === n;
-        if (A.sala) { if (ponta && !horiz) continue; for (let t = 0; t < A.andares; t++) por('pilastra', px, t * ANDAR, pz, L[2]); }
+        if (A.sala) { if (ponta && !horiz) continue; for (let t = 0; t < A.andares; t++) por(t ? 'pilastra_leve' : 'pilastra', px, t * ANDAR, pz, L[2]); }
         else if (n > 2 && !ponta) { por('misula', px, 0, pz, L[2]); if (i % 4 === 2) tocha(L, ...naParede(L, px, pz, 0, .14), 2.1); }
       }
       if (portas.length && A.sala) { // arco do portal, no lado da sala
@@ -229,80 +229,86 @@ export function construir(cena, kit, matChama) {
           const l = b[i] - b[i - 1], m = (b[i] + b[i - 1]) / 2, k = `lu${l}_${A.sobe}`; EX[k] ||= [luneta(l, A.sobe), mPedra];
           const px = h ? m : L[0] < 0 ? X0 : X0 + LX, pz = h ? (L[1] < 0 ? Z0 : Z0 + LZ) : m, e = Math.min(l / 2, A.sobe) * .62 / .6, cy = alt + e * .6 + .16;
           por(k, px, alt, pz, L[2]);
-          const [a, c] = naParede(L, px, pz, 0, .03), [p, q] = naParede(L, px, pz, 0, .07); por('rosaV', a, cy, c, L[2], e, e, 1, A.vidro); por('rosacea', p, cy, q, L[2], e);
+          const [a, c] = naParede(L, px, pz, 0, .03), [p, q] = naParede(L, px, pz, 0, .07); por('rosaV', a, cy, c, L[2], e, e, 1, A.vidro); por('rosacea_leve', p, cy, q, L[2], e);
         }
       }
       // colunas
       for (const x of bx.slice(1, -1)) for (const z of bz.slice(1, -1)) {
         if (A.coluna === 'pilar') { por('pilar', x, ANDAR * .28, z, 0, .9, ANDAR / 3.57, .9); bloco(x - .42, x + .42, z - .42, z + .42, 0, 9); }
-        else { const e = [1.35, 1.9, 2.9][A.andares - 1]; por('coluna', x, 0, z, 0, e, alt / 3.3, e); circ(x, z, .29 * e); }
+        else { const e = [1.35, 1.9, 2.9, 3.6][A.andares - 1]; por('coluna', x, 0, z, 0, e, alt / 3.3, e); circ(x, z, .29 * e); }
       }
     }
 
     /* mobília de cada sala */
     const W = -Math.PI / 2, O = Math.PI / 2;
     if (A.id === 'guardioes') {
-      for (const z of [6, 10]) { est('estatua1', 1.1, z, O); est('estatua1', 14.9, z, W); }
-      est('estatua2', 1.6, 14.4, Math.PI * .75); est('estatua2', 14.4, 14.4, -Math.PI * .75);
-      lus(8, 5.2, 8, 6.5, .8); bras(4, 1.4); bras(12, 1.4);
+      for (const z of [11, 17]) { est('estatua1', -4.9, z, O); est('estatua1', 20.9, z, W); }
+      est('estatua2', -4.4, 26.4, Math.PI * .75); est('estatua2', 20.4, 26.4, -Math.PI * .75);
+      lus(8, 7.6, 14, 10.5, 1.3); lus(-2, 7.4, 14, 10.5); lus(18, 7.4, 14, 10.5);
+      for (const x of [2, 14]) bras(x, 1.4); for (const x of [-4, 20]) for (const z of [4, 23.4]) bras(x, z);
     }
     if (A.id === 'nave') {
-      for (const z of [28, 32, 36, 40, 44, 48]) for (const [x, r, L] of [[0, O, LADOS[1]], [16, W, LADOS[3]]]) {
-        if (x && (z === 40 || z === 36 || z === 44)) continue; // vão da porta leste e tochas
-        por('arcada', x + (x ? -.2 : .2), 0, z, r, 1.03, 1, 1); por('friso', x + (x ? -.18 : .18), 2.27, z, r, 1.1, 1, 1);
-        bloco(x ? 15.55 : 0, x ? 16 : .45, z - 1.7, z + 1.7, 0, 3);
-        if (z % 8 === 4) tocha(L, x + (x ? -2 : 2) * 0, z + 2, 2.6);
+      for (let z = 40; z <= 72; z += 4) for (const [x, r, L] of [[X0, O, LADOS[1]], [X0 + LX, W, LADOS[3]]]) {
+        const l = x > X0; if (l && Math.abs(z - 56) <= 4) continue; // vão da porta leste e tochas
+        por('arcada', x + (l ? -.2 : .2), 0, z, r, 1.03, 1, 1); por('friso', x + (l ? -.18 : .18), 2.27, z, r, 1.1, 1, 1);
+        bloco(l ? x - .45 : x, l ? x : x + .45, z - 1.7, z + 1.7, 0, 3);
+        if (z % 8 === 4) tocha(L, x, z + 2, 2.6);
       }
-      por('arco', 8, .36, 49.6, Math.PI, 1.05, 1.05, 1); por('vitral', 8, .5, 49.72, Math.PI, 1.9, 1.55, 1.2); por('vid', 8, 2.9, 49.78, Math.PI, 2, 1.7, 1, A.vidro);
-      por('caixa', 8, 0, 48.4, 0, 6, .18, 3.2); por('caixa', 8, .18, 48.8, 0, 5, .18, 2.4); bloco(5, 11, 46.8, 50, 0, .18); bloco(5.5, 10.5, 47.6, 50, 0, .36);
-      est('estatua2', 8, 48.7, Math.PI, 1.25, .36, 1.1); bras(5.9, 47.9, .36); bras(10.1, 47.9, .36);
-      lus(8, 7.8, 35, 10.8); lus(8, 7.8, 41, 10.8);
+      por('arco', 8, .36, 73.6, Math.PI, 1.05, 1.05, 1); por('vitral', 8, .5, 73.72, Math.PI, 1.9, 1.55, 1.2); por('vid', 8, 2.9, 73.78, Math.PI, 2, 1.7, 1, A.vidro);
+      por('caixa', 8, 0, 72.4, 0, 6, .18, 3.2); por('caixa', 8, .18, 72.8, 0, 5, .18, 2.4); bloco(5, 11, 70.8, 74, 0, .18); bloco(5.5, 10.5, 71.6, 74, 0, .36);
+      est('estatua2', 8, 72.7, Math.PI, 1.25, .36, 1.1); bras(5.9, 71.9, .36); bras(10.1, 71.9, .36);
+      for (const z of [46, 56, 66]) lus(8, 9.6, z, 14.7, 1.4);
     }
     if (A.id === 'cripta') {
-      for (const L of LADOS) for (let i = 1; i <= 5; i++) {
+      for (const L of LADOS) for (let i = 1; i <= 7; i++) {
         const s = (i - .5) * 4, px = L[1] ? X0 + s : L[0] < 0 ? X0 : X0 + LX, pz = L[1] ? (L[1] < 0 ? Z0 : Z0 + LZ) : Z0 + s;
-        if (i === 3 && (L === LADOS[0] || L === LADOS[1])) continue; // portas
+        if (i === 4 && (L === LADOS[0] || L === LADOS[1])) continue; // portas
         const [a, b] = naParede(L, px, pz, 0, .2), [c, d] = naParede(L, px, pz, 0, .12);
         por('vitral', a, .5, b, L[2], 1.05, .95, 1); por('vid', c, 1.95, d, L[2], 1, 1.02, 1, A.vidro);
       }
-      for (const [x, z] of [[32, 36], [40, 36], [32, 44], [40, 44], [36, 44]]) { por('pedestal', x, 0, z, 0, 1.05, .8, 2.1); por('caixa', x, .92, z, .06, 1.02, .12, 2.1); bloco(x - .55, x + .55, z - 1.08, z + 1.08, 0, 1.04); }
-      est('estatua1', 45, 40, W, .95); est('estatua1', 36, 49, Math.PI, .95);
-      for (const [x, z] of [[30, 32], [42, 32], [30, 48], [42, 48]]) bras(x, z);
+      for (const [x, z] of [[39, 49], [53, 49], [39, 63], [53, 63], [46, 63.4]]) { por('pedestal', x, 0, z, 0, 1.05, .8, 2.1); por('caixa', x, .92, z, .06, 1.02, .12, 2.1); bloco(x - .55, x + .55, z - 1.08, z + 1.08, 0, 1.04); }
+      est('estatua1', 59, 56, W, .95); est('estatua1', 46, 69, Math.PI, .95);
+      for (const [x, z] of [[34, 44], [58, 44], [34, 68], [58, 68], [39, 56], [53, 56]]) bras(x, z);
     }
     if (A.id === 'sacadas') {
-      for (const x of [34, 38.2]) { por('sacada', x, 0, 2.05); bloco(x - 2.4, x + 2.34, .55, 3.6, 0, 1.86); for (const z of [.65, 3.45]) bloco(x - 2.4, x + 2.34, z - .1, z + .1, 0, 3); }
-      por('rampa', 30.24, 0, 2.05); // 2,0 -> 3,2 m
-      for (let i = 0; i < 12; i++) { const x = 28.4 + i * .2875; bloco(x, x + .2875, .7, 3.4, 0, 3.2 - (i + .5) * .1); for (const z of [.85, 3.25]) bloco(x, x + .2875, z - .1, z + .1, 0, 4.3 - i * .1); }
-      por('caixa', 27.22, 0, 2.1, 0, 2.4, 3.18, 3.9, 0x8d8792); bloco(26, 28.42, 0, 4.05, 0, 3.2);
-      por('arcada', 27.25, 0, 4.1, 0, .7, 1, 1); por('friso', 27.25, 2.27, 4.1, 0, .75, 1.1, 1);
-      por('balaustrada', 27.25, 4.05, 3.95, 0, 1.12, .85, .8); bloco(26, 28.42, 3.85, 4.1, 0, 4.2);
-      for (let i = 0; i < 10; i++) { const x = 40.5 + i * .35, h = 1.86 * (1 - i / 10); por('caixa', x + .175, 0, 2.05, 0, .35, h, 2.7, 0x9f98a4); bloco(x, x + .35, .7, 3.4, 0, h); for (const z of [.75, 3.35]) bloco(x, x + .35, z - .1, z + .1, 0, h + 1); }
-      for (const z of [.78, 3.32]) for (const i of [0, 1]) por('corrimao', 41.375 + 1.75 * i, 2.38 - .93 * i, z, 0, .93, .93, .8);
-      est('estatua1', 27.1, 18.9, Math.PI * .75); est('estatua1', 44.9, 18.9, -Math.PI * .75); est('estatua2', 27, 10, O, 1.1);
-      bras(30, 18.6); bras(42, 18.6); bras(44.9, 14.6); lus(36, 8.6, 10, 11);
+      for (const x of [38, 42.2]) { por('sacada', x, 0, 2.05); bloco(x - 2.4, x + 2.34, .55, 3.6, 0, 1.86); for (const z of [.65, 3.45]) bloco(x - 2.4, x + 2.34, z - .1, z + .1, 0, 3); }
+      por('rampa', 34.24, 0, 2.05); // 2,0 -> 3,2 m
+      for (let i = 0; i < 12; i++) { const x = 32.4 + i * .2875; bloco(x, x + .2875, .7, 3.4, 0, 3.2 - (i + .5) * .1); for (const z of [.85, 3.25]) bloco(x, x + .2875, z - .1, z + .1, 0, 4.3 - i * .1); }
+      por('caixa', 31.22, 0, 2.1, 0, 2.4, 3.18, 3.9, 0x8d8792); bloco(30, 32.42, 0, 4.05, 0, 3.2);
+      por('arcada', 31.25, 0, 4.1, 0, .7, 1, 1); por('friso', 31.25, 2.27, 4.1, 0, .75, 1.1, 1);
+      por('balaustrada', 31.25, 4.05, 3.95, 0, 1.12, .85, .8); bloco(30, 32.42, 3.85, 4.1, 0, 4.2);
+      for (let i = 0; i < 10; i++) { const x = 44.5 + i * .35, h = 1.86 * (1 - i / 10); por('caixa', x + .175, 0, 2.05, 0, .35, h, 2.7, 0x9f98a4); bloco(x, x + .35, .7, 3.4, 0, h); for (const z of [.75, 3.35]) bloco(x, x + .35, z - .1, z + .1, 0, h + 1); }
+      for (const z of [.78, 3.32]) for (const i of [0, 1]) por('corrimao', 45.375 + 1.75 * i, 2.38 - .93 * i, z, 0, .93, .93, .8);
+      est('estatua1', 31.1, 30.9, Math.PI * .75); est('estatua1', 60.9, 30.9, -Math.PI * .75); est('estatua2', 31, 16, O, 1.1);
+      bras(35, 30.6); bras(57, 30.6); bras(60.9, 22); bras(60.9, 6); lus(46, 9.8, 16, 14.9, 1.5); lus(35, 9.4, 16, 14.9); lus(57, 9.4, 16, 14.9);
     }
     if (A.id === 'chefe') {
-      for (let i = 0; i < 5; i++) { const x = 84 + i * .45, h = .18 * (i + 1); por('caixa', (x + 96) / 2, 0, 10, 0, 96 - x, h, 24 - (i ? .02 : 0), 0x9c8f8b); bloco(x, 96, -2, 22, 0, h); }
-      for (const z of [-1, 1, 3, 5, 15, 17, 19, 21]) { por('balaustrada', 86.1, 1.78, z, O, 1, .88, .85); bloco(85.95, 86.25, z - 1, z + 1, 0, 1.95); }
-      por('arco', 95.6, .9, 10, W, 1.75, 1.6, 1.6); por('vitral', 95.75, 1, 10, W, 3.4, 2.7, 1.6); por('vid', 95.7, 5.3, 10, W, 3.6, 3, 1, A.vidro);
-      est('estatua2', 93.4, 10, W, 2.1, .9, 2);
-      por('pedestal', 90, .9, 10, 0, 1.2, .8, 3); bloco(89.4, 90.6, 8.4, 11.6, 0, 1.85);
-      for (const z of [.2, 19.8]) for (const x of [60, 68, 76]) est(x === 68 ? 'estatua2' : 'estatua1', x, z, z < 10 ? 0 : Math.PI, 1.5, 0, 1.4);
-      for (const z of [4.4, 15.6]) { bras(87.2, z, .9); bras(81.5, z); }
-      for (const z of [5.2, 14.8]) { bras(67, z); bras(74.5, z); }
-      lus(68, 12.6, 10, 16, 1.7); lus(80, 12.6, 10, 16, 1.7);
+      for (let i = 0; i < 5; i++) { const x = 112 + i * .45, h = .18 * (i + 1); por('caixa', (x + 124) / 2, 0, 16, 0, 124 - x, h, 36 - (i ? .02 : 0), 0x9c8f8b); bloco(x, 124, -2, 34, 0, h); }
+      for (const z of [-1, 1, 3, 5, 7, 9, 23, 25, 27, 29, 31, 33]) { por('balaustrada', 114.1, 1.78, z, O, 1, .88, .85); bloco(113.95, 114.25, z - 1, z + 1, 0, 1.95); }
+      por('arco', 123.6, .9, 16, W, 1.75, 1.6, 1.6); por('vitral', 123.75, 1, 16, W, 3.4, 2.7, 1.6); por('vid', 123.7, 5.3, 16, W, 3.6, 3, 1, A.vidro);
+      est('estatua2', 121.4, 16, W, 2.1, .9, 2);
+      por('pedestal', 118, .9, 16, 0, 1.2, .8, 3); bloco(117.4, 118.6, 14.4, 17.6, 0, 1.85);
+      for (const z of [.2, 31.8]) for (const x of [77, 87, 98, 110]) est(x === 87 || x === 110 ? 'estatua2' : 'estatua1', x, z, z < 16 ? 0 : Math.PI, 1.5, 0, 1.4);
+      for (const z of [9, 23]) { bras(115.6, z, .9); bras(109.5, z); }
+      for (const z of [6.5, 25.5]) for (const x of [76, 87, 98]) bras(x, z);
+      for (const x of [84, 98, 110]) lus(x, 14.6, 16, 19.9, 2);
       // grade que sobe quando o jogador chega
       const g = new THREE.Group(), barra = new THREE.BoxGeometry(.07, 4, .07).translate(0, 2, 0), trav = new THREE.BoxGeometry(.05, .08, 4), ponta = new THREE.ConeGeometry(.06, .2, 4).rotateX(Math.PI).translate(0, -.05, 0);
       for (let i = 0; i < 13; i++) for (const q of [barra, ponta]) { const m = new THREE.Mesh(q, mFerro); m.position.z = -1.92 + i * .32; g.add(m); }
       for (const y of [.6, 1.6, 2.6, 3.6]) { const m = new THREE.Mesh(trav, mFerro); m.position.y = y; g.add(m); }
-      g.position.set(55.5, .1, 10); cena.add(g);
-      mundo.portao = { g, caixa: { x0: 55.35, x1: 55.65, z0: 8, z1: 12, y0: 0, y1: 4 }, abre: 0 }; mundo.caixas.push(mundo.portao.caixa);
+      g.position.set(71.5, .1, 16); cena.add(g);
+      mundo.portao = { g, caixa: { x0: 71.35, x1: 71.65, z0: 14, z1: 18, y0: 0, y1: 4 }, abre: 0 }; mundo.caixas.push(mundo.portao.caixa);
     }
     for (const [x, z, r, y = 0] of SPAWNS[A.id] || []) por('runa', x, y + .035, z, 0, r, 1, r, 0xffffff);
 
     /* lotes instanciados */
-    for (const [n, l] of Object.entries(lotes)) {
-      const [g, m] = EX[n] || [kit[n], mPedra], im = new THREE.InstancedMesh(g, m, l.length);
+    // peças pesadas vão em 4 quadrantes, para a placa pular os que estão fora da tela
+    const partes = Object.entries(lotes).flatMap(([n, l]) => {
+      if (!A.sala || !['parede', 'janela', 'pilastra', 'piso'].includes(n.replace('_leve', ''))) return [[n, l]];
+      const q = [[], [], [], []]; for (const e of l) { const m = e[0].elements; q[(m[12] > X0 + LX / 2 ? 1 : 0) + (m[14] > Z0 + LZ / 2 ? 2 : 0)].push(e); } return q.filter(l => l.length).map(l => [n, l]);
+    });
+    for (const [n, l] of partes) {
+      const [g, m] = EX[n] || [kit[n] || kit[n.replace('_leve', '')], mPedra], im = new THREE.InstancedMesh(g, m, l.length);
       l.forEach(([mat, t], i) => { im.setMatrixAt(i, mat); im.setColorAt(i, cor.setHex(t)); });
       im.castShadow = m === mPedra || n === 'braseiro' || n === 'lustre'; im.receiveShadow = m === mPedra; im.computeBoundingSphere(); im.name = n;
       if (n === 'vid' || n === 'rosaV') l.forEach(([, t], i) => im.setColorAt(i, cor.setHex(t).multiplyScalar(2.1)));
@@ -322,6 +328,12 @@ export function construir(cena, kit, matChama) {
   const viz = mundo.areas.map(() => new Set());
   for (const [k, i] of mundo.solo) { const [x, z] = k.split(',').map(Number); for (const L of LADOS) { const j = dono(x + L[0], z + L[1]); if (j !== undefined && j !== i) viz[i].add(j); } }
   mundo.areas.forEach((a, i) => { a.perto = new Set([i]); for (const j of viz[i]) { a.perto.add(j); for (const k of viz[j]) a.perto.add(k); } });
+  // portas entre áreas: [área a, área b, caixa do vão]
+  const vaos = new Map();
+  for (const [k, i] of mundo.solo) { const [x, z] = k.split(',').map(Number); for (const L of [[1, 0], [0, 1]]) { const j = dono(x + L[0], z + L[1]); if (j === undefined || j === i) continue;
+    const c = i < j ? i + ',' + j : j + ',' + i, v = vaos.get(c) || vaos.set(c, { a: i, b: j, caixa: new THREE.Box3() }).get(c), px = (x + L[0]) * C, pz = (z + L[1]) * C;
+    v.caixa.expandByPoint(new THREE.Vector3(px - .3, 0, pz - .3)).expandByPoint(new THREE.Vector3(px + (L[0] ? .3 : C + .3), ANDAR + .3, pz + (L[1] ? .3 : C + .3))); } }
+  mundo.portas = [...vaos.values()];
   // portas alinhadas: da entrada se vê o fundo da nave
   const id = n => mundo.areas.findIndex(a => a.id === n); mundo.areas[id('entrada')].perto.add(id('nave')); mundo.areas[id('nave')].perto.add(id('entrada'));
   return mundo;

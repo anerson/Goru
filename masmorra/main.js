@@ -70,12 +70,21 @@ async function iniciar(salvo) {
       const s = l.x * 7 + l.z * 3, q = calmo ? 1 : 1 + .1 * Math.sin(tempo.value * 11 + s) + .07 * Math.sin(tempo.value * 23 + s * 2); p.intensity = 17 * l.luz * q * Math.min(1, (corte - Math.sqrt(d)) / 2.5); });
   }
 
+  // só desenha a sala atual e as que aparecem por uma porta dentro da tela
+  const tronco = new THREE.Frustum(), mvp = new THREE.Matrix4();
+  function recortar() {
+    cam.updateMatrixWorld(); tronco.setFromProjectionMatrix(mvp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const ve = new Set([atual.i]), fila = [atual.i];
+    while (fila.length) { const i = fila.pop(); for (const p of mundo.portas) { const o = p.a === i ? p.b : p.b === i ? p.a : -1; if (o < 0 || ve.has(o) || !atual.perto.has(o) || !tronco.intersectsBox(p.caixa)) continue; ve.add(o); fila.push(o); } }
+    mundo.areas.forEach((a, i) => { a.grupo.visible = ve.has(i); });
+  }
+
   /* mapa */
   const mapa = $('mapa'), g = mapa.getContext('2d', { willReadFrequently: true }); let limpo;
-  const MX = v => (v + 1) * 3.6, MZ = v => (v + 5) * 3.6;
+  const PM = 2.6, MX = v => (v + 4) * PM, MZ = v => (v + 5) * PM;
   function desenharMapa() {
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 200, 120);
-    for (const a of mundo.areas) { g.fillStyle = a === atual ? '#c8401f' : a.sala ? '#8d8576' : '#5c564c'; g.fillRect(MX(a.x), MZ(a.z), a.w * 3.6, a.d * 3.6);
+    for (const a of mundo.areas) { g.fillStyle = a === atual ? '#c8401f' : a.sala ? '#8d8576' : '#5c564c'; g.fillRect(MX(a.x), MZ(a.z), a.w * PM, a.d * PM);
       if (a.sala) { g.fillStyle = a === atual ? '#fff' : '#14110f'; g.font = '700 15px Grenze, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(a.sala, MX(a.x + a.w / 2), MZ(a.z + a.d / 2)); } }
     limpo = g.getImageData(0, 0, mapa.width, mapa.height);
   }
@@ -84,7 +93,7 @@ async function iniciar(salvo) {
   /* entrada do jogador */
   const tec = new Set(), alav = { x: 0, y: 0 };
   const olhar = (dx, dy, s) => { j.yaw -= dx * s; j.pitch = Math.max(-1.45, Math.min(1.45, j.pitch - dy * s)); };
-  const ENTRADAS = { 1: [8, 1.6, Math.PI], 2: [8, 27.6, Math.PI], 3: [27.6, 40, -Math.PI / 2], 4: [36, 18.4, 0], 5: [57.6, 10, -Math.PI / 2] };
+  const ENTRADAS = { 1: [8, 1.6, Math.PI], 2: [8, 39.6, Math.PI], 3: [33.6, 56, -Math.PI / 2], 4: [46, 30.4, 0], 5: [73.6, 16, -Math.PI / 2] };
   function irPara(n) { [j.x, j.z, j.yaw] = ENTRADAS[n]; j.pitch = 0.06; j.y = 0; j.vy = 0; if (n == 5) mundo.portao.abre = 1; ambiente(1); }
   function entrar() { ativo = true; document.body.classList.add('jogo'); som(); if (!toque) try { $('tela').requestPointerLock()?.catch?.(() => {}); } catch { /* sem trava: arrastar para olhar */ } }
   function pausar() { ativo = false; tec.clear(); alav.x = alav.y = 0; document.body.classList.remove('jogo'); $('entrar').textContent = 'Continuar'; }
@@ -143,7 +152,7 @@ async function iniciar(salvo) {
     const h = chao(mundo, j.x, j.z, j.y);
     if (!j.ar && K('Space')) { j.vy = 4.6; j.ar = true; }
     if (j.ar || j.y > h + .3) { j.ar = true; j.vy -= 14 * dt; j.y += j.vy * dt; if (j.y <= h) { j.y = h; j.vy = 0; j.ar = false; } } else j.y = h;
-    const P = mundo.portao; if (!P.abre && Math.hypot(j.x - 55.5, j.z - 10) < 7) P.abre = .001;
+    const P = mundo.portao; if (!P.abre && Math.hypot(j.x - 71.5, j.z - 16) < 7) P.abre = .001;
   }
   let olhoY = j.y;
   function quadro(dt) {
@@ -151,11 +160,11 @@ async function iniciar(salvo) {
     const P = mundo.portao; if (P.abre) { P.abre = Math.min(1, P.abre + dt / 2.2); P.g.position.y = .1 + 4.1 * P.abre; P.caixa.y0 = 4 * P.abre; P.caixa.y1 = 4 + 4 * P.abre; }
     olhoY += (j.y - olhoY) * Math.min(1, dt * 14); const b = ativo && !calmo ? Math.sin(j.passo / 2.1 * 6.283) * .025 : 0;
     cam.position.set(j.x, olhoY + 1.66 + b, j.z); cam.rotation.set(j.pitch, j.yaw, 0); if (!ativo && !calmo) cam.rotation.y += Math.sin(tempo.value * .2) * .12;
-    ambiente(dt); cam.updateMatrixWorld(); mobs.quadro(dt, j, cam, atual, ativo); rend.render(cena, cam); for (const f of focos) if (f.volta) { f.volta(); f.volta = null; } seta();
+    if (atual) recortar(); ambiente(dt); mobs.quadro(dt, j, cam, atual, ativo); rend.render(cena, cam); for (const f of focos) if (f.volta) { f.volta(); f.volta = null; } seta();
   }
   function tamanho() { const w = innerWidth, h = innerHeight; rend.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 84 : 72; cam.updateProjectionMatrix(); altura.value = h * pr; }
   addEventListener('resize', tamanho); tamanho();
-  if (!salvo?.p) { j.x = 8; j.z = 27; } ambiente(1); quadro(0);
+  if (!salvo?.p) { j.x = 8; j.z = 39; } ambiente(1); quadro(0);
   document.body.classList.add('pronto'); $('entrar').disabled = false; $('entrar').textContent = salvo?.p ? 'Continuar' : 'Nascer na ilha'; $('estado').textContent = ajuda;
   window.claude?.hot?.snapshot?.(() => ({ p: { x: j.x, y: j.y, z: j.z, yaw: j.yaw, pitch: j.pitch } }));
   let ant = performance.now(), lento = 0, manual = false;

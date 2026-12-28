@@ -10,8 +10,8 @@ import pathlib, sys, zipfile
 PASTA = '4-codigo-fonte/site/'
 TROCAS = [  # (trecho da página, o que entra no lugar); cada trecho tem de aparecer uma vez só
     ('<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>',
-     '<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>\n<script src="../nascimento.js"></script>'),
-    (" $('msg').remove();\n}", " $('msg').remove();\n self.nascimento?.({THREE,S,U,eu,chao,muros,modo,ligaSom,cv,LUG});\n}"),
+     '<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>\n<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>\n<script src="../nascimento.js"></script>'),
+    (" $('msg').remove();\n}", " $('msg').remove();\n self.nascimento?.({THREE,S,U,eu,cam,chao,muros,modo,ligaSom,cv,LUG});\n}"),
 ]
 
 

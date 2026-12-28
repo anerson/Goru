@@ -8,10 +8,15 @@ Os modelos vêm do Gothic Interior Kit (zver3d), licenciado só para uso pessoal
 
     pip install bpy numpy
     python -I tools/preparar_kit.py Gothic_Kit_for_sketchfab.blend masmorra/kit.bin
+    node tools/aliviar_kit.mjs masmorra/kit.bin   # opcional: peças leves nos andares de cima
 
 O personagem nasce na Ilha da Paz e entra na masmorra por um portal (`masmorra/nascimento.js`). As texturas e plantas da ilha não têm licença conferida e também ficam fora daqui. Para montar `masmorra/ilha/` a partir do pacote:
 
     python -I tools/preparar_ilha.py ilha-da-paz-completo.zip masmorra/ilha
+
+O arco e o cristal do portal também são de terceiros. Coloque `portal.glb` e `cristal.glb` em `masmorra/portal/`, ou gere pelos originais:
+
+    NORMAL_DIRECTX=1 node tools/converter_portal.mjs PortalThing.fbx pasta-texturas-portal spiralART1.dae shell2.jpg masmorra/portal
 
 Os mobs são carregados por `masmorra/mobs.js`, com modelos em `mobs/modelos/leve/` (veja `mobs/README.md`). Eles atacam, mas ainda não existe vida nem dano.
 

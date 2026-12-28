@@ -3,3 +3,5 @@ masmorra/kit.bin
 *.blend
 # Mapa da ilha: texturas e plantas sem licença conferida
 masmorra/ilha/
+# Portal e cristal da entrada: licença não conferida
+masmorra/portal/*.glb

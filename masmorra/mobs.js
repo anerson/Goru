@@ -133,7 +133,7 @@ export function criarMobs({ cena, mundo, rend, toque, altura }) {
         if (m.espera < .9 && m.espera + dt >= .9 || !m.ataques[m.n]) montar(m, m.n, cam, mira(m, d));
         const q = m.ataques[m.n]; if (m.espera <= 0 && q?.pronto && ativos < LIMITE && erro < .6 && d < 2.4 * (A[m.i][3] + .55) * m.h) { m.atual = q; m.t = 0; m.folga = Math.max(0, d / m.h - CORPO[m.tipo][0] / 2 - .12); ativos++; }
       }
-      animar(m, cam, px);
+      if (m.area.grupo.visible) animar(m, cam, px);
     }
   }
   return { lista, falhas, quadro, vestir, montar, animar, mira, virar, invasao: m => invasao(mundo, m, lista), corpo };
