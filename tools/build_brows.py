@@ -1,11 +1,12 @@
 """Gera assets/brows/{sexo}_brows.glb: 5 sobrancelhas por sexo, uma malha por estilo, com os morphs de rosto.
 Uso: python tools/build_brows.py [male|female]"""
 import sys, os
+import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_hair import *
 from faces import *
 BOUT = f"{ROOT}/assets/brows"
-FIELDS = {f"{p}_{k}": (fn, k) for p, S_, fn in (("face", FACES, face_field), ("nose", NOSES, nose_field), ("eye", EYES, eye_field)) for k in S_}
+FIELDS = {f"{p}_{k}": (fn, k) for p, S_, fn in (("face", FACES, face_field), ("nose", NOSES, nose_field), ("eye", EYES, eye_field), ("fine", FINE, fine_field)) for k in S_}
 T_ = [0, .3, .62, .82, 1]     # do nariz para a têmpora
 PLACE = dict(male=dict(up=.0190, x0=.0105, x1=.0455, fat=1.15), female=dict(up=.0215, x0=.0120, x1=.0450, fat=1.))
 BROWS = {  # z: altura da linha central (mm) | w: espessura (mm) | n: fios por lado | len: comprimento do fio (mm)
@@ -53,6 +54,17 @@ class Brow:
             m = p * [-1, 1, 1]; q, n, _, d = s.h.head_t.find_nearest(m.tolist()); o, _, _, dl = s.h.head_t.find_nearest(p.tolist()); R.append(np.array(q) + np.array(n)*dl)
         return np.concatenate([V, R]), s.F + [tuple(i + k for i in f[::-1]) for f in s.F], np.array(s.C*2)
 
+def fine(h, V, name):
+    """Ajustes da sobrancelha: desloca e reprojeta na pele, mantendo a folga de cada ponto."""
+    p, f = PLACE[h.b.sex], BROWS[name]; x = np.abs(V[:, 0]); t = np.clip((x - p["x0"]) / (p["x1"] - p["x0"]), 0, 1); g = np.linspace(0, 1, 21)
+    zc = h.m["eye"] + p["up"] + np.interp(t, g, Brow.soft(f["z"]))/1000; out = {}
+    for k, dz in dict(brow_height=np.full(len(V), .0024), brow_angle=(t - .45)*.0062, brow_thick=(V[:, 2] - zc)*.38).items():
+        D = np.zeros_like(V)
+        for i, q in enumerate(V):
+            a, n, _, d = h.head_t.find_nearest(q.tolist()); r, n2, _, _ = h.head_t.find_nearest((q + [0, 0, dz[i]]).tolist()); D[i] = np.array(r) + np.array(n2)*d - q
+        out["fine_" + k] = D
+    return out
+
 def transfer(h, V):
     """Pesos do vértice de pele mais próximo: a sobrancelha acompanha os ossos da expressão."""
     b = h.b; use = np.unique(h.ext); g = {v.index: v.name for v in b.o.vertex_groups}; out = []
@@ -72,6 +84,7 @@ if __name__ == "__main__":
             for k, (fn, kk) in FIELDS.items():
                 D = fn(V, sex, kk)
                 if np.abs(D).max() > 1e-4: o.shape_key_add(name=k, from_mix=False).data.foreach_set("co", (V + D).ravel())
+            for k, D in fine(h, V, name).items(): o.shape_key_add(name=k, from_mix=False).data.foreach_set("co", (V + D).ravel())
             for i, e in enumerate(transfer(h, V)):
                 for gn, w in e: (o.vertex_groups.get(gn) or o.vertex_groups.new(name=gn)).add([i], w, "REPLACE")
             o.parent = rig; o.modifiers.new("Armature", "ARMATURE").object = rig; obs.append(o)

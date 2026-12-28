@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from body_common import *
 from mathutils import Matrix
-from faces import FACES, NOSES, MOUTHS, EYES, face_field, nose_field, mouth_field, eye_field
+from faces import FINE, fine_field, FACES, NOSES, MOUTHS, EYES, face_field, nose_field, mouth_field, eye_field
 
 SRC, OUT = f"{ROOT}/assets/source/HumanBasemesh.blend", f"{ROOT}/assets/bodies"
 
@@ -165,6 +165,16 @@ def make_rig(src, shift, name):
     bpy.ops.object.mode_set(mode="OBJECT")
     return o
 
+def under(b, o):
+    """Roupa íntima pintada: campo escalar em _UNDER (dentro > 0.5), recortado no shader com borda lisa."""
+    x, y, z = np.abs(b.V[:, 0]), b.V[:, 1], b.V[:, 2]; mid = (x < .006) & (z > .7) & (z < 1.) ; zc = z[mid].min()
+    if b.sex == "male": f = np.minimum(.975 - z, z - (zc - .085))
+    else:
+        f = np.minimum(.968 - z, z - (zc - .012 + .38*np.maximum(x - .035, 0)))
+        top = np.minimum(z - 1.205, np.maximum(1.335 - z, np.minimum(1.47 - z, .013 - np.abs(x - .078)))); f = np.maximum(f, np.minimum(top, (b.W["torso"] - .55)*.06))
+    f = np.where((x < .24) & (b.W["arm"] < .5), f, -.05); print("UNDER", b.sex, "virilha z", round(float(zc), 3), "verts", int((f > 0).sum()))
+    a = o.data.attributes.new("_UNDER", "FLOAT", "POINT"); a.data.foreach_set("value", np.clip(.5 + f/.08, 0, 1).astype(np.float32))
+
 def make_mesh(src, X, name, rig, keys=None):
     me = src.data.copy(); me.name = name
     if np.linalg.det(np.array(src.matrix_world)[:3, :3]) < 0: me.flip_normals()
@@ -182,13 +192,13 @@ def make_mesh(src, X, name, rig, keys=None):
 def main():
     open_base(SRC); os.makedirs(OUT, exist_ok=True); info = {}
     for sex in SEXES:
-        b = Body(sex); Ve = world_co(b.eyes) - b.shift; faces = {f"{p}_{k}": fn(b.V, sex, k) for p, S_, fn in (("face", FACES, face_field), ("nose", NOSES, nose_field), ("mouth", MOUTHS, mouth_field), ("eye", EYES, eye_field)) for k in S_}
+        b = Body(sex); Ve = world_co(b.eyes) - b.shift; faces = {f"{p}_{k}": fn(b.V, sex, k) for p, S_, fn in (("face", FACES, face_field), ("nose", NOSES, nose_field), ("mouth", MOUTHS, mouth_field), ("eye", EYES, eye_field), ("fine", FINE, fine_field)) for k in S_}
         for name in NAMES[sex]:
             X, g = b.fit(V_[name]); n = f"{sex}_{name}"
-            rig = make_rig(b.rig, b.shift, "Armature"); m = make_mesh(b.o, X, n, rig, faces); e = make_mesh(b.eyes, Ve, n + "_eyes", rig)
+            rig = make_rig(b.rig, b.shift, "Armature"); m = make_mesh(b.o, X, n, rig, faces); under(b, m); e = make_mesh(b.eyes, Ve, n + "_eyes", rig)
             bpy.ops.object.select_all(action="DESELECT")
             for o in (rig, m, e): o.select_set(True)
-            bpy.ops.export_scene.gltf(filepath=f"{OUT}/{n}.glb", export_format="GLB", use_selection=True, export_animations=False, export_yup=True,
+            bpy.ops.export_scene.gltf(filepath=f"{OUT}/{n}.glb", export_format="GLB", use_selection=True, export_animations=False, export_attributes=True, export_yup=True,
                                       export_copyright="Base: niclas.schoepe (Sketchfab), CC-BY 4.0; modificado")
             info[n] = dict(gain=round(g, 3), volume_l=round(volume(X, b.T)*1000, 1), removed_loose=b.removed)
             for o in (m, e, rig): bpy.data.objects.remove(o)

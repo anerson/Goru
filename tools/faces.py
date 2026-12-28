@@ -14,7 +14,7 @@ FACES = {  # width: alargamento por altura | dz: queixo (m, + sobe) | dy: queixo
 def ss(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1); return t*t*(3 - 2*t)
 def face_field(V, sex, name):
-    m, f = LM[sex], FACES[name]; x, y, z = V.T; u = (z - m["chin"]) / (m["eye"] - m["chin"])
+    m, f = LM[sex], FACES[name] if isinstance(name, str) else name; x, y, z = V.T; u = (z - m["chin"]) / (m["eye"] - m["chin"])
     front = 1 - ss(-.005, .045, y); below = ss(m["chin"] - .045, m["chin"] - .002, z)
     k = front * below
     d = np.sqrt((np.abs(x) - m["ex"])**2 + (y - m["ey"])**2 + (z - m["eye"])**2); k = k * ss(.018, .034, d)
@@ -47,7 +47,7 @@ def _eye(V, sex, a=.016, b=.026):
     m = LM[sex]; x, y, z = V.T
     return ss(a, b, np.sqrt((np.abs(x) - m["ex"])**2 + (y - m["ey"])**2 + (z - m["eye"])**2))
 def nose_field(V, sex, name):
-    f, m = NOSES[name], NM[sex]; x, y, z = V.T; ax = np.abs(x); D = np.zeros_like(V)
+    f, m = NOSES[name] if isinstance(name, str) else name, NM[sex]; x, y, z = V.T; ax = np.abs(x); D = np.zeros_like(V)
     k = (1 - ss(.015, .028, ax)) * (1 - ss(-.060, -.045, y)) * ss(m["base"] - .007, m["base"] + .002, z) * (1 - ss(m["root"] - .012, m["root"] + .004, z)) * _eye(V, sex)
     u = np.clip((z - m["tip"]) / (m["root"] - m["tip"]), 0, 1); low = 1 - ss(.05, .55, u)
     core = 1 - ss(.004, .017, ax); hump = np.exp(-((u - .42) / .24)**2) * (1 - ss(.003, .013, ax))
@@ -56,12 +56,12 @@ def nose_field(V, sex, name):
     D[:, 2] = f["tipz"] * low * core * k
     return D
 def mouth_field(V, sex, name):
-    f, m = MOUTHS[name], NM[sex]; x, y, z = V.T; ax = np.abs(x); h = z - m["mouth"]; D = np.zeros_like(V)
+    f, m = MOUTHS[name] if isinstance(name, str) else name, NM[sex]; x, y, z = V.T; ax = np.abs(x); h = z - m["mouth"]; D = np.zeros_like(V)
     near = 1 - ss(-.035, .010, y); lip = (1 - ss(.007, .0165, np.abs(h))) * near; side = 1 - ss(.018, .034, ax)
     D[:, 0] = x * f["wide"] * lip * (1 - ss(.020, .040, ax))
     D[:, 1] = f["dy"] * lip * (1 - ss(.008, .024, ax))
     hh = np.sign(h) * np.maximum(np.abs(h) - .002, 0)   # a linha onde os lábios se tocam não é comprimida
-    D[:, 2] = hh * f["lips"] * lip * side + f["corner"] * lip * ss(.007, .020, ax) * (1 - ss(.022, .036, ax))
+    D[:, 2] = hh * np.where(h > 0, f.get("upper", f["lips"]), f.get("lower", f["lips"])) * lip * side + f["corner"] * lip * ss(.007, .020, ax) * (1 - ss(.022, .036, ax))
     return D
 
 # ---------- olhos: as pálpebras giram sobre o globo (raio constante), então não furam nem descolam ----------
@@ -75,12 +75,25 @@ EYES = {  # up/lo: abertura desejada no centro (graus) | out/inn: desvio do cant
  "droopy":   dict(up=12, lo=-23, out=-7, inn=2),
 }
 def eye_field(V, sex, name):
-    f, m = EYES[name], EB[sex]; s = np.where(V[:, 0] < 0, -1., 1.); P = V * np.stack([s, s*0+1, s*0+1], 1) - np.array(m["c"])
+    f, m = EYES[name] if isinstance(name, str) else name, EB[sex]; s = np.where(V[:, 0] < 0, -1., 1.); P = V * np.stack([s, s*0+1, s*0+1], 1) - np.array(m["c"])
     d = np.linalg.norm(P, axis=1) + 1e-12; el = np.degrees(np.arcsin(np.clip(P[:, 2]/d, -1, 1))); az = np.degrees(np.arctan2(P[:, 0], -P[:, 1]))
     w = np.clip(1 - ((az - 8) / 56)**2, 0, 1)**1.2; mid = -8.; U = mid + (m["up"] - mid)*w; L = mid + (m["lo"] - mid)*w
-    du, dl = (f["up"] - m["up"])*w, (f["lo"] - m["lo"])*w; t = np.clip((el - L) / np.maximum(U - L, 1e-6), 0, 1)
+    du, dl = (f.get("dup", f["up"] - m["up"]))*w, (f.get("dlo", f["lo"] - m["lo"]))*w; t = np.clip((el - L) / np.maximum(U - L, 1e-6), 0, 1)
     lid = np.where(el > U, du*(1 - ss(0, 48, el - U)), np.where(el < L, dl*(1 - ss(0, 40, L - el)), dl + (du - dl)*t))
     cor = (f["out"]*ss(5, 58, az) + f["inn"]*ss(5, 45, -az)) * (1 - ss(12, 58, np.abs(el - mid)))
-    k = (1 - ss(1.25*m["r"], 1.95*m["r"], d)) * (1 - ss(72, 100, np.abs(az))); e = np.radians(el + (lid + cor)*k); a = np.radians(az)
+    k = (1 - ss(1.25*m["r"], 1.95*m["r"], d)) * (1 - ss(72, 100, np.abs(az))); e = np.radians(el + (lid + cor)*k); a = np.radians(az + f.get("wid", 0)*(ss(10, 58, az) - .5*ss(10, 45, -az))*(1 - ss(20, 60, np.abs(el - mid)))*k)
     Q = d[:, None] * np.stack([np.cos(e)*np.sin(a), -np.cos(e)*np.cos(a), np.sin(e)], 1); D = Q - P; D[:, 0] *= s
     return np.where(k[:, None] > 0, D, 0.)
+
+
+# ---------- ajustes finos: um morph por controle deslizante, usado de -1 a 1 ----------
+_f = dict(width=[0]*6, dz=0, dy=0, full=0); _n = dict(alar=0, bridge=0, tipy=0, tipz=0, hump=0); _m = dict(wide=0, lips=0, dy=0, corner=0); _e = dict(up=0, lo=0, dup=0, dlo=0, out=0, inn=0)
+FINE = {
+ "eye_open":   (eye_field, _e | dict(dup=5, dlo=-4)),        "eye_angle":  (eye_field, _e | dict(out=6, inn=-2.5)), "eye_width": (eye_field, _e | dict(wid=5)),
+ "nose_length":(nose_field, _n | dict(tipz=-.0034)),         "nose_base":  (nose_field, _n | dict(alar=.22)),       "nose_ridge": (nose_field, _n | dict(bridge=.24)),
+ "nose_bridge":(nose_field, _n | dict(hump=-.0034)),         "nose_tip":   (nose_field, _n | dict(tipy=-.0045)),
+ "lip_upper":  (mouth_field, _m | dict(upper=.30, lower=0)), "lip_lower":  (mouth_field, _m | dict(upper=0, lower=.30)), "mouth_width": (mouth_field, _m | dict(wide=.16)),
+ "chin_length":(face_field, _f | dict(dz=-.009)),            "chin_front": (face_field, _f | dict(dy=-.0055)),
+ "jaw_width":  (face_field, _f | dict(width=[.18, .18, .08, 0, 0, 0])), "cheeks": (face_field, _f | dict(width=[0, .04, .09, .07, 0, 0], full=.004)),
+}
+def fine_field(V, sex, k): return FINE[k][0](V, sex, FINE[k][1])
