@@ -6,9 +6,9 @@ const js = require('esbuild').buildSync({ entryPoints: [path.join(__dirname, 'de
 fs.writeFileSync(path.join(__dirname, 'visualizar.html'), `<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Espada elemental</title>
 <style>body{margin:0;overflow:hidden;background:#0d1017;color:#dfe5ee;font:15px system-ui,sans-serif}canvas{display:block;touch-action:none}
-footer{position:fixed;inset:auto 0 0;padding:16px;text-align:center}p{margin:0 0 12px;color:#aab4c3}div{display:flex;justify-content:center;gap:8px}
-button{flex:0 1 120px;min-height:48px;padding:0 8px;font:inherit;font-weight:600;color:inherit;background:#1a202c;border:2px solid #394355;border-radius:8px;cursor:pointer}
+footer{position:fixed;inset:auto 0 0;padding:16px;text-align:center}p{margin:0 0 12px;color:#aab4c3}div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}#golpes{margin-bottom:12px}#golpes button{flex:0 1 auto;min-height:44px;padding:0 14px}
+#elementos{flex-wrap:nowrap}button{flex:0 1 120px;min-height:48px;padding:0 8px;font:inherit;font-weight:600;color:inherit;background:#1a202c;border:2px solid #394355;border-radius:8px;cursor:pointer}
 button:hover{background:#262e3d}button[aria-pressed=true]{border-color:var(--c)}button:focus-visible{outline:3px solid #fff;outline-offset:2px}</style></head>
-<body><footer><p id="aviso">Escolha um elemento para atacar. Arraste para girar.</p><div>${ids.map((i, k) =>
+<body><footer><p id="aviso" aria-live="polite">Carregando</p><div id="golpes"></div><div id="elementos">${ids.map((i, k) =>
   `<button disabled data-id="${i}" style="--c:${['#3d8bff', '#ff5a26', '#ffc62e', '#9a5cff'][k]}">${nomes[k]}</button>`).join('')}</div></footer>
 <script>const GLBS_DADOS=${JSON.stringify(GLBS)};${js}</script></body></html>`);

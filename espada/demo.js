@@ -7,7 +7,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { escalaPontos, EfeitosCombate, ELEMENTOS, DURACAO, materialParticulas, pontos } from './efeitos.js';
+import { escalaPontos, EfeitosCombate, EFEITOS, ELEMENTOS, DURACAO, materialParticulas, pontos } from './efeitos.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), aviso = document.getElementById('aviso');
 const r = new T.WebGLRenderer({ antialias: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -16,13 +16,15 @@ const cena = new T.Scene(); cena.fog = new T.Fog(new T.Color(.05, .024, .034), 5
 cena.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture; cena.environmentIntensity = .7;
 const sol = new T.DirectionalLight(0xffffff, 1.5); sol.position.set(-1, 3, 2); cena.add(sol);
 const cam = new T.PerspectiveCamera(38, 1, .05, 40), orb = new OrbitControls(cam, r.domElement);
-orb.target.set(.7, .95, 0); orb.enableDamping = true; orb.minDistance = 1; orb.maxDistance = 9; orb.maxPolarAngle = 1.55;
+orb.target.set(.75, 1, 0); orb.enableDamping = true; orb.minDistance = 1; orb.maxDistance = 9; orb.maxPolarAngle = 1.55;
 const comp = new EffectComposer(r), bloom = new UnrealBloomPass(new T.Vector2(1, 1), .2, .15, .9);
 comp.addPass(new RenderPass(cena, cam)); comp.addPass(bloom); comp.addPass(new OutputPass());
+// Sobe a cena para o menu nao cobrir o alvo
+const livrarMenu = () => cam.setViewOffset(innerWidth, innerHeight, 0, document.querySelector('footer').offsetHeight / 2, innerWidth, innerHeight);
 function ajustar() { const w = innerWidth, h = innerHeight; r.setSize(w, h); comp.setSize(w, h);
   escalaPontos.value = r.getDrawingBufferSize(new T.Vector2()).y / (2 * Math.tan(T.MathUtils.degToRad(cam.fov / 2)));
-  cam.aspect = w / h; cam.updateProjectionMatrix();
-  const dist = Math.min(9, Math.max(4, 3.6 / cam.aspect)); cam.position.set(.7 - dist * .2, .95 + dist * .22, dist * .95); }
+  cam.aspect = w / h; livrarMenu();
+  const dist = Math.min(9, Math.max(4.7, 3.8 / cam.aspect)); cam.position.set(.7 - dist * .2, .95 + dist * .22, dist * .95); }
 addEventListener('resize', ajustar); ajustar();
 
 // Cenario: arena de pedra ao anoitecer
@@ -56,14 +58,25 @@ const poste = new T.Mesh(new T.CylinderGeometry(.09, .11, 1.35, 12).translate(0,
 const braco = new T.Mesh(new T.CylinderGeometry(.045, .045, .8, 8).rotateX(Math.PI / 2).translate(0, 1.02, 0), mad);
 alvo.add(poste, braco); alvo.position.set(1.35, 0, 0); cena.add(chao, alvo);
 
-// Golpes: [tempo, mao x, y, z, giro, inclinacao, rotacao do fio]
+// Movimentos da espada: [tempo, mao x, y, z, giro, inclinacao, rotacao do fio]
 const R = [0, .95, 0, 0, -.35, 0], Q = Math.PI / 2;
-const GOLPES = {
-  agua:   { hit: .42, corte: [.30, .54], k: [[0, ...R], [.3, .1, 1, 0, 1.9, -1.5, Q], [.54, .5, .95, 0, -1.7, -1.5, Q], [.8, .5, .95, 0, -1.8, -1.5, Q], [1.2, ...R]] },
-  fogo:   { hit: .47, corte: [.36, .56], k: [[0, ...R], [.36, .05, 1.4, 0, 0, .9, 0], [.56, .5, .95, 0, 0, -2, 0], [.85, .5, .95, 0, 0, -2, 0], [1.25, ...R]] },
-  raio:   { hit: .42, corte: [.32, .44], k: [[0, ...R], [.32, -.4, 1, 0, 0, -Q, Q], [.44, .5, 1, 0, 0, -Q, Q], [.95, .5, 1, 0, 0, -Q, Q], [1.3, ...R]] },
-  espaco: { hit: .55, corte: [.28, .78], k: [[0, ...R], [.28, .1, .95, 0, .9, -1.5, Q], [.78, .45, .95, 0, .9 - 2 * Math.PI, -1.5, Q], [1.25, 0, .95, 0, -2 * Math.PI, -.35, 0]] },
+const MOVIMENTOS = {
+  horizontal: { hit: .42, corte: [.30, .54], k: [[0, ...R], [.3, .1, 1, 0, 1.9, -1.5, Q], [.54, .5, .95, 0, -1.7, -1.5, Q], [.8, .5, .95, 0, -1.8, -1.5, Q], [1.2, ...R]] },
+  vertical:   { hit: .47, corte: [.36, .56], k: [[0, ...R], [.36, .05, 1.4, 0, 0, .9, 0], [.56, .5, .95, 0, 0, -2, 0], [.85, .5, .95, 0, 0, -2, 0], [1.25, ...R]] },
+  estocada:   { hit: .42, corte: [.32, .44], semRastro: true, k: [[0, ...R], [.32, -.4, 1, 0, 0, -Q, Q], [.44, .5, 1, 0, 0, -Q, Q], [.95, .5, 1, 0, 0, -Q, Q], [1.3, ...R]] },
+  giro:       { hit: .55, corte: [.28, .78], k: [[0, ...R], [.28, .1, .95, 0, .9, -1.5, Q], [.78, .45, .95, 0, .9 - 2 * Math.PI, -1.5, Q], [1.25, 0, .95, 0, -2 * Math.PI, -.35, 0]] },
+  invocar:    { hit: .72, corte: [.15, .40], k: [[0, ...R], [.15, 0, .85, 0, 0, -1.2, 0], [.4, 0, 1.2, 0, 0, .05, 0], [1.3, 0, 1.2, 0, 0, .05, 0], [1.7, ...R]] },
+  cruzado:    { hit: .38, corte: [.28, .68], k: [[0, ...R], [.28, .1, 1.35, 0, .5, .8, 0], [.44, .45, 1, 0, -.4, -2.1, 0], [.52, .45, 1, 0, .4, -2.2, 0], [.68, .4, 1.1, 0, -.4, .4, 0], [.85, .4, 1.1, 0, -.4, .4, 0], [1.25, ...R]] },
+  passo:      { hit: .42, corte: [.34, .86], k: [[0, ...R], [.34, 0, 1, 0, 0, -Q, Q], [.46, 2.1, 1, .45, 0, -Q, Q], [.50, 2.1, 1, .45, Math.PI, -Q, Q], [.62, .6, 1.05, -.5, Math.PI, -Q, Q], [.66, .6, 1.05, -.5, 0, -Q, Q], [.80, 2.05, 1, -.35, 0, -Q, Q], [1.15, 2.05, 1, -.35, 0, -.35, 0], [1.6, ...R]] },
 };
+// Movimento de cada efeito; o segundo valor adia o impacto (projeteis e invocacoes)
+const USO = {
+  geiser: ['horizontal'], mare: ['horizontal', .72], lancas: ['invocar'], redemoinho: ['giro'], bolha: ['estocada'],
+  explosao: ['vertical'], cruz: ['cruzado'], meteoro: ['invocar', .95], muralha: ['vertical', .82], fenix: ['vertical'],
+  trovao: ['estocada'], gaiola: ['giro'], plasma: ['estocada', .95], passo: ['passo'], tempestade: ['invocar', .8],
+  buraco: ['giro'], fenda: ['vertical'], estrelas: ['invocar'], portais: ['invocar', .8], supernova: ['estocada', .75],
+};
+const GOLPES = Object.fromEntries(Object.entries(USO).map(([id, [m, hit]]) => [id, { ...MOVIMENTOS[m], hit: hit ?? MOVIMENTOS[m].hit }]));
 const eY = V(0, 1, 0), eZ = V(0, 0, 1), rot = (e, a) => new T.Quaternion().setFromAxisAngle(e, a);
 function pose(id, t) {
   const k = GOLPES[id].k; let i = 1; while (i < k.length - 1 && t > k[i][0]) i++;
@@ -73,14 +86,21 @@ function pose(id, t) {
 const trajetoria = id => t => { const { p, q } = pose(id, t); return [V(0, .2, 0), V(0, .98, 0)].map(v => v.applyQuaternion(q).add(p)); };
 
 const mao = new T.Group(); cena.add(mao); const fx = new EfeitosCombate(cena), espadas = {}, auras = {};
-let atual = 'agua', inicio = -1, fixo = null;
-const botoes = [...document.querySelectorAll('button')];
-function equipar(id) { atual = id; for (const e in espadas) espadas[e].visible = auras[e].visible = e === id;
-  botoes.forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id)); }
-function atacar(id) { equipar(id); const g = GOLPES[id];
-  fx.iniciar(id, { trajetoria: trajetoria(id), corte: g.corte, hit: g.hit, impacto: V(1.35, .95, 0) }); inicio = performance.now(); }
+let elemento = 'agua', atual = 'geiser', inicio = -1, fixo = null;
+const TECLAS = 'qwert', botoes = [...document.querySelectorAll('#elementos button')], menu = document.getElementById('golpes');
+const doElemento = el => Object.keys(EFEITOS).filter(id => EFEITOS[id].el === el);
+const marcar = () => { for (const b of menu.children) b.setAttribute('aria-pressed', inicio >= 0 && b.dataset.id === atual); };
+function equipar(el) { elemento = el; inicio = -1; fx.parar(); for (const e in espadas) espadas[e].visible = auras[e].visible = e === el;
+  botoes.forEach(b => b.setAttribute('aria-pressed', b.dataset.id === el));
+  menu.style.setProperty('--c', botoes.find(b => b.dataset.id === el).style.getPropertyValue('--c'));
+  menu.replaceChildren(...doElemento(el).map((id, i) => { const b = document.createElement('button'); b.dataset.id = id; b.textContent = EFEITOS[id].nome;
+    b.title = 'Tecla ' + TECLAS[i].toUpperCase(); b.onclick = () => atacar(id); return b; }));
+  aviso.textContent = `Espada de ${ELEMENTOS[el].nome}: escolha um golpe`; livrarMenu(); }
+function atacar(id) { if (EFEITOS[id].el !== elemento) equipar(EFEITOS[id].el); atual = id; const g = GOLPES[id];
+  fx.iniciar(id, { ...g, trajetoria: trajetoria(id), impacto: V(1.35, .95, 0) }); inicio = performance.now(); marcar();
+  aviso.textContent = EFEITOS[id].nome; }
 function desenhar(agora) {
-  let t = fixo ?? (inicio < 0 ? DURACAO : (agora - inicio) / 1000); if (t >= DURACAO) { t = DURACAO; inicio = -1; }
+  let t = fixo ?? (inicio < 0 ? DURACAO : (agora - inicio) / 1000); if (t >= DURACAO) { t = DURACAO; if (inicio >= 0) { inicio = -1; marcar(); } }
   const { p, q } = pose(atual, t); mao.position.copy(p); mao.quaternion.copy(q); if (fx.golpe) fx.atualizar(t);
   const d = t - GOLPES[atual].hit; alvo.rotation.z = d > 0 && d < 1.3 ? -.13 * Math.exp(-d * 4) * Math.sin(d * 22) : 0;
   braco.scale.z = 1 - .7 * (fx.golpe ? fx.succao(t) : 0); // engolido pelo buraco negro
@@ -89,14 +109,15 @@ function desenhar(agora) {
 }
 Promise.all(Object.keys(ELEMENTOS).map(async id => {
   const b = Uint8Array.from(atob(GLBS[id]), c => c.charCodeAt(0)), g = await new GLTFLoader().parseAsync(b.buffer, '');
-  const e = ELEMENTOS[id], m = materialParticulas(), u = m.uniforms;
-  u.c1.value.set(e.c1); u.c2.value.set(e.c2); u.laco.value = 1; u.grav.value = e.grav * .12;
+  const e = ELEMENTOS[id], m = materialParticulas(e, { laco: 1, grav: e.grav * .12 });
   const l = Array.from({ length: 45 }, () => [V(Math.random() * .08 - .04, .2 + Math.random() * .75, Math.random() * .03 - .015),
     V(0, 0, 0).randomDirection().multiplyScalar(.09), Math.random() * 2, .5 + Math.random() * .8, .008 + Math.random() * .014]);
   mao.add(espadas[id] = g.scene, auras[id] = pontos(l, m));
-})).then(() => {
-  equipar('agua'); botoes.forEach(b => { b.disabled = false; b.onclick = () => atacar(b.dataset.id); });
-  addEventListener('keydown', e => { const id = Object.keys(ELEMENTOS)[e.key - 1]; if (id && !e.repeat) atacar(id); });
+})).then(async () => {
+  r.setRenderTarget(comp.renderTarget1); await r.compileAsync(cena, cam); r.setRenderTarget(null); // evita travar no primeiro golpe
+  equipar('agua'); botoes.forEach(b => { b.disabled = false; b.onclick = () => equipar(b.dataset.id); });
+  addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const el = Object.keys(ELEMENTOS)[e.key - 1]; if (el) return equipar(el);
+    const i = TECLAS.indexOf(e.key.toLowerCase()); if (i >= 0) atacar(doElemento(elemento)[i]); });
   r.setAnimationLoop(desenhar);
-  window.__demo = { cam, orb, ajustar: () => { orb.target.set(.7, .95, 0); ajustar(); }, atacar, r, fx, congelar(t) { fixo = t; r.setAnimationLoop(null); }, desenhar, ativo: () => inicio >= 0 };
+  window.__demo = { EFEITOS, GOLPES, cam, orb, ajustar: () => { orb.target.set(.75, 1, 0); ajustar(); }, atacar, r, fx, congelar(t) { fixo = t; r.setAnimationLoop(null); }, desenhar, ativo: () => inicio >= 0 };
 }).catch(e => { aviso.textContent = 'Erro ao carregar a espada: ' + e.message; });
