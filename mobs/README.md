@@ -1,6 +1,6 @@
 # Mobs e ataques
 
-Sete mobs com 5 ataques cada, em three.js. A ordem das salas e as alturas estão em `masmorra.json`.
+Sete mobs com 5 ataques cada, em three.js. Quem fica em cada sala, altura e posição: `MOBS` em `../masmorra/planta.js`.
 
 | Arquivo | O que tem |
 | --- | --- |
@@ -24,6 +24,11 @@ Para gerar de novo a partir dos originais, dentro de `modelos/`:
 O lobo vem em FBX. Antes, converta: `python -I ../ferramentas/fbx_lobo.py ../ferramentas/fbx.py pasta_do_fbx wolf.glb`
 
 As juntas em `esqueleto.mjs` valem para estes modelos reduzidos; outro modelo precisa de novas posições.
+
+A masmorra usa versões mais leves, em `modelos/leve/`, com os mesmos nomes. Dentro dessa pasta, passe o número de triângulos no fim:
+
+    node ../../ferramentas/reduzir.mjs original.glb thaldric 20000
+    node ../../ferramentas/esqueleto.mjs thaldric
 
 ## Testar
 

@@ -244,7 +244,7 @@ export function construir(cena, kit, matChama) {
     if (A.id === 'guardioes') {
       for (const z of [6, 10]) { est('estatua1', 1.1, z, O); est('estatua1', 14.9, z, W); }
       est('estatua2', 1.6, 14.4, Math.PI * .75); est('estatua2', 14.4, 14.4, -Math.PI * .75);
-      lus(8, 4.3, 8, 6.5); bras(4, 1.4); bras(12, 1.4);
+      lus(8, 5.2, 8, 6.5, .8); bras(4, 1.4); bras(12, 1.4);
     }
     if (A.id === 'nave') {
       for (const z of [28, 32, 36, 40, 44, 48]) for (const [x, r, L] of [[0, O, LADOS[1]], [16, W, LADOS[3]]]) {
@@ -256,7 +256,7 @@ export function construir(cena, kit, matChama) {
       por('arco', 8, .36, 49.6, Math.PI, 1.05, 1.05, 1); por('vitral', 8, .5, 49.72, Math.PI, 1.9, 1.55, 1.2); por('vid', 8, 2.9, 49.78, Math.PI, 2, 1.7, 1, A.vidro);
       por('caixa', 8, 0, 48.4, 0, 6, .18, 3.2); por('caixa', 8, .18, 48.8, 0, 5, .18, 2.4); bloco(5, 11, 46.8, 50, 0, .18); bloco(5.5, 10.5, 47.6, 50, 0, .36);
       est('estatua2', 8, 48.7, Math.PI, 1.25, .36, 1.1); bras(5.9, 47.9, .36); bras(10.1, 47.9, .36);
-      lus(8, 6.4, 35, 10.8); lus(8, 6.4, 41, 10.8);
+      lus(8, 7.8, 35, 10.8); lus(8, 7.8, 41, 10.8);
     }
     if (A.id === 'cripta') {
       for (const L of LADOS) for (let i = 1; i <= 5; i++) {
@@ -279,7 +279,7 @@ export function construir(cena, kit, matChama) {
       for (let i = 0; i < 10; i++) { const x = 40.5 + i * .35, h = 1.86 * (1 - i / 10); por('caixa', x + .175, 0, 2.05, 0, .35, h, 2.7, 0x9f98a4); bloco(x, x + .35, .7, 3.4, 0, h); for (const z of [.75, 3.35]) bloco(x, x + .35, z - .1, z + .1, 0, h + 1); }
       for (const z of [.78, 3.32]) for (const i of [0, 1]) por('corrimao', 41.375 + 1.75 * i, 2.38 - .93 * i, z, 0, .93, .93, .8);
       est('estatua1', 27.1, 18.9, Math.PI * .75); est('estatua1', 44.9, 18.9, -Math.PI * .75); est('estatua2', 27, 10, O, 1.1);
-      bras(30, 18.6); bras(42, 18.6); bras(44.9, 14.6); lus(36, 6.6, 10, 11);
+      bras(30, 18.6); bras(42, 18.6); bras(44.9, 14.6); lus(36, 8.6, 10, 11);
     }
     if (A.id === 'chefe') {
       for (let i = 0; i < 5; i++) { const x = 84 + i * .45, h = .18 * (i + 1); por('caixa', (x + 96) / 2, 0, 10, 0, 96 - x, h, 24 - (i ? .02 : 0), 0x9c8f8b); bloco(x, 96, -2, 22, 0, h); }
@@ -290,7 +290,7 @@ export function construir(cena, kit, matChama) {
       for (const z of [.2, 19.8]) for (const x of [60, 68, 76]) est(x === 68 ? 'estatua2' : 'estatua1', x, z, z < 10 ? 0 : Math.PI, 1.5, 0, 1.4);
       for (const z of [4.4, 15.6]) { bras(87.2, z, .9); bras(81.5, z); }
       for (const z of [5.2, 14.8]) { bras(67, z); bras(74.5, z); }
-      lus(68, 8.6, 10, 16, 1.7); lus(80, 8.6, 10, 16, 1.7);
+      lus(68, 12.6, 10, 16, 1.7); lus(80, 12.6, 10, 16, 1.7);
       // grade que sobe quando o jogador chega
       const g = new THREE.Group(), barra = new THREE.BoxGeometry(.07, 4, .07).translate(0, 2, 0), trav = new THREE.BoxGeometry(.05, .08, 4), ponta = new THREE.ConeGeometry(.06, .2, 4).rotateX(Math.PI).translate(0, -.05, 0);
       for (let i = 0; i < 13; i++) for (const q of [barra, ponta]) { const m = new THREE.Mesh(q, mFerro); m.position.z = -1.92 + i * .32; g.add(m); }

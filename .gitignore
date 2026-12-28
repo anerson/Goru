@@ -1,3 +1,5 @@
 # Modelos do kit: licença de uso pessoal, não redistribuir
 masmorra/kit.bin
 *.blend
+# Mapa da ilha: texturas e plantas sem licença conferida
+masmorra/ilha/

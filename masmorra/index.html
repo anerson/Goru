@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Masmorra gótica</title>
-<meta name="claude:search" content="Masmorra gótica em 3D para explorar em primeira pessoa no navegador. A pessoa anda por cinco salas, quatro para mobs e uma catedral para o chefe, ligadas por corredores com tochas. Visual escuro de pedra, abóbadas, vitrais e estátuas. Também: dungeon walkthrough, level design, fase de RPG.">
+<meta name="claude:search" content="Masmorra gótica em 3D em primeira pessoa no navegador. O personagem nasce numa ilha tropical, atravessa um portal e anda por cinco salas com lobos, ursos, guerreiros e uma chefe na catedral; todos viram para a pessoa e atacam com efeitos. Visual escuro de pedra, abóbadas, vitrais e estátuas. Também: dungeon walkthrough, level design, fase de RPG.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600;700&display=swap">
 <style>
@@ -31,9 +31,10 @@ body:not(.pronto) #salas{visibility:hidden}
 #alav{position:fixed;display:none;width:104px;height:104px;margin:-52px;border:2px solid #efe4cf66;border-radius:50%;pointer-events:none}
 #alav i{position:absolute;inset:30px;border-radius:50%;background:#efe4cf66}
 body:not(.jogo) #alav{display:none!important}
+#ilha{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2}#pular{position:fixed;top:12px;right:12px;z-index:3;display:none}.na-ilha #pular{display:block}
 @media(max-width:600px){#mapa{width:138px;height:84px}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","mobs/":"../mobs/"}}</script>
 </head>
 <body>
 <canvas id="tela" aria-label="Vista em primeira pessoa da masmorra"></canvas>
@@ -47,6 +48,7 @@ body:not(.jogo) #alav{display:none!important}
 <div id="placa" class="hud"><span id="sala"></span><span id="uso"></span></div>
 <div id="mira" class="hud"></div>
 <div id="alav"><i></i></div>
+<button id="pular">Pular para a masmorra</button>
 <script type="module" src="./main.js"></script>
 </body>
 </html>
